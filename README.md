@@ -2,6 +2,22 @@
 
 A Spring Boot + Thymeleaf library application for catalogue management, members, borrowing, returns, overdue tracking and reporting.
 
+## Architecture
+
+```mermaid
+flowchart TD
+    LIBRARIAN[Librarian / administrator] --> UI[Thymeleaf + Bootstrap UI]
+    UI --> MVC[Spring MVC controllers]
+    MVC --> SERVICE[Application services]
+    SERVICE --> REPO[Spring Data JPA repositories]
+    REPO --> DB[(PostgreSQL)]
+    SERVICE --> MAIL[Optional overdue email reminders]
+    MIG[Liquibase migrations] --> DB
+    SECURITY[Spring Security] --> MVC
+```
+
+The application is a single Spring Boot deployment. Controllers coordinate requests, services enforce library workflows, repositories persist domain records, Spring Security protects access and Liquibase manages schema changes.
+
 ## Technology
 
 - Java 21 and Spring Boot 3.2
