@@ -1,18 +1,18 @@
 package com.example.librarymanagementsystem.config;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.example.librarymanagementsystem.repository.LibraryUserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.util.Assert;
 
 @Configuration
 @EnableMethodSecurity
@@ -21,13 +21,12 @@ public class SecurityConfig {
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean
-    UserDetailsService userDetailsService(PasswordEncoder encoder,
-            @Value("${library.security.admin.username}") String username,
-            @Value("${library.security.admin.password}") String password) {
-        Assert.hasText(username, "Set LIBRARY_ADMIN_USERNAME before starting the application.");
-        Assert.hasText(password, "Set LIBRARY_ADMIN_PASSWORD before starting the application.");
-        return new InMemoryUserDetailsManager(User.withUsername(username)
-                .password(encoder.encode(password)).roles("ADMIN").build());
+    UserDetailsService userDetailsService(LibraryUserRepository users) {
+        return username -> users.findByUsernameIgnoreCase(username)
+                .filter(com.example.librarymanagementsystem.model.LibraryUser::isEnabled)
+                .map(account -> User.withUsername(account.getUsername())
+                        .password(account.getPassword()).roles(account.getRole().name()).build())
+                .orElseThrow(() -> new UsernameNotFoundException("Account is unavailable."));
     }
 
     @Bean
@@ -35,7 +34,16 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
                     .requestMatchers("/login", "/css/**", "/js/**", "/images/**",
                             "/webjars/**", "/actuator/health").permitAll()
-                    .requestMatchers("/audit/**", "/api/audit/**").hasRole("ADMIN")
+                    .requestMatchers("/audit/**", "/api/audit/**", "/settings/**", "/users/**",
+                            "/api/fines/**").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.POST, "/api/books/**")
+                            .hasAnyRole("ADMIN", "LIBRARIAN")
+                    .requestMatchers(HttpMethod.PUT, "/api/books/**")
+                            .hasAnyRole("ADMIN", "LIBRARIAN")
+                    .requestMatchers(HttpMethod.DELETE, "/api/books/**")
+                            .hasAnyRole("ADMIN", "LIBRARIAN")
+                    .requestMatchers("/books/add", "/books/edit/**", "/books/update/**", "/books/delete/**")
+                            .hasAnyRole("ADMIN", "LIBRARIAN")
                     .anyRequest().authenticated())
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout")
