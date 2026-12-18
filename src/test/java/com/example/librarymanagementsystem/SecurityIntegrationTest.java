@@ -100,13 +100,14 @@ class SecurityIntegrationTest {
         book.setTotalCopies(4);
         book.setAvailableCopies(4);
         book = bookRepository.saveAndFlush(book);
+        Long bookId = book.getId();
 
         mockMvc.perform(get("/inventory/reconciliations").with(librarian))
                 .andExpect(status().isOk())
                 .andExpect(view().name("inventory/reconciliations"));
 
         mockMvc.perform(post("/inventory/reconciliations").with(librarian).with(csrf())
-                        .param("bookId", book.getId().toString())
+                        .param("bookId", bookId.toString())
                         .param("countedAvailable", "3")
                         .param("reason", "Physical shelf cycle count")
                         .param("submitNow", "true"))
@@ -114,7 +115,7 @@ class SecurityIntegrationTest {
 
         InventoryReconciliation submitted = inventoryReconciliationRepository
                 .findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, 10)).getContent().stream()
-                .filter(item -> item.getBook().getId().equals(book.getId()))
+                .filter(item -> item.getBook().getId().equals(bookId))
                 .findFirst().orElseThrow();
 
         mockMvc.perform(post("/inventory/reconciliations/{id}/approve", submitted.getId())
@@ -126,7 +127,7 @@ class SecurityIntegrationTest {
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection());
 
-        Book adjusted = bookRepository.findById(book.getId()).orElseThrow();
+        Book adjusted = bookRepository.findById(bookId).orElseThrow();
         assertEquals(3, adjusted.getTotalCopies());
         assertEquals(3, adjusted.getAvailableCopies());
         assertEquals(InventoryReconciliation.Status.APPROVED,
