@@ -77,9 +77,9 @@
                             <h6><i class="fas fa-info-circle me-2"></i>Current Borrowing Rules</h6>
                             <ul class="mb-0">
                                 <li>Loan period: <strong th:text="${settings.loanPeriodDays} + ' days'">14 days</strong></li>
-                                <li>Late return fine: <strong th:text="${#numbers.formatDecimal(settings.finePerDay, 1, 2)} + ' per day'">1.00 per day</strong></li>
+                                <li>Late return fine: <strong th:text="${settings.currencyCode + ' ' + #numbers.formatDecimal(settings.finePerDay, 1, 2) + ' per day'}">KES 1.00 per day</strong></li>
                                 <li>Maximum books for selected member: <strong id="memberBorrowingLimit">Select a member</strong></li>
-                                <li th:if="${settings.maxFine != null}">Maximum late fine: <strong th:text="${#numbers.formatDecimal(settings.maxFine, 1, 2)}">0.00</strong></li>
+                                <li th:if="${settings.maxFine != null}">Maximum late fine: <strong th:text="${settings.currencyCode + ' ' + #numbers.formatDecimal(settings.maxFine, 1, 2)}">KES 0.00</strong></li>
                                 <li>Members must have active status</li>
                             </ul>
                             <small class="text-muted">The final borrowing limit is enforced by the server using the member's active loans.</small>
