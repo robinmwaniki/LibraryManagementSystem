@@ -176,7 +176,7 @@
                                         <p class="mb-1">
                                             <strong>Fine:</strong>
                                             <span class="fine-amount">
-                                                    <span th:text="${librarySettings.currencyCode + ' ' + #numbers.formatDecimal((#temporals.daysBetween(borrowing.dueDate, #temporals.createNow()) * librarySettings.finePerDay), 1, 2)}">KES 0.00</span>
+                                                    <span th:text="${librarySettings.currencyCode + ' ' + #numbers.formatDecimal((librarySettings.maxFine != null && (#temporals.daysBetween(borrowing.dueDate, #temporals.createNow()) * librarySettings.finePerDay) > librarySettings.maxFine ? librarySettings.maxFine : (#temporals.daysBetween(borrowing.dueDate, #temporals.createNow()) * librarySettings.finePerDay)), 1, 2)}">KES 0.00</span>
                                                 </span>
                                         </p>
                                     </div>
