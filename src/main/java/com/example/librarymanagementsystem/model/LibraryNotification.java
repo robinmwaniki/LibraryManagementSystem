@@ -12,7 +12,8 @@ import java.time.LocalDateTime;
                 columnNames = {"borrowing_id", "reminder_type", "scheduled_date"}),
         indexes = {
                 @Index(name = "idx_library_notifications_created", columnList = "created_at"),
-                @Index(name = "idx_library_notifications_email_retry", columnList = "email_status,last_attempt_at")
+                @Index(name = "idx_library_notifications_email_retry", columnList = "email_status,last_attempt_at"),
+                @Index(name = "idx_library_notifications_sms_retry", columnList = "sms_status,sms_last_attempt_at")
         })
 @Data
 @NoArgsConstructor
