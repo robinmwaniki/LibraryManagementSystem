@@ -22,7 +22,7 @@ public class LibraryUser {
     private Role role = Role.LIBRARIAN;
     @Column(nullable = false)
     private boolean enabled = true;
-    @OneToOne(fetch = FetchType.LAZY)
+    @OneToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "member_id", unique = true, foreignKey = @ForeignKey(name = "fk_library_users_member"))
     private Member member;
     @Column(name = "created_at", nullable = false, updatable = false)
