@@ -150,6 +150,18 @@ class SecurityIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(reservationService.getMemberReservations(second.getId()))
                 .anyMatch(reservation -> reservation.getId().equals(secondReservation.getId())
                         && reservation.getStatus().name().equals("WAITING"));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/member/preferences")
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic(firstUsername, "first-member-password-123"))
+                        .param("smsRemindersEnabled", "true"))
+                .andExpect(status().is3xxRedirection());
+        Member updatedFirst = memberRepository.findById(first.getId()).orElseThrow();
+        Member unchangedSecond = memberRepository.findById(second.getId()).orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(updatedFirst.isSmsRemindersEnabled()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(updatedFirst.isEmailRemindersEnabled()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(unchangedSecond.isSmsRemindersEnabled()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(unchangedSecond.isEmailRemindersEnabled()).isTrue();
     }
 
     @Test
