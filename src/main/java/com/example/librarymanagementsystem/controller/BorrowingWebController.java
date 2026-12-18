@@ -4,6 +4,7 @@ import com.example.librarymanagementsystem.model.BorrowingRecord;
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.service.BookService;
 import com.example.librarymanagementsystem.service.BorrowingService;
+import com.example.librarymanagementsystem.service.LibrarySettingsService;
 import com.example.librarymanagementsystem.service.MemberService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -27,6 +28,7 @@ public class BorrowingWebController {
     private final BorrowingService borrowingService;
     private final BookService bookService;
     private final MemberService memberService;
+    private final LibrarySettingsService librarySettingsService;
 
     @GetMapping
     public String listBorrowings(Model model) {
@@ -37,10 +39,7 @@ public class BorrowingWebController {
 
     @GetMapping("/borrow")
     public String showBorrowForm(Model model) {
-        model.addAttribute("availableBooks", bookService.getAvailableBooks());
-        model.addAttribute("activeMembers", memberService.getAllMembers().stream()
-                .filter(m -> m.getStatus() == Member.MembershipStatus.ACTIVE)
-                .toList());
+        populateBorrowForm(model);
         return "borrowings/borrow";
     }
 
@@ -52,13 +51,20 @@ public class BorrowingWebController {
             borrowingService.borrowBook(bookId, memberId);
         } catch (RuntimeException ex) {
             model.addAttribute("error", ex.getMessage());
-            model.addAttribute("availableBooks", bookService.getAvailableBooks());
-            model.addAttribute("activeMembers", memberService.getAllMembers().stream()
-                    .filter(m -> m.getStatus() == Member.MembershipStatus.ACTIVE)
-                    .toList());
+            model.addAttribute("bookId", bookId);
+            model.addAttribute("memberId", memberId);
+            populateBorrowForm(model);
             return "borrowings/borrow";
         }
         return "redirect:/borrowings";
+    }
+
+    private void populateBorrowForm(Model model) {
+        model.addAttribute("availableBooks", bookService.getAvailableBooks());
+        model.addAttribute("activeMembers", memberService.getAllMembers().stream()
+                .filter(m -> m.getStatus() == Member.MembershipStatus.ACTIVE)
+                .toList());
+        model.addAttribute("settings", librarySettingsService.getSettings());
     }
 
     @GetMapping("/return")
