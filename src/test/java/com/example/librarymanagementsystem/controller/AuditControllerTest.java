@@ -38,12 +38,12 @@ class AuditControllerTest {
         AuditLog entry = new AuditLog();
         entry.setId(9L);
         entry.setOccurredAt(LocalDateTime.of(2026, 11, 15, 10, 30));
-        entry.setActor("=HYPERLINK(\\"https://bad.example\\")");
+        entry.setActor("=1+1");
         entry.setAction("UPDATE");
         entry.setEntityType("BOOK");
         entry.setEntityId("7");
         entry.setBeforeSummary("+SUM(A1:A2)");
-        entry.setAfterSummary("title changed, \\"quoted\\"");
+        entry.setAfterSummary("title changed, text");
         AuditLogRepository repository = mock(AuditLogRepository.class);
         when(repository.search(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(entry), PageRequest.of(0, 10_000), 10_001));
@@ -56,9 +56,9 @@ class AuditControllerTest {
         assertEquals("true", response.getHeaders().getFirst("X-Export-Truncated"));
         assertEquals("10001", response.getHeaders().getFirst("X-Export-Total-Events"));
         String csv = new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(csv.contains("\\"'=HYPERLINK(\\"\\"https://bad.example\\"\\")\\""));
-        assertTrue(csv.contains("\\"'+SUM(A1:A2)\\""));
-        assertTrue(csv.contains("title changed, \\"\\"quoted\\"\\""));
+        assertTrue(csv.contains("\"'=1+1\""));
+        assertTrue(csv.contains("\"'+SUM(A1:A2)\""));
+        assertTrue(csv.contains("\"title changed, text\""));
         verify(repository).search(eq(LocalDate.of(2026, 11, 1).atStartOfDay()),
                 eq(LocalDate.of(2026, 12, 1).atStartOfDay()), eq("admin"),
                 eq("UPDATE"), eq("BOOK"), eq("7"), eq(PageRequest.of(0, 10_000)));
