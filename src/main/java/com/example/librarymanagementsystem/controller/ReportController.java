@@ -69,11 +69,11 @@ public class ReportController {
         Page<BorrowingRecord> reportPage = invalidRange
                 ? Page.empty(PageRequest.of(0, 25))
                 : borrowingRepository.findReportBorrowingsPage(startInclusive, endExclusive,
-                        selectedCategory, status, PageRequest.of(Math.max(0, page), 25));
+                        selectedCategory, status == null ? null : status.name(), PageRequest.of(Math.max(0, page), 25));
 
         var popularBooks = invalidRange ? java.util.List.<com.example.librarymanagementsystem.repository.ReportAggregateProjection>of()
                 : borrowingRepository.findPopularBookAggregates(startInclusive, endExclusive,
-                        selectedCategory, status, PageRequest.of(0, 5));
+                        selectedCategory, status == null ? null : status.name(), PageRequest.of(0, 5));
         var activeMembersByLoans = invalidRange ? java.util.List.<com.example.librarymanagementsystem.repository.ReportAggregateProjection>of()
                 : borrowingRepository.findActiveMemberAggregates(startInclusive, endExclusive,
                         selectedCategory, status, PageRequest.of(0, 5));
@@ -87,7 +87,7 @@ public class ReportController {
         long overdueCount = invalidRange ? 0
                 : borrowingRepository.countReportOverdueLoans(startInclusive, endExclusive, selectedCategory);
         Double fines = invalidRange ? 0.0
-                : borrowingRepository.sumReportFines(startInclusive, endExclusive, selectedCategory, status);
+                : borrowingRepository.sumReportFines(startInclusive, endExclusive, selectedCategory, status == null ? null : status.name());
 
         model.addAttribute("librarySettings", librarySettingsService.getSettings());
         model.addAttribute("totalTitles", bookRepository.count());
