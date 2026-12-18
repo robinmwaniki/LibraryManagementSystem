@@ -45,7 +45,7 @@ class BookWebControllerTest {
                 .thenReturn(Page.empty());
 
         ExtendedModelMap model = new ExtendedModelMap();
-        BookWebController controller = new BookWebController(bookService);
+        BookWebController controller = new BookWebController(bookService, mock(BookImportService.class));
 
         assertEquals("books/list", controller.listBooks("clean code", "Technology", true,
                 "title", "desc", 2, 20, model));
