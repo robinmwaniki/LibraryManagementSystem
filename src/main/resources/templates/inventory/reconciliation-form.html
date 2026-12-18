@@ -8,10 +8,27 @@
 <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
 <section class="card border-0 shadow-sm"><div class="card-body p-4">
 <form method="post" th:action="@{/inventory/reconciliations}" class="row g-3">
-<div class="col-12"><label for="bookId" class="form-label">Book</label><select id="bookId" name="bookId" class="form-select" required><option value="">Choose a book</option><option th:each="book : ${books}" th:value="${book.id}" th:text="${book.title + ' · ' + book.isbn}" th:selected="${selectedBookId != null and selectedBookId == book.id}"></option></select></div>
-<div class="col-md-6" th:if="${selectedBook != null}"><div class="rounded bg-body-tertiary p-3 h-100"><div class="small text-secondary">Current catalogue balance</div><div class="h4 mb-0" th:text="${selectedBook.availableCopies + ' available of ' + selectedBook.totalCopies + ' total'}">3 available of 5 total</div><p class="small text-secondary mb-0 mt-1">Use the available count as the expected shelf balance.</p></div></div>
+<div class="col-12"><label for="bookId" class="form-label">Book</label><select id="bookId" name="bookId" class="form-select" required><option value="">Choose a book</option><option th:each="book : ${books}" th:value="${book.id}" th:text="${book.title + ' · ' + book.isbn}" th:selected="${selectedBookId != null and selectedBookId == book.id}" th:attr="data-available=${book.availableCopies},data-total=${book.totalCopies}"></option></select></div>
+<div class="col-md-6"><div class="rounded bg-body-tertiary p-3 h-100"><div class="small text-secondary">Current catalogue balance</div><div id="expectedShelfCount" class="h4 mb-0" th:text="${selectedBook != null ? selectedBook.availableCopies + ' available of ' + selectedBook.totalCopies + ' total' : 'Select a book'}">Select a book</div><p class="small text-secondary mb-0 mt-1">Use the available count as the expected shelf balance.</p></div></div>
 <div class="col-md-6"><label for="countedAvailable" class="form-label">Physical shelf count</label><input id="countedAvailable" name="countedAvailable" type="number" min="0" max="2147483647" class="form-control" required><div class="form-text">Count only copies physically available on the shelf.</div></div>
 <div class="col-12"><label for="reason" class="form-label">Reason / count reference</label><textarea id="reason" name="reason" class="form-control" rows="3" maxlength="500" required placeholder="e.g. Monthly shelf audit, damaged stock inspection, cycle count reference"></textarea></div>
 <div class="col-12 d-flex flex-wrap justify-content-end gap-2"><a class="btn btn-outline-secondary" th:href="@{/inventory/reconciliations}">Cancel</a><button class="btn btn-outline-primary" type="submit" name="submitNow" value="false">Save draft</button><button class="btn btn-primary" type="submit" name="submitNow" value="true">Submit for approval</button></div>
 </form></div></section>
-</main><script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script><div th:replace="~{fragments/shell :: footer}"></div></body></html>
+</main><script>
+(() => {
+  const select = document.getElementById('bookId');
+  const expected = document.getElementById('expectedShelfCount');
+  if (!select || !expected) return;
+  const update = () => {
+    const option = select.options[select.selectedIndex];
+    if (!option || !option.dataset.available) {
+      expected.textContent = 'Select a book';
+      return;
+    }
+    expected.textContent = option.dataset.available + ' available of ' + option.dataset.total + ' total';
+  };
+  select.addEventListener('change', update);
+  update();
+})();
+</script>
+<script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script><div th:replace="~{fragments/shell :: footer}"></div></body></html>
