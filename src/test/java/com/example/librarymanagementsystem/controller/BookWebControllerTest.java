@@ -21,6 +21,21 @@ import static org.mockito.Mockito.*;
 class BookWebControllerTest {
     @Mock private BookService bookService;
 
+
+    @Test
+    void displaysBookDetailsForCatalogueSelection() {
+        Book book = new Book();
+        book.setId(31L);
+        book.setTitle("Clean Code");
+        when(bookService.getBookById(31L)).thenReturn(book);
+
+        ExtendedModelMap model = new ExtendedModelMap();
+        BookWebController controller = new BookWebController(bookService, mock(BookImportService.class));
+
+        assertEquals("books/detail", controller.showBookDetails(31L, model));
+        assertSame(book, model.get("book"));
+    }
+
     @Test
     void clampsPageAndSizeAndUsesAllowListedSortField() {
         when(bookService.searchBooks(anyString(), anyString(), anyBoolean(), any(Pageable.class)))
