@@ -16,7 +16,7 @@
             <h1 class="h3 mb-1">Inventory movements</h1>
             <p class="text-secondary mb-0" th:text="${book.title + ' · ISBN ' + book.isbn}">Book title</p>
         </div>
-        <a th:href="@{/books}" class="btn btn-outline-secondary">Back to catalogue</a>
+        <div class="d-flex flex-wrap gap-2"><a th:href="@{/inventory/reconciliations/new(bookId=${book.id})}" class="btn btn-primary">Reconcile shelf count</a><a th:href="@{/inventory/reconciliations}" class="btn btn-outline-primary">Reconciliation register</a><a th:href="@{/books}" class="btn btn-outline-secondary">Back to catalogue</a></div>
     </div>
     <div th:if="${success}" class="alert alert-success" role="status" th:text="${success}"></div>
     <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
