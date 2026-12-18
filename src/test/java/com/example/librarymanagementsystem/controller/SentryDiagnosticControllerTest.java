@@ -1,6 +1,7 @@
 package com.example.librarymanagementsystem.controller;
 
 import com.example.librarymanagementsystem.config.SecurityConfig;
+import com.example.librarymanagementsystem.repository.LibraryUserRepository;
 import com.example.librarymanagementsystem.observability.SentryDiagnosticService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = "library.observability.test-endpoint-enabled=true")
 class SentryDiagnosticControllerTest {
     @Autowired private MockMvc mockMvc;
+    @MockBean private LibraryUserRepository libraryUserRepository;
     @MockBean private SentryDiagnosticService diagnosticService;
 
     @Test
