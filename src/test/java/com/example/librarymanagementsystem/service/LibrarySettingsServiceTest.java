@@ -32,6 +32,20 @@ class LibrarySettingsServiceTest {
     }
 
     @Test
+    void updatesGlobalNotificationChannelConfiguration() {
+        LibrarySettings settings = new LibrarySettings();
+        when(settingsRepository.findById(1L)).thenReturn(Optional.of(settings));
+        when(settingsRepository.save(any(LibrarySettings.class))).thenAnswer(call -> call.getArgument(0));
+
+        LibrarySettings updated = librarySettingsService.updateNotificationChannels(false, true, false);
+
+        assertFalse(updated.isEmailNotificationsEnabled());
+        assertTrue(updated.isSmsNotificationsEnabled());
+        assertFalse(updated.isInAppNotificationsEnabled());
+        verify(settingsRepository).save(settings);
+    }
+
+    @Test
     void rejectsInvalidCurrencyCodesWithoutSavingSettings() {
         LibrarySettings settings = new LibrarySettings();
         when(settingsRepository.findById(1L)).thenReturn(Optional.of(settings));

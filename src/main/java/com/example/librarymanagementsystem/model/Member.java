@@ -47,6 +47,9 @@ public class Member {
     @Column(name = "in_app_notifications_enabled", nullable = false)
     private boolean inAppNotificationsEnabled = true;
 
+    @Column(name = "sms_reminders_enabled", nullable = false)
+    private boolean smsRemindersEnabled = false;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

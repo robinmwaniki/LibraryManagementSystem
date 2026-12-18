@@ -196,6 +196,10 @@
                             <input class="form-check-input" type="checkbox" id="inAppNotificationsEnabled" th:field="*{inAppNotificationsEnabled}">
                             <label class="form-check-label" for="inAppNotificationsEnabled">Enable in-app reminders for this member</label>
                         </div>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" id="smsRemindersEnabled" th:field="*{smsRemindersEnabled}">
+                            <label class="form-check-label" for="smsRemindersEnabled">Send reminders by SMS (optional opt-in)</label><div class="form-text">SMS delivery requires a phone number in international format, for example +254712345678.</div>
+                        </div>
                     </fieldset>
 
                     <!-- Member History Quick View -->

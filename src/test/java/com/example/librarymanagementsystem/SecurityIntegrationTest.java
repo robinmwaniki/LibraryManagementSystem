@@ -11,6 +11,8 @@ import com.example.librarymanagementsystem.service.ReservationService;
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.model.BorrowingRecord;
+import com.example.librarymanagementsystem.model.LibraryNotification;
+import com.example.librarymanagementsystem.repository.LibraryNotificationRepository;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -39,6 +41,7 @@ class SecurityIntegrationTest {
     @Autowired private BookRepository bookRepository;
     @Autowired private BorrowingService borrowingService;
     @Autowired private ReservationService reservationService;
+    @Autowired private LibraryNotificationRepository libraryNotificationRepository;
 
     @Test
     void protectedBookApiRejectsAnonymousRequestsWithUnauthorizedStatus() throws Exception {
@@ -150,6 +153,44 @@ class SecurityIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(reservationService.getMemberReservations(second.getId()))
                 .anyMatch(reservation -> reservation.getId().equals(secondReservation.getId())
                         && reservation.getStatus().name().equals("WAITING"));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/member/preferences")
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic(firstUsername, "first-member-password-123"))
+                        .param("smsRemindersEnabled", "true")
+                        .param("inAppNotificationsEnabled", "true"))
+                .andExpect(status().is3xxRedirection());
+        Member updatedFirst = memberRepository.findById(first.getId()).orElseThrow();
+        Member unchangedSecond = memberRepository.findById(second.getId()).orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(updatedFirst.isSmsRemindersEnabled()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(updatedFirst.isEmailRemindersEnabled()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(unchangedSecond.isSmsRemindersEnabled()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(unchangedSecond.isEmailRemindersEnabled()).isTrue();
+        LibraryNotification firstNotice = new LibraryNotification();
+        firstNotice.setBorrowing(firstLoan); firstNotice.setMember(first);
+        firstNotice.setReminderType(LibraryNotification.ReminderType.DUE_SOON);
+        firstNotice.setScheduledDate(java.time.LocalDateTime.now());
+        firstNotice.setMessage("FIRST_MEMBER_PRIVATE_REMINDER_" + suffix);
+        firstNotice.setInAppVisible(true); firstNotice.setCreatedAt(java.time.LocalDateTime.now());
+        LibraryNotification secondNotice = new LibraryNotification();
+        secondNotice.setBorrowing(secondLoan); secondNotice.setMember(second);
+        secondNotice.setReminderType(LibraryNotification.ReminderType.DUE_SOON);
+        secondNotice.setScheduledDate(java.time.LocalDateTime.now());
+        secondNotice.setMessage("SECOND_MEMBER_PRIVATE_REMINDER_" + suffix);
+        secondNotice.setInAppVisible(true); secondNotice.setCreatedAt(java.time.LocalDateTime.now());
+        firstNotice = libraryNotificationRepository.saveAndFlush(firstNotice);
+        secondNotice = libraryNotificationRepository.saveAndFlush(secondNotice);
+        mockMvc.perform(get("/member/notifications").with(SecurityMockMvcRequestPostProcessors.httpBasic(
+                        firstUsername, "first-member-password-123")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(firstNotice.getMessage())))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(secondNotice.getMessage()))));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/member/notifications/" + secondNotice.getId() + "/read")
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic(firstUsername, "first-member-password-123")))
+                .andExpect(status().is3xxRedirection());
+        org.assertj.core.api.Assertions.assertThat(libraryNotificationRepository.findById(secondNotice.getId()).orElseThrow().getReadAt()).isNull();
     }
 
     @Test

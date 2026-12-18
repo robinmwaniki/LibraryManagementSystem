@@ -24,7 +24,7 @@ public interface LibraryNotificationRepository extends JpaRepository<LibraryNoti
         """)
     Page<LibraryNotification> findVisibleNotifications(Pageable pageable);
 
-    long countByReadAtIsNull();
+    long countByInAppVisibleTrueAndReadAtIsNull();
 
     @Query("""
         SELECT n FROM LibraryNotification n
@@ -42,5 +42,29 @@ public interface LibraryNotificationRepository extends JpaRepository<LibraryNoti
             @Param("maxAttempts") int maxAttempts,
             Pageable pageable);
 
+
+    @Query("""
+        SELECT n FROM LibraryNotification n
+        JOIN FETCH n.borrowing b
+        JOIN FETCH b.book
+        JOIN FETCH n.member
+        WHERE n.smsStatus IN :statuses
+          AND (n.smsLastAttemptAt IS NULL OR n.smsLastAttemptAt <= :retryBefore)
+          AND n.smsAttemptCount < :maxAttempts
+        ORDER BY n.createdAt ASC, n.id ASC
+        """)
+    java.util.List<LibraryNotification> findSmsRetries(
+            @Param("statuses") Collection<LibraryNotification.SmsStatus> statuses,
+            @Param("retryBefore") LocalDateTime retryBefore,
+            @Param("maxAttempts") int maxAttempts,
+            Pageable pageable);
+
     java.util.Optional<LibraryNotification> findById(Long id);
+
+    Page<LibraryNotification> findByMemberIdAndInAppVisibleTrueOrderByCreatedAtDescIdDesc(
+            Long memberId, Pageable pageable);
+
+    java.util.Optional<LibraryNotification> findByIdAndMemberIdAndInAppVisibleTrue(Long id, Long memberId);
+
+    long countByMemberIdAndInAppVisibleTrueAndReadAtIsNull(Long memberId);
 }

@@ -95,6 +95,13 @@
                         </div>
 
                         </section>
+                        <section class="settings-section mb-4">
+                            <h3 class="h6 mb-1">Notification channels</h3>
+                            <p class="small text-secondary mb-3">Enable channels available to the library. Members must also opt in individually.</p>
+                            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="emailNotificationsEnabled" name="emailNotificationsEnabled" value="true" th:checked="${settings.emailNotificationsEnabled}"><label class="form-check-label" for="emailNotificationsEnabled">Email reminders</label></div>
+                            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="smsNotificationsEnabled" name="smsNotificationsEnabled" value="true" th:checked="${settings.smsNotificationsEnabled}"><label class="form-check-label" for="smsNotificationsEnabled">SMS reminders</label><div class="form-text">Requires SMS endpoint, API key and sender ID environment configuration.</div></div>
+                            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="inAppNotificationsEnabled" name="inAppNotificationsEnabled" value="true" th:checked="${settings.inAppNotificationsEnabled}"><label class="form-check-label" for="inAppNotificationsEnabled">In-app reminders</label></div>
+                        </section>
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
                             <span class="small text-secondary">Changes apply to new loans and future fine calculations.</span>
                             <button type="submit" class="btn btn-primary">Save settings</button>

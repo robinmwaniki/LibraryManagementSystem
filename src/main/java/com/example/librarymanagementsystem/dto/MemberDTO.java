@@ -34,4 +34,5 @@ public class MemberDTO {
     private Integer maxBooksAllowed;
     private Boolean emailRemindersEnabled = true;
     private Boolean inAppNotificationsEnabled = true;
+    private Boolean smsRemindersEnabled = false;
 }
