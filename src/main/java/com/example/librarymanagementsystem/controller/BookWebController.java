@@ -76,6 +76,7 @@ public class BookWebController {
     @PostMapping("/import/preview")
     public String previewImport(@RequestParam("file") MultipartFile file,
                                 HttpSession session, Model model) {
+        session.removeAttribute(IMPORT_PREVIEW_SESSION_KEY);
         try {
             BookImportPreview preview = bookImportService.preview(file);
             session.setAttribute(IMPORT_PREVIEW_SESSION_KEY, preview);
