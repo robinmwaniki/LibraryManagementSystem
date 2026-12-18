@@ -10,6 +10,8 @@ import com.example.librarymanagementsystem.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -111,8 +113,6 @@ public class BorrowingService {
         if (record.getDueDate() != null && returnedAt.toLocalDate().isAfter(record.getDueDate().toLocalDate())) {
             long daysLate = ChronoUnit.DAYS.between(record.getDueDate().toLocalDate(), returnedAt.toLocalDate());
             var settings = librarySettingsService.getSettings();
-            // Use decimal arithmetic and currency rounding to avoid binary floating-point
-            // artifacts in the amount stored as the original assessed fine.
             BigDecimal fine = BigDecimal.valueOf(settings.getFinePerDay())
                     .multiply(BigDecimal.valueOf(daysLate))
                     .setScale(2, RoundingMode.HALF_UP);
@@ -134,7 +134,6 @@ public class BorrowingService {
         book.setAvailableCopies(available + 1);
         bookRepository.save(book);
 
-        // A returned copy is offered to the oldest waiting reservation before public availability.
         reservationService.allocateWaitingReservations(book.getId());
         BorrowingRecord saved = borrowingRepository.save(record);
         audit("RETURN", saved.getId(), before, borrowingSummary(saved));
@@ -150,6 +149,12 @@ public class BorrowingService {
                 + ",memberId=" + (record.getMember() == null ? "unknown" : record.getMember().getId())
                 + ",status=" + record.getStatus() + ",dueDate=" + record.getDueDate()
                 + ",fine=" + record.getFine();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BorrowingRecord> searchBorrowings(BorrowingRecord.BorrowStatus status, boolean overdueOnly,
+            Long memberId, LocalDateTime fromDate, LocalDateTime toDateExclusive, Pageable pageable) {
+        return borrowingRepository.searchBorrowings(status, overdueOnly, memberId, fromDate, toDateExclusive, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -176,5 +181,10 @@ public class BorrowingService {
     @Transactional(readOnly = true)
     public List<BorrowingRecord> getAllBorrowings() {
         return borrowingRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public long countOverdueBorrowings() {
+        return borrowingRepository.countOverdueBorrowings();
     }
 }
