@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -123,7 +122,7 @@ public class AuditController {
         if (!safe.isEmpty()) {
             char first = safe.charAt(0);
             if (first == '=' || first == '+' || first == '-' || first == '@'
-                    || first == '\\t' || first == '\\r' || first == '\\n') {
+                    || first == '\t' || first == '\r' || first == '\n') {
                 safe = "'" + safe;
             }
         }
