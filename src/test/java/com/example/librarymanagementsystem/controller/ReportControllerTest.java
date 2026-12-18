@@ -71,7 +71,7 @@ class ReportControllerTest {
         BorrowingRepository borrowings = mock(BorrowingRepository.class);
         when(borrowings.findReportBorrowings(any(), any(), any(), any())).thenReturn(List.of(record));
         ReportController controller = new ReportController(mock(BookRepository.class),
-                mock(MemberRepository.class), borrowings, mock(BorrowingService.class));
+                mock(MemberRepository.class), borrowings, mock(BorrowingService.class), mock(LibrarySettingsService.class));
         var response = controller.exportFilteredReport(LocalDate.of(2026, 11, 1),
                 LocalDate.of(2026, 11, 30), "Technology", BorrowingRecord.BorrowStatus.BORROWED);
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -89,7 +89,7 @@ class ReportControllerTest {
     void invalidCsvDateRangeReturnsBadRequest() {
         BorrowingRepository borrowings = mock(BorrowingRepository.class);
         ReportController controller = new ReportController(mock(BookRepository.class),
-                mock(MemberRepository.class), borrowings, mock(BorrowingService.class));
+                mock(MemberRepository.class), borrowings, mock(BorrowingService.class), mock(LibrarySettingsService.class));
         var response = controller.exportFilteredReport(LocalDate.of(2026, 12, 1),
                 LocalDate.of(2026, 11, 1), "", null);
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
