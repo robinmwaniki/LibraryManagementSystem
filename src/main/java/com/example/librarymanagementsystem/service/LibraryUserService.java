@@ -62,6 +62,9 @@ public class LibraryUserService implements CommandLineRunner {
     public LibraryUser updateRole(Long id, LibraryUser.Role role, String actor) {
         LibraryUser user = users.findById(id).orElseThrow(() -> new IllegalArgumentException("Account not found."));
         if (role == null) throw new IllegalArgumentException("Select a valid account role.");
+        if (user.getUsername().equalsIgnoreCase(actor) && role != LibraryUser.Role.ADMIN) {
+            throw new IllegalStateException("You cannot remove administrator access from your own account.");
+        }
         if (user.isEnabled() && user.getRole() == LibraryUser.Role.ADMIN && role != LibraryUser.Role.ADMIN
                 && users.countByRoleAndEnabledTrue(LibraryUser.Role.ADMIN) <= 1) {
             throw new IllegalStateException("The last active administrator cannot be demoted.");
