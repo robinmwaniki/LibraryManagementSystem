@@ -42,7 +42,7 @@
                         </td>
                         <td class="text-nowrap" th:text="${#temporals.format(notification.createdAt, 'dd MMM yyyy HH:mm')}">Date</td>
                         <td>
-                            <span class="badge" th:classappend="${notification.emailStatus.name() == 'SENT'} ? 'text-bg-success' : (${notification.emailStatus.name() == 'FAILED'} ? 'text-bg-danger' : 'text-bg-secondary')"
+                            <span class="badge" th:classappend="${notification.emailStatus.name() == 'SENT' ? 'text-bg-success' : (notification.emailStatus.name() == 'FAILED' ? 'text-bg-danger' : 'text-bg-secondary')}"
                                   th:text="${notification.emailStatus.name().replace('_', ' ')}">PENDING</span>
                             <span class="d-block small text-secondary" th:if="${notification.emailSentAt != null}"
                                   th:text="${#temporals.format(notification.emailSentAt, 'dd MMM HH:mm')}">Sent</span>
