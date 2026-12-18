@@ -32,6 +32,6 @@ public class MemberDTO {
     private String address;
     private String status;
     private Integer maxBooksAllowed;
-    private Boolean emailRemindersEnabled;
-    private Boolean inAppNotificationsEnabled;
+    private Boolean emailRemindersEnabled = true;
+    private Boolean inAppNotificationsEnabled = true;
 }
