@@ -4,7 +4,6 @@ import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.model.BorrowingRecord;
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.model.BookReservation;
-import com.example.librarymanagementsystem.model.AuditLog;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.BookReservationRepository;
