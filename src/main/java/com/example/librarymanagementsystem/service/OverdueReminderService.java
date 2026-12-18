@@ -180,7 +180,7 @@ public class OverdueReminderService {
     @Transactional(readOnly = true)
     public Page<LibraryNotification> getVisibleNotifications(Pageable pageable) { return notificationRepository.findVisibleNotifications(pageable); }
     @Transactional(readOnly = true)
-    public long getUnreadCount() { return notificationRepository.countByReadAtIsNull(); }
+    public long getUnreadCount() { return notificationRepository.countByInAppVisibleTrueAndReadAtIsNull(); }
     @Transactional
     public void markAsRead(Long id) {
         LibraryNotification notification = notificationRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Notification not found."));
