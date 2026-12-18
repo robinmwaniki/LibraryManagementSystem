@@ -76,7 +76,7 @@ public class ReportController {
                         selectedCategory, status == null ? null : status.name(), PageRequest.of(0, 5));
         var activeMembersByLoans = invalidRange ? java.util.List.<com.example.librarymanagementsystem.repository.ReportAggregateProjection>of()
                 : borrowingRepository.findActiveMemberAggregates(startInclusive, endExclusive,
-                        selectedCategory, status, PageRequest.of(0, 5));
+                        selectedCategory, status == null ? null : status.name(), PageRequest.of(0, 5));
         var borrowingTrend = invalidRange ? java.util.List.<com.example.librarymanagementsystem.repository.ReportAggregateProjection>of()
                 : borrowingRepository.findMonthlyBorrowingAggregates(startInclusive, endExclusive,
                         selectedCategory, status == null ? null : status.name());
