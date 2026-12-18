@@ -139,7 +139,7 @@
                     <div th:if="${overdueCount > 0}" class="alert alert-danger">
                         ⚠️ <strong>Warning:</strong>
                         <span th:text="${overdueCount}">0</span> book(s) are overdue!
-                        Fines apply at $1.00 per day.
+                        Fines apply at <strong th:text="${librarySettings.currencyCode + ' ' + #numbers.formatDecimal(librarySettings.finePerDay, 1, 2)}">KES 1.00</strong> per day.
                     </div>
 
                     <!-- Borrowings Cards -->
@@ -176,7 +176,7 @@
                                         <p class="mb-1">
                                             <strong>Fine:</strong>
                                             <span class="fine-amount">
-                                                    $<span th:text="${#numbers.formatDecimal(#temporals.daysBetween(borrowing.dueDate, #temporals.createNow()) * 1.0, 0, 2)}">0.00</span>
+                                                    <span th:text="${librarySettings.currencyCode + ' ' + #numbers.formatDecimal((librarySettings.maxFine != null && (#temporals.daysBetween(borrowing.dueDate, #temporals.createNow()) * librarySettings.finePerDay) > librarySettings.maxFine ? librarySettings.maxFine : (#temporals.daysBetween(borrowing.dueDate, #temporals.createNow()) * librarySettings.finePerDay)), 1, 2)}">KES 0.00</span>
                                                 </span>
                                         </p>
                                     </div>
@@ -220,7 +220,7 @@
             <div class="card-footer">
                 <div class="d-flex justify-content-between align-items-center">
                     <small class="text-muted">
-                        ℹ️ Late return fine: KSH1.00 per day after due date
+                        ℹ️ Late return fine: <strong th:text="${librarySettings.currencyCode + ' ' + #numbers.formatDecimal(librarySettings.finePerDay, 1, 2)}">KES 1.00</strong> per day after due date
                     </small>
                     <a th:href="@{/borrowings}" class="btn btn-sm btn-secondary">
                         📋 View All Borrowings
