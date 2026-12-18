@@ -3,6 +3,8 @@ package com.example.librarymanagementsystem;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -13,14 +15,17 @@ import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.model.BorrowingRecord;
 import com.example.librarymanagementsystem.model.InventoryMovement;
 import com.example.librarymanagementsystem.model.AuditLog;
+import com.example.librarymanagementsystem.model.InventoryReconciliation;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BookReservationRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.InventoryMovementRepository;
 import com.example.librarymanagementsystem.repository.AuditLogRepository;
+import com.example.librarymanagementsystem.repository.InventoryReconciliationRepository;
 import com.example.librarymanagementsystem.service.BorrowingService;
 import com.example.librarymanagementsystem.service.InventoryService;
+import com.example.librarymanagementsystem.service.InventoryReconciliationService;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -94,6 +99,12 @@ class PostgreSqlLiquibaseIntegrationTest {
     @Autowired
     private AuditLogRepository auditLogRepository;
 
+    @Autowired
+    private InventoryReconciliationRepository inventoryReconciliationRepository;
+
+    @Autowired
+    private InventoryReconciliationService inventoryReconciliationService;
+
     @Test
     void liquibaseCreatesAllApplicationTablesAndHibernateValidatesMappings() {
         assertThat(tableExists("books")).isTrue();
@@ -107,6 +118,8 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("library_notifications")).isTrue();
         assertThat(tableExists("inventory_movements")).isTrue();
         assertThat(tableExists("library_users")).isTrue();
+        assertThat(tableExists("inventory_reconciliations")).isTrue();
+        assertThat(indexExists("idx_inventory_reconciliations_status_created")).isTrue();
         assertThat(indexExists("idx_borrowings_borrow_date")).isTrue();
         assertThat(indexExists("idx_borrowings_return_date")).isTrue();
         assertThat(indexExists("idx_books_category")).isTrue();
@@ -117,7 +130,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(13);
+        assertThat(changesets).isEqualTo(14);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
@@ -277,6 +290,35 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(java.util.Arrays.stream(AuditLogRepository.class.getMethods())
                 .map(java.lang.reflect.Method::getName))
                 .noneMatch(name -> name.startsWith("delete") || name.startsWith("update"));
+    }
+
+
+    @Test
+    void approvedShelfReconciliationAdjustsAvailableAndTotalWithoutTouchingAllocatedCopies() {
+        Book book = createBook("Shelf Reconciliation Integration", 5, 3);
+        SecurityContextHolder.getContext().setAuthentication(
+                new TestingAuthenticationToken("reconciliation-admin", "test", "ROLE_ADMIN"));
+        try {
+            InventoryReconciliation draft = inventoryReconciliationService.createDraft(
+                    book.getId(), 1, "Cycle count identified two missing shelf copies", "reconciliation-admin");
+            assertThat(draft.getVariance()).isEqualTo(-2);
+            inventoryReconciliationService.submit(draft.getId(), "reconciliation-admin");
+            InventoryReconciliation approved = inventoryReconciliationService.approve(
+                    draft.getId(), "reconciliation-admin");
+
+            Book reloaded = bookRepository.findById(book.getId()).orElseThrow();
+            assertThat(approved.getStatus()).isEqualTo(InventoryReconciliation.Status.APPROVED);
+            assertThat(approved.getInventoryMovement()).isNotNull();
+            assertThat(reloaded.getTotalCopies()).isEqualTo(3);
+            assertThat(reloaded.getAvailableCopies()).isEqualTo(1);
+            assertThat(reloaded.getTotalCopies() - reloaded.getAvailableCopies()).isEqualTo(2);
+            assertThat(approved.getInventoryMovement().getReason()).isEqualTo(InventoryMovement.Reason.CORRECTION);
+            assertThat(approved.getInventoryMovement().getQuantityDelta()).isEqualTo(-2);
+            assertThat(inventoryReconciliationRepository.findById(draft.getId()).orElseThrow().getStatus())
+                    .isEqualTo(InventoryReconciliation.Status.APPROVED);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     @Test
