@@ -1,6 +1,7 @@
 package com.example.librarymanagementsystem.controller;
 
 import com.example.librarymanagementsystem.config.SecurityConfig;
+import com.example.librarymanagementsystem.repository.LibraryUserRepository;
 import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.model.InventoryMovement;
 import com.example.librarymanagementsystem.service.BookService;
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class InventoryWebControllerTest {
     @Autowired private MockMvc mockMvc;
+    @MockBean private LibraryUserRepository libraryUserRepository;
     @MockBean private BookService bookService;
     @MockBean private InventoryService inventoryService;
 
