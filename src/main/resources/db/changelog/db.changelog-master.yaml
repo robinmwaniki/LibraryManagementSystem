@@ -378,3 +378,28 @@ databaseChangeLog:
             columns:
               - column: { name: book_id }
               - column: { name: created_at }
+
+  - changeSet:
+      id: 015-link-member-portal-accounts
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: library_users
+            columns:
+              - column:
+                  name: member_id
+                  type: BIGINT
+        - addForeignKeyConstraint:
+            baseTableName: library_users
+            baseColumnNames: member_id
+            referencedTableName: members
+            referencedColumnNames: id
+            constraintName: fk_library_users_member
+        - addUniqueConstraint:
+            tableName: library_users
+            columnNames: member_id
+            constraintName: uk_library_users_member
+        - sql:
+            sql: ALTER TABLE library_users DROP CONSTRAINT ck_library_users_role
+        - sql:
+            sql: ALTER TABLE library_users ADD CONSTRAINT ck_library_users_role CHECK ((role IN ('ADMIN', 'LIBRARIAN') AND member_id IS NULL) OR (role = 'MEMBER' AND member_id IS NOT NULL))

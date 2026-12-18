@@ -6,5 +6,6 @@ import java.util.Optional;
 
 public interface LibraryUserRepository extends JpaRepository<LibraryUser, Long> {
     Optional<LibraryUser> findByUsernameIgnoreCase(String username);
+    Optional<LibraryUser> findByMemberId(Long memberId);
     long countByRoleAndEnabledTrue(LibraryUser.Role role);
 }

@@ -2,6 +2,9 @@ package com.example.librarymanagementsystem.service;
 
 import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.repository.LibraryUserRepository;
+import com.example.librarymanagementsystem.repository.MemberRepository;
+import com.example.librarymanagementsystem.model.Member;
+import org.springframework.security.access.prepost.PreAuthorize;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,6 +20,7 @@ import java.util.Locale;
 @Transactional
 public class LibraryUserService implements CommandLineRunner {
     private final LibraryUserRepository users;
+    private final MemberRepository members;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
     @Value("${library.security.admin.username:admin}") private String bootstrapUsername;
@@ -44,7 +48,7 @@ public class LibraryUserService implements CommandLineRunner {
         if (rawPassword == null || rawPassword.length() < 12) {
             throw new IllegalArgumentException("Password must contain at least 12 characters.");
         }
-        if (role == null) throw new IllegalArgumentException("Select a valid account role.");
+        if (role == null || role == LibraryUser.Role.MEMBER) throw new IllegalArgumentException("Select a valid staff account role.");
         if (users.findByUsernameIgnoreCase(normalized).isPresent()) {
             throw new IllegalArgumentException("That username is already in use.");
         }
@@ -59,9 +63,70 @@ public class LibraryUserService implements CommandLineRunner {
         return saved;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
+    public LibraryUser createMemberAccount(Long memberId, String username, String rawPassword, String actor) {
+        Member member = members.findByIdForUpdate(memberId)
+                .orElseThrow(() -> new IllegalArgumentException("Member not found."));
+        if (member.getStatus() != Member.MembershipStatus.ACTIVE) {
+            throw new IllegalStateException("Only active members can receive portal accounts.");
+        }
+        if (users.findByMemberId(memberId).isPresent()) {
+            throw new IllegalStateException("This member already has a portal account.");
+        }
+        String normalized = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+        if (!StringUtils.hasText(normalized) || normalized.length() > 80 || !normalized.matches("[a-z0-9._-]+")) {
+            throw new IllegalArgumentException("Username must use letters, numbers, dots, underscores or hyphens (maximum 80 characters).");
+        }
+        if (rawPassword == null || rawPassword.length() < 12) {
+            throw new IllegalArgumentException("Temporary password must contain at least 12 characters.");
+        }
+        if (users.findByUsernameIgnoreCase(normalized).isPresent()) {
+            throw new IllegalArgumentException("That username is already in use.");
+        }
+        LibraryUser account = new LibraryUser();
+        account.setUsername(normalized);
+        account.setPassword(passwordEncoder.encode(rawPassword));
+        account.setRole(LibraryUser.Role.MEMBER);
+        account.setMember(member);
+        account.setEnabled(true);
+        LibraryUser saved = users.save(account);
+        auditService.record("MEMBER_PORTAL_ACCOUNT_CREATED", "LIBRARY_USER", saved.getId(), null,
+                "memberId=" + memberId + ", username=" + normalized + ", actor=" + actor);
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public Member requireActiveMemberForUsername(String username) {
+        LibraryUser account = users.findByUsernameIgnoreCase(username)
+                .filter(LibraryUser::isEnabled)
+                .filter(user -> user.getRole() == LibraryUser.Role.MEMBER && user.getMember() != null)
+                .orElseThrow(() -> new IllegalStateException("Member portal account is unavailable."));
+        if (account.getMember().getStatus() != Member.MembershipStatus.ACTIVE) {
+            throw new IllegalStateException("Membership is not active.");
+        }
+        return account.getMember();
+    }
+
+    public void changeMemberPassword(String username, String currentPassword, String newPassword) {
+        LibraryUser account = users.findByUsernameIgnoreCase(username)
+                .filter(LibraryUser::isEnabled)
+                .filter(user -> user.getRole() == LibraryUser.Role.MEMBER)
+                .orElseThrow(() -> new IllegalStateException("Member portal account is unavailable."));
+        if (!passwordEncoder.matches(currentPassword == null ? "" : currentPassword, account.getPassword())) {
+            throw new IllegalArgumentException("Current password is incorrect.");
+        }
+        if (newPassword == null || newPassword.length() < 12 || newPassword.length() > 100) {
+            throw new IllegalArgumentException("New password must contain 12 to 100 characters.");
+        }
+        account.setPassword(passwordEncoder.encode(newPassword));
+        users.save(account);
+        auditService.record("MEMBER_PORTAL_PASSWORD_CHANGED", "LIBRARY_USER", account.getId(), null,
+                "username=" + account.getUsername());
+    }
+
     public LibraryUser updateRole(Long id, LibraryUser.Role role, String actor) {
         LibraryUser user = users.findById(id).orElseThrow(() -> new IllegalArgumentException("Account not found."));
-        if (role == null) throw new IllegalArgumentException("Select a valid account role.");
+        if (role == null || role == LibraryUser.Role.MEMBER) throw new IllegalArgumentException("Member roles are assigned only through linked portal-account provisioning.");
         if (user.getUsername().equalsIgnoreCase(actor) && role != LibraryUser.Role.ADMIN) {
             throw new IllegalStateException("You cannot remove administrator access from your own account.");
         }

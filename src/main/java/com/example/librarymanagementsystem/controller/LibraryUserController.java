@@ -10,6 +10,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.annotation.Validated;
+import java.util.List;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -22,7 +23,7 @@ public class LibraryUserController {
     @GetMapping
     public String list(Model model) {
         model.addAttribute("users", userService.findAll());
-        model.addAttribute("roles", LibraryUser.Role.values());
+        model.addAttribute("roles", List.of(LibraryUser.Role.ADMIN, LibraryUser.Role.LIBRARIAN));
         return "users/list";
     }
 
