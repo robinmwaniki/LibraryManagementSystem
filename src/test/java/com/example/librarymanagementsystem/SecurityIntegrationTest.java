@@ -4,6 +4,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.service.LibraryUserService;
+import com.example.librarymanagementsystem.repository.MemberRepository;
+import com.example.librarymanagementsystem.repository.BookRepository;
+import com.example.librarymanagementsystem.service.BorrowingService;
+import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.Book;
+import com.example.librarymanagementsystem.model.BorrowingRecord;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -25,8 +33,10 @@ class SecurityIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private LibraryUserService libraryUserService;
+    @Autowired private LibraryUserService libraryUserService;
+    @Autowired private MemberRepository memberRepository;
+    @Autowired private BookRepository bookRepository;
+    @Autowired private BorrowingService borrowingService;
 
     @Test
     void protectedBookApiRejectsAnonymousRequestsWithUnauthorizedStatus() throws Exception {
