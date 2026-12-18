@@ -190,6 +190,38 @@ class OverdueReminderServiceTest {
                         && value.getScheduledDate().equals(NOW.toLocalDate().atStartOfDay())));
     }
 
+
+    @Test
+    void queuedDeliveriesAreSuppressedWhenMemberOptedOutBeforeRetry() {
+        settings.setSmsNotificationsEnabled(true);
+        LibraryNotification notification = new LibraryNotification();
+        Member member = new Member();
+        member.setEmailRemindersEnabled(false);
+        member.setSmsRemindersEnabled(false);
+        notification.setMember(member);
+        notification.setEmailStatus(LibraryNotification.EmailStatus.PENDING);
+        notification.setSmsStatus(LibraryNotification.SmsStatus.PENDING);
+        when(notificationRepository.findEmailRetries(anyCollection(), any(), eq(5), any(PageRequest.class)))
+                .thenReturn(List.of(notification));
+        when(notificationRepository.findSmsRetries(anyCollection(), any(), eq(5), any(PageRequest.class)))
+                .thenReturn(List.of(notification));
+
+        service.retryPendingDeliveries();
+
+        assertEquals(LibraryNotification.EmailStatus.NOT_REQUESTED, notification.getEmailStatus());
+        assertEquals(LibraryNotification.SmsStatus.NOT_REQUESTED, notification.getSmsStatus());
+        assertEquals(0, notification.getAttemptCount());
+        assertEquals(0, notification.getSmsAttemptCount());
+        verifyNoInteractions(emailProvider, smsProvider);
+    }
+
+    @Test
+    void unreadCountIncludesOnlyVisibleInAppNotifications() {
+        when(notificationRepository.countByInAppVisibleTrueAndReadAtIsNull()).thenReturn(3L);
+        assertEquals(3L, service.getUnreadCount());
+        verify(notificationRepository).countByInAppVisibleTrueAndReadAtIsNull();
+    }
+
     private BorrowingRecord loan(Long id, LocalDateTime dueDate) {
         Member member = new Member(); member.setId(7L); member.setFirstName("Robin");
         member.setEmail("member@example.org"); member.setPhone("+254700000000");
