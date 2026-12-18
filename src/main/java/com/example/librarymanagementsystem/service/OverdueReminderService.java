@@ -114,6 +114,12 @@ public class OverdueReminderService {
     }
 
     private void sendEmail(LibraryNotification notification, LocalDateTime now) {
+        if (!settingsService.getSettings().isEmailNotificationsEnabled()
+                || !notification.getMember().isEmailRemindersEnabled()) {
+            notification.setEmailStatus(EmailStatus.NOT_REQUESTED);
+            notificationRepository.save(notification);
+            return;
+        }
         notification.setAttemptCount(notification.getAttemptCount() + 1);
         notification.setLastAttemptAt(now);
         try {
@@ -132,6 +138,12 @@ public class OverdueReminderService {
     }
 
     private void sendSms(LibraryNotification notification, LocalDateTime now) {
+        if (!settingsService.getSettings().isSmsNotificationsEnabled()
+                || !notification.getMember().isSmsRemindersEnabled()) {
+            notification.setSmsStatus(SmsStatus.NOT_REQUESTED);
+            notificationRepository.save(notification);
+            return;
+        }
         notification.setSmsAttemptCount(notification.getSmsAttemptCount() + 1);
         notification.setSmsLastAttemptAt(now);
         try {
