@@ -7,7 +7,7 @@
 
   const updatePreview = () => {
     const isbn = input.value.replace(/[^0-9Xx]/g, '').toUpperCase();
-    if (!/^(?:\\d{13}|\\d{9}[0-9X])$/.test(isbn)) {
+    if (!/^(?:\d{13}|\d{9}[0-9X])$/.test(isbn)) {
       preview.onerror = null;
       preview.src = placeholder;
       preview.alt = 'Book cover unavailable until a valid ISBN is entered';
