@@ -167,12 +167,12 @@ public class OverdueReminderService {
 
     @Transactional(readOnly = true)
     public long getUnreadCount() {
-        return notificationRepository.countByInAppVisibleTrueAndReadAtIsNull();
+        return notificationRepository.countByReadAtIsNull();
     }
 
     @Transactional
     public void markAsRead(Long id) {
-        LibraryNotification notification = notificationRepository.findByIdAndInAppVisibleTrue(id)
+        LibraryNotification notification = notificationRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Notification not found."));
         if (notification.getReadAt() == null) {
             notification.setReadAt(LocalDateTime.now(clock));
