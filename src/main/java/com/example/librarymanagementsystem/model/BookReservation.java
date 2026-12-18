@@ -45,6 +45,14 @@ public class BookReservation {
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
 
+    /** Computed response metadata; deliberately not persisted. */
+    @Transient
+    private Integer queuePosition;
+
+    /** Estimate based on the next currently outstanding loan return. */
+    @Transient
+    private LocalDateTime estimatedAvailabilityAt;
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
