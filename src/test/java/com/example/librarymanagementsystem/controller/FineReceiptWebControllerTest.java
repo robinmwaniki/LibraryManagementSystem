@@ -1,6 +1,7 @@
 package com.example.librarymanagementsystem.controller;
 
 import com.example.librarymanagementsystem.config.SecurityConfig;
+import com.example.librarymanagementsystem.repository.LibraryUserRepository;
 import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.model.BorrowingRecord;
 import com.example.librarymanagementsystem.model.FinePayment;
@@ -33,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class FineReceiptWebControllerTest {
     @Autowired private MockMvc mockMvc;
+    @MockBean private LibraryUserRepository libraryUserRepository;
     @MockBean private FinePaymentRepository paymentRepository;
     @MockBean private LibrarySettingsService librarySettingsService;
 
