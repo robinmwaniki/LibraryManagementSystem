@@ -180,6 +180,26 @@ public class OverdueReminderService {
     @Transactional(readOnly = true)
     public Page<LibraryNotification> getVisibleNotifications(Pageable pageable) { return notificationRepository.findVisibleNotifications(pageable); }
     @Transactional(readOnly = true)
+    public Page<LibraryNotification> getMemberNotifications(Long memberId, Pageable pageable) {
+        return notificationRepository.findByMemberIdAndInAppVisibleTrueOrderByCreatedAtDescIdDesc(memberId, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public long getMemberUnreadCount(Long memberId) {
+        return notificationRepository.countByMemberIdAndInAppVisibleTrueAndReadAtIsNull(memberId);
+    }
+
+    @Transactional
+    public void markMemberNotificationAsRead(Long id, Long memberId) {
+        LibraryNotification notification = notificationRepository.findByIdAndMemberIdAndInAppVisibleTrue(id, memberId)
+                .orElseThrow(() -> new IllegalArgumentException("Notification not found."));
+        if (notification.getReadAt() == null) {
+            notification.setReadAt(LocalDateTime.now(clock));
+            notificationRepository.save(notification);
+        }
+    }
+
+    @Transactional(readOnly = true)
     public long getUnreadCount() { return notificationRepository.countByInAppVisibleTrueAndReadAtIsNull(); }
     @Transactional
     public void markAsRead(Long id) {
