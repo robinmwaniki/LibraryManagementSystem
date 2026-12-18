@@ -18,7 +18,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -148,6 +147,55 @@ class ReservationServiceTest {
                         && loan.getDueDate().isAfter(loan.getBorrowDate())));
     }
 
+    @Test
+    void queueDetailsExposeStableFifoPositionsAndEstimatedAvailability() {
+        Book book = book(1L, 0);
+        LocalDateTime requestedAt = LocalDateTime.now().minusHours(2);
+        BookReservation first = reservation(41L, book, member(4L), ReservationStatus.WAITING);
+        BookReservation second = reservation(42L, book, member(5L), ReservationStatus.WAITING);
+        BookReservation third = reservation(43L, book, member(7L), ReservationStatus.WAITING);
+        first.setCreatedAt(requestedAt);
+        second.setCreatedAt(requestedAt);
+        third.setCreatedAt(requestedAt);
+        LocalDateTime nextDue = LocalDateTime.now().plusDays(3);
+        LocalDateTime secondDue = nextDue.plusDays(5);
+        LibrarySettings settings = new LibrarySettings();
+        settings.setLoanPeriodDays(14);
+
+        when(reservationRepository.findByBookIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(first, second, third));
+        when(reservationRepository.countWaitingReservationsAhead(1L, ReservationStatus.WAITING, requestedAt, 41L)).thenReturn(0L);
+        when(reservationRepository.countWaitingReservationsAhead(1L, ReservationStatus.WAITING, requestedAt, 42L)).thenReturn(1L);
+        when(reservationRepository.countWaitingReservationsAhead(1L, ReservationStatus.WAITING, requestedAt, 43L)).thenReturn(2L);
+        when(borrowingRepository.findOutstandingDueDatesForBook(1L)).thenReturn(List.of(nextDue, secondDue));
+        when(librarySettingsService.getSettings()).thenReturn(settings);
+
+        List<BookReservation> queue = reservationService.getBookQueue(1L);
+
+        assertEquals(1, queue.get(0).getQueuePosition());
+        assertEquals(2, queue.get(1).getQueuePosition());
+        assertEquals(3, queue.get(2).getQueuePosition());
+        assertEquals(nextDue, queue.get(0).getEstimatedAvailabilityAt());
+        assertEquals(secondDue, queue.get(1).getEstimatedAvailabilityAt());
+        assertEquals(secondDue.plusDays(14), queue.get(2).getEstimatedAvailabilityAt());
+    }
+
+    @Test
+    void waitingQueueWithoutOutstandingLoanHasNoMisleadingAvailabilityEstimate() {
+        Book book = book(1L, 0);
+        BookReservation waiting = reservation(51L, book, member(6L), ReservationStatus.WAITING);
+        when(reservationRepository.findByBookIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(waiting));
+        when(reservationRepository.countWaitingReservationsAhead(1L, ReservationStatus.WAITING,
+                waiting.getCreatedAt(), waiting.getId())).thenReturn(0L);
+        when(borrowingRepository.findOutstandingDueDatesForBook(1L)).thenReturn(List.of());
+        LibrarySettings settings = new LibrarySettings();
+        settings.setLoanPeriodDays(14);
+        when(librarySettingsService.getSettings()).thenReturn(settings);
+
+        BookReservation result = reservationService.getBookQueue(1L).get(0);
+
+        assertEquals(1, result.getQueuePosition());
+        assertNull(result.getEstimatedAvailabilityAt());
+    }
     private Book book(Long id, int available) {
         Book book = new Book();
         book.setId(id);
