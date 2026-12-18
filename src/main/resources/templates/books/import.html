@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import catalogue | Library Management</title>
+<link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
+<link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div th:replace="~{fragments/shell :: navbar}"></div>
+<main class="container py-4 py-lg-5">
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div><p class="small text-uppercase fw-semibold text-secondary mb-1">Catalogue tools</p><h1 class="h3 mb-1">Bulk CSV import</h1><p class="text-secondary mb-0">Preview every row before importing valid, non-duplicate books.</p></div>
+<a class="btn btn-outline-secondary" th:href="@{/books}">Back to catalogue</a>
+</div>
+<div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+<section class="card border-0 shadow-sm mb-4"><div class="card-body">
+<h2 class="h6">1. Upload a CSV file</h2>
+<p class="small text-secondary">UTF-8 CSV, up to 5 MB and 5,000 data rows. The header row is required and must contain these exact columns in any order:</p>
+<code class="d-block bg-body-tertiary rounded p-3 text-wrap">isbn,title,author,publisher,publicationYear,category,totalCopies,shelfLocation</code>
+<p class="small text-secondary mt-2 mb-3">ISBN must be a valid ISBN-10 or ISBN-13. Title, author, category and a positive copy count are required. Leave publisher, publication year and shelf location blank if unknown.</p>
+<form method="post" enctype="multipart/form-data" th:action="@{/books/import/preview}" class="row g-3 align-items-end">
+<div class="col-md-9"><label for="file" class="form-label">Catalogue CSV</label><input class="form-control" type="file" id="file" name="file" accept=".csv,text/csv" required></div>
+<div class="col-md-3 d-grid"><button class="btn btn-primary" type="submit">Preview import</button></div>
+</form>
+</div></section>
+<section class="card border-0 shadow-sm" th:if="${preview != null}">
+<div class="card-body">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+<div><h2 class="h5 mb-1">2. Review import preview</h2><p class="small text-secondary mb-0" th:if="${fileName != null}" th:text="${fileName}">catalogue.csv</p></div>
+<div class="d-flex flex-wrap gap-2">
+<span class="badge text-bg-success" th:text="${preview.validCount() + ' valid'}">0 valid</span>
+<span class="badge text-bg-warning" th:text="${preview.duplicateCount() + ' duplicates'}">0 duplicates</span>
+<span class="badge text-bg-danger" th:text="${preview.invalidCount() + ' invalid'}">0 invalid</span>
+</div>
+</div>
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+<thead><tr><th>CSV row</th><th>ISBN</th><th>Title</th><th>Author</th><th>Copies</th><th>Result</th></tr></thead>
+<tbody>
+<tr th:each="row : ${preview.rows}">
+<td th:text="${row.rowNumber()}">2</td>
+<td class="text-nowrap" th:text="${row.book() == null ? '—' : row.book().isbn}">9780000000000</td>
+<td th:text="${row.book() == null ? '—' : row.book().title}">Title</td>
+<td th:text="${row.book() == null ? '—' : row.book().author}">Author</td>
+<td th:text="${row.book() == null or row.book().totalCopies == null ? '—' : row.book().totalCopies}">1</td>
+<td>
+<span th:if="${row.isValid()}" class="badge text-bg-success">Ready</span>
+<span th:if="${row.duplicate()}" class="badge text-bg-warning">Duplicate</span>
+<span th:if="${!row.errors().isEmpty()}" class="badge text-bg-danger">Invalid</span>
+<ul class="small text-danger mb-0 ps-3" th:if="${!row.errors().isEmpty()}"><li th:each="message : ${row.errors()}" th:text="${message}">Error</li></ul>
+<p class="small text-warning mb-0" th:if="${row.duplicate()}" th:text="${row.duplicateReason()}">Duplicate ISBN</p>
+</td>
+</tr>
+</tbody></table>
+</div>
+<div class="alert alert-info small mb-3">Only valid rows will be imported. Duplicate and invalid rows are skipped. Each accepted book is saved independently, so a row-level failure will not roll back successful imports.</div>
+<form method="post" th:action="@{/books/import/commit}" class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+<input type="hidden" name="token" th:value="${preview.token()}">
+<div class="form-check" th:if="${preview.duplicateCount() > 0}">
+<input class="form-check-input" type="checkbox" id="skipDuplicates" name="skipDuplicates" value="true" required>
+<label class="form-check-label" for="skipDuplicates">I reviewed the duplicate rows and confirm they should be skipped.</label>
+</div>
+<p class="small text-secondary mb-0" th:if="${preview.duplicateCount() == 0}">No duplicate ISBNs were found in this preview.</p>
+<button class="btn btn-success" type="submit" th:disabled="${preview.validCount() == 0}">Import <span th:text="${preview.validCount()}">0</span> valid books</button>
+</form>
+</div></section>
+</main>
+<script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
+<div th:replace="~{fragments/shell :: footer}"></div>
+</body></html>
