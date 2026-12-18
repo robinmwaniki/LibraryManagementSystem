@@ -32,3 +32,10 @@ body:has(.app-navbar) main { flex:1 0 auto; width:100%; }
 .circulation-page .fine-amount { font-size:1.35rem; font-weight:700; color:#dc3545; }
 .circulation-page .book-card:hover { transform:translateY(-1px); }
 @media(max-width:575.98px) { .circulation-page .d-flex.gap-2>.btn { flex:1 1 auto; } .circulation-page .card-footer .d-flex { align-items:flex-start!important; flex-direction:column; gap:.75rem; } }
+
+
+/* Catalogue responsive inventory presentation */
+.catalogue-book-card { border:1px solid var(--line); box-shadow:0 1px 4px rgba(16,24,40,.04); }
+.catalogue-book-card .card-body { padding:1rem; }
+.catalogue-book-card h3 { overflow-wrap:anywhere; }
+.catalogue-desktop-table .table td { vertical-align:middle; }
