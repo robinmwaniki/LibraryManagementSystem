@@ -13,31 +13,7 @@
 </head>
 <body>
 <!-- Navigation -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-    <div class="container">
-        <a class="navbar-brand" th:href="@{/}">📚 Library Management</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item">
-                    <a class="nav-link" th:href="@{/}">🏠 Home</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link active" th:href="@{/books}">📖 Books</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:href="@{/members}">👥 Members</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:href="@{/borrowings}">📋 Borrowings</a>
-                </li>
-                <li class="nav-item"><a class="nav-link" th:href="@{/settings}">⚙️ Settings</a></li>
-            </ul>
-        </div>
-    </div>
-</nav>
+<div th:replace="~{fragments/shell :: navbar}"></div>
 
 <!-- Main Content -->
 <div class="container mt-4">
@@ -127,11 +103,7 @@
 </div>
 
 <!-- Footer -->
-<footer class="footer mt-5 py-3 bg-light">
-    <div class="container text-center">
-        <span class="text-muted">© 2026 Robin's Library Management System</span>
-    </div>
-</footer>
+<div th:replace="~{fragments/shell :: footer}"></div>
 
 <!-- Bootstrap JS -->
 <script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
