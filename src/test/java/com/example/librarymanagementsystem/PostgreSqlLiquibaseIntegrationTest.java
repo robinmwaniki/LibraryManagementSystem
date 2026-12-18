@@ -102,6 +102,9 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("library_notifications")).isTrue();
         assertThat(tableExists("inventory_movements")).isTrue();
         assertThat(tableExists("library_users")).isTrue();
+        assertThat(indexExists("idx_borrowings_borrow_date")).isTrue();
+        assertThat(indexExists("idx_borrowings_return_date")).isTrue();
+        assertThat(indexExists("idx_books_category")).isTrue();
         assertThat(columnExists("members", "email_reminders_enabled")).isTrue();
         assertThat(columnExists("members", "in_app_notifications_enabled")).isTrue();
         assertThat(checkConstraintExists("ck_books_copy_counts")).isTrue();
@@ -109,7 +112,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(12);
+        assertThat(changesets).isEqualTo(13);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
@@ -173,6 +176,73 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(secondMemberPage.getContent()).hasSize(1);
     }
 
+
+
+    @Test
+    void reportAggregatesAndPaginationAreExecutedByPostgreSql() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String category = "Analytics-" + suffix;
+        Book firstBook = createBook("Analytics Popular " + suffix, 3, 3);
+        firstBook.setCategory(category);
+        firstBook = bookRepository.saveAndFlush(firstBook);
+        Book secondBook = createBook("Analytics Other " + suffix, 2, 2);
+        secondBook.setCategory(category);
+        secondBook = bookRepository.saveAndFlush(secondBook);
+        Member member = createMember("analytics." + suffix);
+
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        BorrowingRecord first = analyticsLoan(firstBook, member, now.minusDays(70),
+                now.minusDays(60), now.minusDays(55), BorrowingRecord.BorrowStatus.RETURNED, 5.0);
+        BorrowingRecord second = analyticsLoan(firstBook, member, now.minusDays(40),
+                now.minusDays(30), now.minusDays(25), BorrowingRecord.BorrowStatus.RETURNED, 2.0);
+        BorrowingRecord third = analyticsLoan(secondBook, member, now.minusDays(10),
+                now.minusDays(2), null, BorrowingRecord.BorrowStatus.BORROWED, 0.0);
+        borrowingRepository.saveAllAndFlush(List.of(first, second, third));
+
+        java.time.LocalDateTime from = now.minusDays(90);
+        java.time.LocalDateTime until = now.plusDays(1);
+        Page<BorrowingRecord> firstPage = borrowingRepository.findReportBorrowingsPage(
+                from, until, category, null, PageRequest.of(0, 2));
+        Page<BorrowingRecord> secondPage = borrowingRepository.findReportBorrowingsPage(
+                from, until, category, null, PageRequest.of(1, 2));
+
+        assertThat(firstPage.getTotalElements()).isEqualTo(3);
+        assertThat(firstPage.getContent()).hasSize(2);
+        assertThat(secondPage.getContent()).hasSize(1);
+        assertThat(borrowingRepository.findPopularBookAggregates(from, until, category, null,
+                PageRequest.of(0, 5)))
+                .first().satisfies(row -> {
+                    assertThat(row.getLabel()).isEqualTo(firstBook.getTitle());
+                    assertThat(row.getTotal()).isEqualTo(2L);
+                });
+        assertThat(borrowingRepository.findActiveMemberAggregates(from, until, category, null,
+                PageRequest.of(0, 5))).first().satisfies(row -> {
+                    assertThat(row.getLabel()).contains(member.getFirstName(), member.getLastName());
+                    assertThat(row.getTotal()).isEqualTo(3L);
+                });
+        assertThat(borrowingRepository.findMonthlyBorrowingAggregates(from, until, category, null)
+                .stream().mapToLong(row -> row.getTotal()).sum()).isEqualTo(3L);
+        assertThat(borrowingRepository.findMonthlyReturnAggregates(from, until, category)
+                .stream().mapToLong(row -> row.getTotal()).sum()).isEqualTo(2L);
+        assertThat(borrowingRepository.findMonthlyOverdueAggregates(from, until, category)
+                .stream().mapToLong(row -> row.getTotal()).sum()).isEqualTo(1L);
+        assertThat(borrowingRepository.countReportOverdueLoans(from, until, category)).isEqualTo(1L);
+        assertThat(borrowingRepository.sumReportFines(from, until, category, null)).isEqualTo(7.0);
+    }
+
+    private BorrowingRecord analyticsLoan(Book book, Member member,
+            java.time.LocalDateTime borrowed, java.time.LocalDateTime due,
+            java.time.LocalDateTime returned, BorrowingRecord.BorrowStatus status, Double fine) {
+        BorrowingRecord record = new BorrowingRecord();
+        record.setBook(book);
+        record.setMember(member);
+        record.setBorrowDate(borrowed);
+        record.setDueDate(due);
+        record.setReturnDate(returned);
+        record.setStatus(status);
+        record.setFine(fine);
+        return record;
+    }
 
     @Test
     void reservationQueuePersistsFifoOrderAndExpiredReadyReservations() {
@@ -336,6 +406,13 @@ class PostgreSqlLiquibaseIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    private boolean indexExists(String indexName) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?",
+                Integer.class, indexName);
+        return count != null && count == 1;
     }
 
     private boolean columnExists(String tableName, String columnName) {
