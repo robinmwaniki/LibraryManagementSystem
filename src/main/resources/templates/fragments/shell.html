@@ -12,6 +12,7 @@
                 <li class="nav-item"><a class="nav-link" th:href="@{/members}">Members</a></li>
                 <li class="nav-item"><a class="nav-link" th:href="@{/borrowings}">Borrowings</a></li>
                 <li class="nav-item"><a class="nav-link" th:href="@{/reservations}">Reservations</a></li>
+                <li class="nav-item"><a class="nav-link" th:href="@{/notifications}">Notifications <span class="badge text-bg-warning" th:if="${unreadNotificationCount != null and unreadNotificationCount > 0}" th:text="${unreadNotificationCount}">0</span></a></li>
                 <li class="nav-item"><a class="nav-link" th:href="@{/reports}">Reports</a></li>
                 <li class="nav-item"><a class="nav-link" th:href="@{/audit}">Audit</a></li>
                 <li class="nav-item"><a class="nav-link" th:href="@{/settings}">Settings</a></li>
