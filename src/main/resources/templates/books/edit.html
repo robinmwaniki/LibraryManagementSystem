@@ -163,7 +163,9 @@
                                    th:field="*{totalCopies}"
                                    placeholder="Total copies"
                                    min="1"
+                                   readonly
                                    required>
+                            <div class="form-text">Stock is changed through the inventory movement ledger.</div>
                             <div class="invalid-feedback">
                                 Total copies must be at least 1.
                             </div>
@@ -206,6 +208,10 @@
                     </div>
 
                     <!-- Action Buttons -->
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+                        <a th:href="@{/books/{id}/inventory(id=${book.id})}" class="btn btn-outline-primary">View inventory movements / adjust stock</a>
+                    </div>
+
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                         <a th:href="@{/books}" class="btn btn-secondary me-md-2">
                             ❌ Cancel

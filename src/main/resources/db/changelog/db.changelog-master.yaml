@@ -270,3 +270,28 @@ databaseChangeLog:
             columns:
               - column: { name: email_status }
               - column: { name: last_attempt_at }
+
+  - changeSet:
+      id: 011-create-inventory-movement-ledger
+      author: robinmwaniki
+      changes:
+        - createTable:
+            tableName: inventory_movements
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_inventory_movements, nullable: false } }
+              - column: { name: book_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_inventory_movements_book, references: books(id) } }
+              - column: { name: quantity_delta, type: INT, constraints: { nullable: false } }
+              - column: { name: total_before, type: INT, constraints: { nullable: false } }
+              - column: { name: total_after, type: INT, constraints: { nullable: false } }
+              - column: { name: available_before, type: INT, constraints: { nullable: false } }
+              - column: { name: available_after, type: INT, constraints: { nullable: false } }
+              - column: { name: reason, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: actor, type: VARCHAR(120), constraints: { nullable: false } }
+              - column: { name: reference, type: VARCHAR(500) }
+              - column: { name: occurred_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - createIndex:
+            tableName: inventory_movements
+            indexName: idx_inventory_movements_book_time
+            columns:
+              - column: { name: book_id }
+              - column: { name: occurred_at }

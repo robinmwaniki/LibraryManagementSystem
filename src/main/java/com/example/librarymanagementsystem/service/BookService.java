@@ -64,6 +64,9 @@ public class BookService {
         String before = bookSummary(book);
         int currentlyBorrowed = safe(book.getTotalCopies()) - safe(book.getAvailableCopies());
         int requestedTotal = safe(bookDTO.getTotalCopies());
+        if (requestedTotal != safe(book.getTotalCopies())) {
+            throw new IllegalArgumentException("Use the inventory adjustment workflow to change stock so every movement has a reason and staff record.");
+        }
         if (requestedTotal < currentlyBorrowed) {
             throw new IllegalArgumentException("Total copies cannot be less than the number currently borrowed (" + currentlyBorrowed + ").");
         }
