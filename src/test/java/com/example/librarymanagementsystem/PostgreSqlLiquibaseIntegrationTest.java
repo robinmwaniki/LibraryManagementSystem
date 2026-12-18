@@ -272,6 +272,8 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         assertThat(matches.getTotalElements()).isEqualTo(1);
         assertThat(matches.getContent()).extracting(AuditLog::getActor).containsExactly(actor);
+        Page<AuditLog> unfiltered = auditLogRepository.search(null, null, null, null, null, null, PageRequest.of(0, 10));
+        assertThat(unfiltered.getTotalElements()).isGreaterThanOrEqualTo(1);
         assertThat(java.util.Arrays.stream(AuditLogRepository.class.getMethods())
                 .map(java.lang.reflect.Method::getName))
                 .noneMatch(name -> name.startsWith("delete") || name.startsWith("update"));
