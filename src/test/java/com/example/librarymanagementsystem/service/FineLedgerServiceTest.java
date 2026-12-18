@@ -70,6 +70,32 @@ class FineLedgerServiceTest {
         verify(adjustmentRepository, never()).save(any(FineAdjustment.class));
     }
 
+    @Test
+    void positiveAdjustmentAuditsPreAdjustmentOutstandingBalanceAfterPartialPayment() {
+        when(borrowingRepository.findByIdForUpdate(12L)).thenReturn(Optional.of(loan(12L, 100.0)));
+        when(adjustmentRepository.sumByBorrowingId(12L)).thenReturn(new BigDecimal("10.00"));
+        when(paymentRepository.sumByBorrowingId(12L)).thenReturn(new BigDecimal("40.00"));
+        when(adjustmentRepository.save(any(FineAdjustment.class))).thenAnswer(call -> call.getArgument(0));
+
+        fineLedgerService.adjustFine(12L, new BigDecimal("15.00"), "Additional charge", "admin");
+
+        verify(auditService).record("FINE_ADJUSTMENT", "FINE", 12L,
+                "outstanding=70.00", "outstanding=85.00");
+    }
+
+    @Test
+    void negativeAdjustmentAuditsPreAdjustmentOutstandingBalanceAfterPartialPayment() {
+        when(borrowingRepository.findByIdForUpdate(12L)).thenReturn(Optional.of(loan(12L, 100.0)));
+        when(adjustmentRepository.sumByBorrowingId(12L)).thenReturn(new BigDecimal("10.00"));
+        when(paymentRepository.sumByBorrowingId(12L)).thenReturn(new BigDecimal("40.00"));
+        when(adjustmentRepository.save(any(FineAdjustment.class))).thenAnswer(call -> call.getArgument(0));
+
+        fineLedgerService.adjustFine(12L, new BigDecimal("-20.00"), "Partial waiver", "admin");
+
+        verify(auditService).record("FINE_ADJUSTMENT", "FINE", 12L,
+                "outstanding=70.00", "outstanding=50.00");
+    }
+
     private BorrowingRecord loan(Long id, double fine) {
         BorrowingRecord loan = new BorrowingRecord();
         loan.setId(id);
