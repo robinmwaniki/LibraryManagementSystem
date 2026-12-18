@@ -100,7 +100,7 @@ class ReportControllerTest {
         assertTrue(csv.contains("15.0"));
         verify(borrowings).findReportBorrowings(eq(LocalDate.of(2026, 11, 1).atStartOfDay()),
                 eq(LocalDate.of(2026, 12, 1).atStartOfDay()), eq("Technology"),
-                eq(BorrowingRecord.BorrowStatus.BORROWED));
+                eq("BORROWED"));
     }
 
     @Test
