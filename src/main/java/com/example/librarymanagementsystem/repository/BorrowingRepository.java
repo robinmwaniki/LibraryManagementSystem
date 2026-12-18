@@ -108,6 +108,16 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
     @Query("SELECT COALESCE(SUM(br.fine), 0) FROM BorrowingRecord br")
     Double sumRecordedFines();
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT br FROM BorrowingRecord br
+        WHERE br.status = 'BORROWED'
+          AND br.dueDate IS NOT NULL
+          AND br.dueDate <= :reminderHorizon
+        ORDER BY br.dueDate ASC, br.id ASC
+        """)
+    List<BorrowingRecord> findActiveBorrowingsDueBy(@Param("reminderHorizon") LocalDateTime reminderHorizon);
+
     @Query("SELECT br FROM BorrowingRecord br WHERE br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP AND (br.lastReminderSentAt IS NULL OR br.lastReminderSentAt < :cutoff)")
     List<BorrowingRecord> findOverdueBorrowingsForReminder(@Param("cutoff") LocalDateTime cutoff);
 }

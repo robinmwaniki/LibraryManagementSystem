@@ -84,6 +84,18 @@
                             <div class="form-text">Maximum books this member can borrow (1-20). Defaults to 5.</div>
                         </div>
 
+                        <fieldset class="border rounded-3 p-3 mb-3">
+                            <legend class="float-none w-auto px-2 fs-6">Notification preferences</legend>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="emailRemindersEnabled" th:field="*{emailRemindersEnabled}">
+                                <label class="form-check-label" for="emailRemindersEnabled">Send due-date and overdue reminders by email</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="inAppNotificationsEnabled" th:field="*{inAppNotificationsEnabled}">
+                                <label class="form-check-label" for="inAppNotificationsEnabled">Enable in-app reminders for this member</label>
+                            </div>
+                        </fieldset>
+
                         <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                             <a th:href="@{/members}" class="btn btn-secondary me-md-2">Cancel</a>
                             <button type="submit" class="btn btn-success">💾 Register Member</button>

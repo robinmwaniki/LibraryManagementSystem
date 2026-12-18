@@ -105,5 +105,11 @@ public class MemberService {
         if (dto.getMaxBooksAllowed() != null) {
             member.setMaxBooksAllowed(dto.getMaxBooksAllowed());
         }
+        if (dto.getEmailRemindersEnabled() != null) {
+            member.setEmailRemindersEnabled(dto.getEmailRemindersEnabled());
+        }
+        if (dto.getInAppNotificationsEnabled() != null) {
+            member.setInAppNotificationsEnabled(dto.getInAppNotificationsEnabled());
+        }
     }
 }
