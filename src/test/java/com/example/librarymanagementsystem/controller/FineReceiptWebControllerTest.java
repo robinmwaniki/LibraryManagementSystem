@@ -63,10 +63,9 @@ class FineReceiptWebControllerTest {
     }
 
     @Test
-    void redirectsUnauthenticatedVisitorsToLogin() throws Exception {
+    void rejectsUnauthenticatedVisitors() throws Exception {
         mockMvc.perform(get("/fines/payments/12/receipt"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"));
+                .andExpect(status().isUnauthorized());
         verifyNoInteractions(paymentRepository);
     }
 
