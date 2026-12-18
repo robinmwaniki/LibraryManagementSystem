@@ -32,9 +32,9 @@
         </nav>
 
         <!-- Return Form Card -->
-        <div class="card shadow-sm">
-            <div class="card-header bg-white text-dark border-bottom">
-                <h2 class="h5 mb-0">↩️ Member return workspace</h2>
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom">
+                <h2 class="h5 mb-0">Return details</h2>
             </div>
             <div class="card-body">
                 <!-- Alert Messages -->
@@ -69,7 +69,7 @@
 </section>
                 <!-- Search Member Section -->
                 <div class="mb-4">
-                    <h5>🔍 Find Active Borrowings</h5>
+                    <h3 class="h6 fw-semibold">Find active borrowings</h3>
                     <form th:action="@{/borrowings/return}" method="get" class="row g-3">
                         <div class="col-md-8">
                             <label for="memberId" class="form-label">Select Member</label>
@@ -86,7 +86,7 @@
                         </div>
                         <div class="col-md-4 d-flex align-items-end">
                             <button type="submit" class="btn btn-primary w-100">
-                                🔍 View Active Borrowings
+                                View active loans
                             </button>
                         </div>
                     </form>
