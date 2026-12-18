@@ -12,11 +12,13 @@ import com.example.librarymanagementsystem.model.BookReservation;
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.model.BorrowingRecord;
 import com.example.librarymanagementsystem.model.InventoryMovement;
+import com.example.librarymanagementsystem.model.AuditLog;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BookReservationRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.InventoryMovementRepository;
+import com.example.librarymanagementsystem.repository.AuditLogRepository;
 import com.example.librarymanagementsystem.service.BorrowingService;
 import com.example.librarymanagementsystem.service.InventoryService;
 import java.util.List;
@@ -88,6 +90,9 @@ class PostgreSqlLiquibaseIntegrationTest {
 
     @Autowired
     private InventoryMovementRepository inventoryMovementRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     @Test
     void liquibaseCreatesAllApplicationTablesAndHibernateValidatesMappings() {
@@ -243,6 +248,35 @@ class PostgreSqlLiquibaseIntegrationTest {
         record.setStatus(status);
         record.setFine(fine);
         return record;
+    }
+
+
+    @Test
+    void auditSearchFiltersAreExecutedInPostgreSqlAndRemainReadOnly() {
+        String actor = "audit-search-" + UUID.randomUUID().toString().substring(0, 8);
+        AuditLog event = new AuditLog();
+        event.setActor(actor);
+        event.setAction("UPDATE");
+        event.setEntityType("BOOK");
+        event.setEntityId("audit-test-42");
+        event.setBeforeSummary("title=Old");
+        event.setAfterSummary("title=New");
+        event.setOccurredAt(java.time.LocalDateTime.now().minusDays(1));
+        auditLogRepository.save(event);
+
+        Page<AuditLog> matches = auditLogRepository.search(
+                java.time.LocalDateTime.now().minusDays(2),
+                java.time.LocalDateTime.now(),
+                actor, "UPDATE", "BOOK", "audit-test-42",
+                PageRequest.of(0, 10));
+
+        assertThat(matches.getTotalElements()).isEqualTo(1);
+        assertThat(matches.getContent()).extracting(AuditLog::getActor).containsExactly(actor);
+        Page<AuditLog> unfiltered = auditLogRepository.search(null, null, null, null, null, null, PageRequest.of(0, 10));
+        assertThat(unfiltered.getTotalElements()).isGreaterThanOrEqualTo(1);
+        assertThat(java.util.Arrays.stream(AuditLogRepository.class.getMethods())
+                .map(java.lang.reflect.Method::getName))
+                .noneMatch(name -> name.startsWith("delete") || name.startsWith("update"));
     }
 
     @Test
