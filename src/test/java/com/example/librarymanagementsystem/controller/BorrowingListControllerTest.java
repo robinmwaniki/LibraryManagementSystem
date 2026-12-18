@@ -30,7 +30,7 @@ class BorrowingListControllerTest {
 
     @Test
     void listClampsPageSizeAndUsesAllowListedSortField() {
-        BorrowingWebController controller = new BorrowingWebController(borrowingService, bookService, memberService);
+        BorrowingWebController controller = new BorrowingWebController(borrowingService, bookService, memberService, librarySettingsService);
         when(borrowingService.searchBorrowings(isNull(), eq(false), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
         when(borrowingService.countOverdueBorrowings()).thenReturn(0L);
@@ -47,7 +47,7 @@ class BorrowingListControllerTest {
 
     @Test
     void listPassesStatusMemberAndInclusiveDateRangeAsExclusiveUpperBound() {
-        BorrowingWebController controller = new BorrowingWebController(borrowingService, bookService, memberService);
+        BorrowingWebController controller = new BorrowingWebController(borrowingService, bookService, memberService, librarySettingsService);
         when(borrowingService.searchBorrowings(any(), eq(true), eq(42L), any(), any(), any(Pageable.class)))
                 .thenReturn(Page.empty());
         when(borrowingService.countOverdueBorrowings()).thenReturn(2L);
