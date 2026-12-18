@@ -35,7 +35,7 @@ public class MemberPortalController {
   model.addAttribute("member", m);
   model.addAttribute("notifications", reminders.getMemberNotifications(m,
           org.springframework.data.domain.PageRequest.of(Math.max(0, page), 20)));
-  model.addAttribute("unreadNotificationCount", reminders.getMemberUnreadCount(m.getId()));
+  model.addAttribute("unreadNotificationCount", reminders.getMemberUnreadCount(m));
   return "member/notifications";
  }
  @PostMapping("/notifications/{id}/read")
