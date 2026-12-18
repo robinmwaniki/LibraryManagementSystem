@@ -7,17 +7,14 @@ import com.example.librarymanagementsystem.model.LibraryNotification.ReminderTyp
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.LibraryNotificationRepository;
-import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +25,6 @@ import java.util.List;
 
 @Service
 @Slf4j
-@ConditionalOnProperty(name = "library.notifications.enabled", havingValue = "true")
 public class OverdueReminderService {
     private final BorrowingRepository borrowingRepository;
     private final LibraryNotificationRepository notificationRepository;
@@ -63,7 +59,6 @@ public class OverdueReminderService {
         this.mailUsername = mailUsername;
     }
 
-    @Scheduled(cron = "${library.notifications.reminder-cron:0 0 8 * * *}")
     @Transactional
     public void scheduleDueReminders() {
         LocalDateTime now = LocalDateTime.now(clock);
@@ -90,7 +85,6 @@ public class OverdueReminderService {
         dispatchPendingEmails(now);
     }
 
-    @Scheduled(fixedDelayString = "${library.notifications.retry-delay-ms:1800000}")
     @Transactional
     public void retryPendingEmails() {
         dispatchPendingEmails(LocalDateTime.now(clock));
