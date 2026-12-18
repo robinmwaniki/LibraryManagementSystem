@@ -90,12 +90,15 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("fine_payments")).isTrue();
         assertThat(tableExists("fine_adjustments")).isTrue();
         assertThat(tableExists("audit_logs")).isTrue();
+        assertThat(tableExists("library_notifications")).isTrue();
+        assertThat(columnExists("members", "email_reminders_enabled")).isTrue();
+        assertThat(columnExists("members", "in_app_notifications_enabled")).isTrue();
         assertThat(checkConstraintExists("ck_books_copy_counts")).isTrue();
         assertThat(tableExists("databasechangelog")).isTrue();
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(9);
+        assertThat(changesets).isEqualTo(10);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
@@ -304,6 +307,14 @@ class PostgreSqlLiquibaseIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    private boolean columnExists(String tableName, String columnName) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.columns "
+                        + "WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?",
+                Integer.class, tableName, columnName);
+        return count != null && count == 1;
     }
 
     private boolean checkConstraintExists(String constraintName) {
