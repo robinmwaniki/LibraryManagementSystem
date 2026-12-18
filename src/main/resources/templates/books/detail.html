@@ -12,7 +12,7 @@
 <nav aria-label="breadcrumb" class="mb-4"><ol class="breadcrumb"><li class="breadcrumb-item"><a th:href="@{/}">Home</a></li><li class="breadcrumb-item"><a th:href="@{/books}">Books</a></li><li class="breadcrumb-item active" aria-current="page">Book details</li></ol></nav>
 <section class="card border-0 shadow-sm"><div class="card-body p-4">
 <div class="row g-4 align-items-start">
-<div class="col-sm-4 col-md-3 text-center"><img class="img-fluid rounded shadow-sm book-cover-detail" th:src="${book.coverImageUrl} ?: @{/images/book-placeholder.svg}" th:alt="${'Cover of ' + book.title}" onerror="this.onerror=null;this.src='/images/book-placeholder.svg'"></div>
+<div class="col-sm-4 col-md-3 text-center"><img class="img-fluid rounded shadow-sm book-cover-detail" referrerpolicy="no-referrer" th:src="${book.coverImageUrl} ?: @{/images/book-placeholder.svg}" th:alt="${'Cover of ' + book.title}" onerror="this.onerror=null;this.src='/images/book-placeholder.svg'"></div>
 <div class="col-sm-8 col-md-9">
 <p class="small text-uppercase fw-semibold text-secondary mb-1">Catalogue record</p>
 <h1 class="h3 mb-2" th:text="${book.title}">Book title</h1>
