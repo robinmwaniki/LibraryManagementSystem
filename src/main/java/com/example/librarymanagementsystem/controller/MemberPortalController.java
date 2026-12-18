@@ -29,7 +29,6 @@ public class MemberPortalController {
   Member m=current(auth); model.addAttribute("member",m);
   model.addAttribute("loans",borrowings.findByMemberId(m.getId()).stream().sorted(java.util.Comparator.comparing(x->x.getBorrowDate(),java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder()))).toList());
   model.addAttribute("outstandingBalance",fines.outstandingForMember(m.getId()));
-  model.addAttribute("finePayments",model.asMap().getOrDefault("finePayments", java.util.List.of()));
   model.addAttribute("finePayments",borrowings.findByMemberId(m.getId()).stream().flatMap(loan->fines.paymentHistory(loan.getId()).stream()).toList());
   model.addAttribute("fineAdjustments",borrowings.findByMemberId(m.getId()).stream().flatMap(loan->fines.adjustmentHistory(loan.getId()).stream()).toList());
   return "member/loans";
