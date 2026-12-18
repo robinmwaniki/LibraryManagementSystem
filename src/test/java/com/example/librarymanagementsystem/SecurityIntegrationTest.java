@@ -101,6 +101,64 @@ class SecurityIntegrationTest {
                 .andExpect(view().name("users/list"));
     }
 
+
+    @Test
+    void memberPortalIsScopedToAuthenticatedMemberAndCannotRenewAnotherMembersLoan() throws Exception {
+        String suffix = java.util.UUID.randomUUID().toString().substring(0, 8);
+        Member first = new Member(); first.setFirstName("Portal"); first.setLastName("First");
+        first.setEmail("portal.first." + suffix + "@example.test"); first.setPhone("+254700000101");
+        Member second = new Member(); second.setFirstName("Portal"); second.setLastName("Second");
+        second.setEmail("portal.second." + suffix + "@example.test"); second.setPhone("+254700000102");
+        first = memberRepository.saveAndFlush(first); second = memberRepository.saveAndFlush(second);
+        Book firstBook = new Book(); firstBook.setTitle("Portal First Book " + suffix); firstBook.setAuthor("Portal Test");
+        firstBook.setIsbn("978" + suffix.replaceAll("[^0-9]", "1") + "1"); firstBook.setTotalCopies(1); firstBook.setAvailableCopies(1);
+        Book secondBook = new Book(); secondBook.setTitle("Portal Second Book " + suffix); secondBook.setAuthor("Portal Test");
+        secondBook.setIsbn("979" + suffix.replaceAll("[^0-9]", "2") + "2"); secondBook.setTotalCopies(1); secondBook.setAvailableCopies(1);
+        firstBook = bookRepository.saveAndFlush(firstBook); secondBook = bookRepository.saveAndFlush(secondBook);
+        BorrowingRecord firstLoan = borrowingService.borrowBook(firstBook.getId(), first.getId());
+        BorrowingRecord secondLoan = borrowingService.borrowBook(secondBook.getId(), second.getId());
+        String firstUsername = "portal-first-" + suffix;
+        SecurityContextHolder.getContext().setAuthentication(
+                new TestingAuthenticationToken("test-admin", "test-password", "ROLE_ADMIN"));
+        try {
+            libraryUserService.createMemberAccount(first.getId(), firstUsername, "first-member-password-123", "test-admin");
+            libraryUserService.createMemberAccount(second.getId(), "portal-second-" + suffix,
+                    "second-member-password-123", "test-admin");
+        } finally { SecurityContextHolder.clearContext(); }
+
+        mockMvc.perform(get("/member/loans").with(SecurityMockMvcRequestPostProcessors.httpBasic(
+                        firstUsername, "first-member-password-123")))
+                .andExpect(status().isOk()).andExpect(view().name("member/loans"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(firstBook.getTitle())))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(secondBook.getTitle()))));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/member/loans/" + secondLoan.getId() + "/renew")
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic(firstUsername, "first-member-password-123")))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        org.assertj.core.api.Assertions.assertThat(borrowingService.getBorrowingById(secondLoan.getId()).getRenewalCount()).isEqualTo(0);
+        org.assertj.core.api.Assertions.assertThat(firstLoan.getMember().getId()).isEqualTo(first.getId());
+    }
+
+    @Test
+    void suspendedMemberPortalAccountCannotAuthenticate() throws Exception {
+        String suffix = java.util.UUID.randomUUID().toString().substring(0, 8);
+        Member member = new Member(); member.setFirstName("Suspended"); member.setLastName("Portal");
+        member.setEmail("suspended.portal." + suffix + "@example.test"); member.setPhone("+254700000103");
+        member = memberRepository.saveAndFlush(member);
+        String username = "suspended-portal-" + suffix;
+        SecurityContextHolder.getContext().setAuthentication(
+                new TestingAuthenticationToken("test-admin", "test-password", "ROLE_ADMIN"));
+        try { libraryUserService.createMemberAccount(member.getId(), username,
+                "suspended-member-password-123", "test-admin"); }
+        finally { SecurityContextHolder.clearContext(); }
+        member.setStatus(Member.MembershipStatus.SUSPENDED);
+        memberRepository.saveAndFlush(member);
+        mockMvc.perform(get("/member/dashboard").with(SecurityMockMvcRequestPostProcessors.httpBasic(
+                        username, "suspended-member-password-123")))
+                .andExpect(status().isUnauthorized());
+    }
+
     @Test
     void healthEndpointIsPublicWithoutComponentDetails() throws Exception {
         mockMvc.perform(get("/actuator/health"))
