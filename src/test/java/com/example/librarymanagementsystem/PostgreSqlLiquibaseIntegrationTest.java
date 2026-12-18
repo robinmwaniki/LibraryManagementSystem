@@ -11,11 +11,14 @@ import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.model.BookReservation;
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.model.BorrowingRecord;
+import com.example.librarymanagementsystem.model.InventoryMovement;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BookReservationRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
+import com.example.librarymanagementsystem.repository.InventoryMovementRepository;
 import com.example.librarymanagementsystem.service.BorrowingService;
+import com.example.librarymanagementsystem.service.InventoryService;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -80,6 +83,12 @@ class PostgreSqlLiquibaseIntegrationTest {
     @Autowired
     private BorrowingService borrowingService;
 
+    @Autowired
+    private InventoryService inventoryService;
+
+    @Autowired
+    private InventoryMovementRepository inventoryMovementRepository;
+
     @Test
     void liquibaseCreatesAllApplicationTablesAndHibernateValidatesMappings() {
         assertThat(tableExists("books")).isTrue();
@@ -91,6 +100,7 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("fine_adjustments")).isTrue();
         assertThat(tableExists("audit_logs")).isTrue();
         assertThat(tableExists("library_notifications")).isTrue();
+        assertThat(tableExists("inventory_movements")).isTrue();
         assertThat(columnExists("members", "email_reminders_enabled")).isTrue();
         assertThat(columnExists("members", "in_app_notifications_enabled")).isTrue();
         assertThat(checkConstraintExists("ck_books_copy_counts")).isTrue();
@@ -98,7 +108,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(10);
+        assertThat(changesets).isEqualTo(11);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
@@ -214,6 +224,24 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(expired).extracting(BookReservation::getId).containsExactly(second.getId());
     }
 
+
+    @Test
+    void concurrentInventoryAdjustmentsAreSerializedAndAudited() throws Exception {
+        Book book = createBook("Concurrent Inventory Adjustment", 3, 3);
+
+        long successes = runTwoConcurrently(() -> inventoryService.adjustStock(
+                book.getId(), 1, InventoryMovement.Reason.PURCHASE,
+                "integration-admin", "PO-CONCURRENT"));
+
+        Book reloaded = bookRepository.findById(book.getId()).orElseThrow();
+        assertThat(successes).isEqualTo(2);
+        assertThat(reloaded.getTotalCopies()).isEqualTo(5);
+        assertThat(reloaded.getAvailableCopies()).isEqualTo(5);
+        assertThat(inventoryMovementRepository.findByBookIdOrderByOccurredAtDescIdDesc(
+                book.getId(), PageRequest.of(0, 10)).getContent())
+                .extracting(InventoryMovement::getQuantityDelta)
+                .containsExactly(1, 1);
+    }
 
     @Test
     void concurrentBorrowRequestsCannotOverIssueTheLastCopy() throws Exception {
