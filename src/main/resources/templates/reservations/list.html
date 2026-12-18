@@ -8,19 +8,7 @@
     <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-    <div class="container">
-        <a class="navbar-brand" th:href="@{/}">📚 Library Management</a>
-        <div class="navbar-nav ms-auto">
-            <a class="nav-link" th:href="@{/books}">Books</a>
-            <a class="nav-link" th:href="@{/members}">Members</a>
-            <a class="nav-link" th:href="@{/borrowings}">Borrowings</a>
-            <a class="nav-link active" th:href="@{/reservations}">Reservations</a>
-            <a class="nav-link" th:href="@{/reports}">Reports</a>
-            <a class="nav-link" th:href="@{/settings}">Settings</a>
-        </div>
-    </div>
-</nav>
+<div th:replace="~{fragments/shell :: navbar}"></div>
 <main class="container py-4">
     <div class="mb-4">
         <p class="text-uppercase small text-secondary fw-semibold mb-1">Circulation</p>
@@ -31,17 +19,26 @@
     <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
     <section class="card border-0 shadow-sm">
         <div class="card-body">
+            <div class="alert alert-info py-2 small" th:if="${!reservations.isEmpty()}">Queue estimates use the next outstanding loan due date and the configured loan period. They are indicative only; early returns, renewals and overdue loans can change actual availability.</div>
             <div class="table-responsive" th:if="${!reservations.isEmpty()}">
                 <table class="table align-middle">
-                    <thead><tr><th>Book</th><th>Member</th><th>Requested</th><th>Status</th><th>Ready since</th><th>Expires</th><th>Action</th></tr></thead>
+                    <thead><tr><th>Book</th><th>Member</th><th>Requested</th><th>Status</th><th>Queue position</th><th>Estimated availability</th><th>Hold expires</th><th>Next step</th><th>Action</th></tr></thead>
                     <tbody>
                     <tr th:each="reservation : ${reservations}">
                         <td class="fw-semibold" th:text="${reservation.book.title}">Book</td>
                         <td><span th:text="${reservation.member.firstName + ' ' + reservation.member.lastName}">Member</span><small class="d-block text-secondary" th:text="${reservation.member.email}">email</small></td>
                         <td th:text="${#temporals.format(reservation.createdAt, 'dd MMM yyyy HH:mm')}">Date</td>
                         <td><span class="badge" th:classappend="${reservation.status.name() == 'READY' ? 'text-bg-success' : (reservation.status.name() == 'WAITING' ? 'text-bg-warning' : 'text-bg-secondary')}" th:text="${reservation.status}">WAITING</span></td>
-                        <td th:text="${reservation.readyAt == null ? '—' : #temporals.format(reservation.readyAt, 'dd MMM yyyy HH:mm')}">—</td>
+                        <td th:text="${reservation.queuePosition == null ? '—' : '#' + reservation.queuePosition}">—</td>
+                        <td th:text="${reservation.estimatedAvailabilityAt == null ? 'Not yet predictable' : #temporals.format(reservation.estimatedAvailabilityAt, 'dd MMM yyyy')}">Not yet predictable</td>
                         <td th:text="${reservation.expiresAt == null ? '—' : #temporals.format(reservation.expiresAt, 'dd MMM yyyy HH:mm')}">—</td>
+                        <td>
+                            <span th:if="${reservation.status.name() == 'WAITING'}" class="small text-secondary">Wait for the book to become available.</span>
+                            <span th:if="${reservation.status.name() == 'READY'}" class="small text-success fw-semibold">Collect before the hold expires.</span>
+                            <span th:if="${reservation.status.name() == 'EXPIRED'}" class="small text-secondary">Hold expired; queue was advanced.</span>
+                            <span th:if="${reservation.status.name() == 'COLLECTED'}" class="small text-secondary">Collected and converted to a loan.</span>
+                            <span th:if="${reservation.status.name() == 'CANCELLED'}" class="small text-secondary">Reservation cancelled.</span>
+                        </td>
                         <td>
                             <form th:if="${reservation.status.name() == 'READY'}" method="post" th:action="@{/reservations/{id}/collect(id=${reservation.id})}">
                                 <button class="btn btn-sm btn-outline-success" type="submit">Mark collected</button>
@@ -64,5 +61,6 @@
     </section>
 </main>
 <script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
+<div th:replace="~{fragments/shell :: footer}"></div>
 </body>
 </html>

@@ -6,28 +6,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Borrow Book - Library Management</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-    <div class="container">
-        <a class="navbar-brand" th:href="@{/}">📚 Library Management</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item"><a class="nav-link" th:href="@{/}">🏠 Home</a></li>
-                <li class="nav-item"><a class="nav-link" th:href="@{/books}">📖 Books</a></li>
-                <li class="nav-item"><a class="nav-link" th:href="@{/members}">👥 Members</a></li>
-                <li class="nav-item"><a class="nav-link active" th:href="@{/borrowings}">📋 Borrowings</a></li>
-            </ul>
-        </div>
-    </div>
-</nav>
+<div th:replace="~{fragments/shell :: navbar}"></div>
 
-<div class="container mt-4">
+<main class="container py-4 py-lg-5 circulation-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div><p class="small text-uppercase fw-semibold text-secondary mb-1">Circulation</p><h1 class="h3 mb-1">Issue a book</h1><p class="text-secondary mb-0">Select an available title and an active member to create a loan.</p></div>
+        <div class="d-flex gap-2"><a th:href="@{/borrowings}" class="btn btn-outline-secondary">All loans</a><a th:href="@{/borrowings/return}" class="btn btn-outline-secondary">Process a return</a></div>
+    </div>
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-4"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Available titles</div><div class="h3 mb-0" th:text="${availableBooks.size()}">0</div></div></div></div>
+        <div class="col-6 col-lg-4"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Eligible members</div><div class="h3 mb-0" th:text="${activeMembers.size()}">0</div></div></div></div>
+        <div class="col-12 col-lg-4"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Standard loan period</div><div class="h3 mb-0"><span th:text="${settings.loanPeriodDays}">14</span> days</div></div></div></div>
+    </div>
     <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
         ✅ <span th:text="${success}"></span>
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -37,14 +30,26 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
     <div class="row">
-        <div class="col-md-8 offset-md-2">
+        <div class="col-12 col-xl-9 mx-auto">
             <div class="card">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">
-                        <i class="fas fa-hand-holding me-2"></i>Borrow a Book
-                    </h4>
+                <div class="card-header bg-white border-bottom">
+                    <h2 class="h5 mb-0">Loan details</h2>
                 </div>
                 <div class="card-body">
+                    <section class="border rounded-3 p-3 mb-4 bg-light" aria-label="ISBN barcode scanner">
+    <label for="isbnScannerInput" class="form-label fw-semibold">Scan ISBN / barcode</label>
+    <div class="input-group">
+        <input id="isbnScannerInput" class="form-control" type="text" autocomplete="off"
+               placeholder="Scan with a USB scanner or enter ISBN" data-isbn-scanner-input>
+        <button class="btn btn-outline-primary" type="button" data-isbn-camera-start>Use camera</button>
+        <button class="btn btn-outline-secondary" type="button" data-isbn-camera-stop hidden>Stop</button>
+    </div>
+    <video class="w-100 mt-2 rounded" data-isbn-camera-video autoplay muted playsinline
+           style="max-height:220px;object-fit:cover" hidden></video>
+    <p class="small text-secondary mt-2 mb-0" data-isbn-scanner-status aria-live="polite">
+        USB scanners work as keyboard input. Camera scanning requires browser support and HTTPS or localhost.
+    </p>
+</section>
                     <form th:action="@{/borrowings/borrow}" method="post">
                         <div class="mb-4">
                             <label for="bookId" class="form-label">Select Book</label>
@@ -52,6 +57,7 @@
                                 <option value="">Choose a book...</option>
                                 <option th:each="book : ${availableBooks}"
                                         th:value="${book.id}"
+                                        th:attr="data-isbn=${book.isbn}"
                                         th:text="${book.title + ' by ' + book.author + ' (Available: ' + book.availableCopies + ')'}"
                                         th:selected="${bookId != null && bookId == book.id}">
                                     Book Title
@@ -65,20 +71,24 @@
                                 <option value="">Choose a member...</option>
                                 <option th:each="member : ${activeMembers}"
                                         th:value="${member.id}"
-                                        th:text="${member.firstName + ' ' + member.lastName + ' (' + member.email + ')'}">
+                                        th:attr="data-max-books=${member.maxBooksAllowed != null ? member.maxBooksAllowed : 5}"
+                                        th:text="${member.firstName + ' ' + member.lastName + ' (' + member.email + ')'}"
+                                        th:selected="${memberId != null && memberId == member.id}">
                                     Member Name
                                 </option>
                             </select>
                         </div>
 
-                        <div class="alert alert-info">
-                            <h6><i class="fas fa-info-circle me-2"></i>Borrowing Rules:</h6>
+                        <div class="alert alert-info" role="status" aria-live="polite">
+                            <h3 class="h6 fw-semibold">Current borrowing rules</h3>
                             <ul class="mb-0">
-                                <li>Borrowing period is 14 days</li>
-                                <li>Late return fine: Ksh 1.00 per day</li>
-                                <li>Maximum books per member: 5</li>
+                                <li>Loan period: <strong th:text="${settings.loanPeriodDays} + ' days'">14 days</strong></li>
+                                <li>Late return fine: <strong th:text="${settings.currencyCode + ' ' + #numbers.formatDecimal(settings.finePerDay, 1, 2) + ' per day'}">KES 1.00 per day</strong></li>
+                                <li>Maximum books for selected member: <strong id="memberBorrowingLimit">Select a member</strong></li>
+                                <li th:if="${settings.maxFine != null}">Maximum late fine: <strong th:text="${settings.currencyCode + ' ' + #numbers.formatDecimal(settings.maxFine, 1, 2)}">KES 0.00</strong></li>
                                 <li>Members must have active status</li>
                             </ul>
+                            <small class="text-muted">The final borrowing limit is enforced by the server using the member's active loans.</small>
                         </div>
 
                         <div class="d-grid gap-2 d-md-flex justify-content-md-end">
@@ -92,14 +102,26 @@
             </div>
         </div>
     </div>
-</div>
+</main>
 
-<footer class="footer mt-5 py-3 bg-light">
-    <div class="container text-center">
-        <span class="text-muted">© 2026 Robin's Library Management System</span>
-    </div>
-</footer>
+<div th:replace="~{fragments/shell :: footer}"></div>
 
 <script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
+<script>
+    (() => {
+        const memberSelect = document.getElementById('memberId');
+        const limitLabel = document.getElementById('memberBorrowingLimit');
+
+        function updateBorrowingLimit() {
+            const selectedOption = memberSelect.options[memberSelect.selectedIndex];
+            const limit = selectedOption && selectedOption.dataset.maxBooks;
+            limitLabel.textContent = limit ? limit : 'Select a member';
+        }
+
+        memberSelect.addEventListener('change', updateBorrowingLimit);
+        updateBorrowingLimit();
+    })();
+</script>
+<script th:src="@{/js/isbn-scanner.js}"></script>
 </body>
 </html>

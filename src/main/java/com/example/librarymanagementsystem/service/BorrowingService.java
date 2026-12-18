@@ -8,9 +8,15 @@ import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -24,7 +30,12 @@ public class BorrowingService {
     private final MemberRepository memberRepository;
     private final LibrarySettingsService librarySettingsService;
     private final ReservationService reservationService;
+    private AuditService auditService;
 
+    @Autowired(required = false)
+    public void setAuditService(AuditService auditService) { this.auditService = auditService; }
+
+    @CacheEvict(cacheNames = "catalogueSearch", allEntries = true)
     public BorrowingRecord borrowBook(Long bookId, Long memberId) {
         Book book = bookRepository.findByIdForUpdate(bookId)
                 .orElseThrow(() -> new ResourceNotFoundException("Book not found"));
@@ -55,7 +66,9 @@ public class BorrowingService {
 
         book.setAvailableCopies(book.getAvailableCopies() - 1);
         bookRepository.save(book);
-        return borrowingRepository.save(record);
+        BorrowingRecord saved = borrowingRepository.save(record);
+        audit("BORROW", saved.getId(), null, borrowingSummary(saved));
+        return saved;
     }
 
     public BorrowingRecord renewBook(Long borrowingId) {
@@ -65,6 +78,7 @@ public class BorrowingService {
         if (record.getStatus() != BorrowingRecord.BorrowStatus.BORROWED) {
             throw new IllegalStateException("Only active loans can be renewed.");
         }
+        String before = borrowingSummary(record);
         LocalDateTime now = LocalDateTime.now();
         if (record.getDueDate() == null || record.getDueDate().isBefore(now)) {
             throw new IllegalStateException("Overdue loans cannot be renewed. Return the book and settle any applicable fine.");
@@ -77,9 +91,22 @@ public class BorrowingService {
         int loanPeriodDays = librarySettingsService.getSettings().getLoanPeriodDays();
         record.setDueDate(record.getDueDate().plusDays(loanPeriodDays));
         record.setRenewalCount(renewalCount + 1);
-        return borrowingRepository.save(record);
+        BorrowingRecord saved = borrowingRepository.save(record);
+        audit("RENEW", saved.getId(), before, borrowingSummary(saved));
+        return saved;
     }
 
+    /** Renew only after verifying the loan belongs to the authenticated member. */
+    public BorrowingRecord renewBookForMember(Long borrowingId, Long memberId) {
+        BorrowingRecord record = borrowingRepository.findByIdForUpdate(borrowingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Borrowing record not found"));
+        if (record.getMember() == null || !record.getMember().getId().equals(memberId)) {
+            throw new ResourceNotFoundException("Borrowing record not found");
+        }
+        return renewBook(borrowingId);
+    }
+
+    @CacheEvict(cacheNames = "catalogueSearch", allEntries = true)
     public BorrowingRecord returnBook(Long borrowingId) {
         BorrowingRecord record = borrowingRepository.findByIdForUpdate(borrowingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Borrowing record not found"));
@@ -88,6 +115,7 @@ public class BorrowingService {
             throw new IllegalStateException("Book has already been returned.");
         }
 
+        String before = borrowingSummary(record);
         LocalDateTime returnedAt = LocalDateTime.now();
         record.setReturnDate(returnedAt);
         record.setStatus(BorrowingRecord.BorrowStatus.RETURNED);
@@ -95,11 +123,13 @@ public class BorrowingService {
         if (record.getDueDate() != null && returnedAt.toLocalDate().isAfter(record.getDueDate().toLocalDate())) {
             long daysLate = ChronoUnit.DAYS.between(record.getDueDate().toLocalDate(), returnedAt.toLocalDate());
             var settings = librarySettingsService.getSettings();
-            double fine = daysLate * settings.getFinePerDay();
+            BigDecimal fine = BigDecimal.valueOf(settings.getFinePerDay())
+                    .multiply(BigDecimal.valueOf(daysLate))
+                    .setScale(2, RoundingMode.HALF_UP);
             if (settings.getMaxFine() != null) {
-                fine = Math.min(fine, settings.getMaxFine());
+                fine = fine.min(BigDecimal.valueOf(settings.getMaxFine()).setScale(2, RoundingMode.HALF_UP));
             }
-            record.setFine(fine);
+            record.setFine(fine.doubleValue());
         } else {
             record.setFine(0.0);
         }
@@ -114,9 +144,33 @@ public class BorrowingService {
         book.setAvailableCopies(available + 1);
         bookRepository.save(book);
 
-        // A returned copy is offered to the oldest waiting reservation before public availability.
         reservationService.allocateWaitingReservations(book.getId());
-        return borrowingRepository.save(record);
+        BorrowingRecord saved = borrowingRepository.save(record);
+        audit("RETURN", saved.getId(), before, borrowingSummary(saved));
+        return saved;
+    }
+
+    private void audit(String action, Long id, String before, String after) {
+        if (auditService != null) auditService.record(action, "BORROWING", id, before, after);
+    }
+
+    private String borrowingSummary(BorrowingRecord record) {
+        return "bookId=" + (record.getBook() == null ? "unknown" : record.getBook().getId())
+                + ",memberId=" + (record.getMember() == null ? "unknown" : record.getMember().getId())
+                + ",status=" + record.getStatus() + ",dueDate=" + record.getDueDate()
+                + ",fine=" + record.getFine();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BorrowingRecord> searchBorrowings(BorrowingRecord.BorrowStatus status, boolean overdueOnly,
+            Long memberId, LocalDateTime fromDate, LocalDateTime toDateExclusive, Pageable pageable) {
+        return borrowingRepository.searchBorrowings(status, overdueOnly, memberId, fromDate, toDateExclusive, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BorrowingRecord> searchMemberHistory(Long memberId, BorrowingRecord.BorrowStatus status,
+            LocalDateTime fromDate, LocalDateTime toDateExclusive, Pageable pageable) {
+        return borrowingRepository.searchMemberHistory(memberId, status, fromDate, toDateExclusive, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -143,5 +197,10 @@ public class BorrowingService {
     @Transactional(readOnly = true)
     public List<BorrowingRecord> getAllBorrowings() {
         return borrowingRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public long countOverdueBorrowings() {
+        return borrowingRepository.countOverdueBorrowings();
     }
 }

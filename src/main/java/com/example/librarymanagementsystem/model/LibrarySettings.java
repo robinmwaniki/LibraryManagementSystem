@@ -25,4 +25,16 @@ public class LibrarySettings {
 
     @Column(name = "max_fine")
     private Double maxFine; // optional cap, null = no cap
+
+    @Column(name = "currency_code", nullable = false, length = 3)
+    private String currencyCode = "KES";
+
+    @Column(name = "email_notifications_enabled", nullable = false)
+    private boolean emailNotificationsEnabled = true;
+
+    @Column(name = "sms_notifications_enabled", nullable = false)
+    private boolean smsNotificationsEnabled = false;
+
+    @Column(name = "in_app_notifications_enabled", nullable = false)
+    private boolean inAppNotificationsEnabled = true;
 }
