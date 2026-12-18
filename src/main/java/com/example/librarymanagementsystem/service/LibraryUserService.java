@@ -5,6 +5,9 @@ import com.example.librarymanagementsystem.repository.LibraryUserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.util.Assert;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import java.util.List;
@@ -12,10 +15,21 @@ import java.util.Locale;
 
 @Service @RequiredArgsConstructor
 @Transactional
-public class LibraryUserService {
+public class LibraryUserService implements CommandLineRunner {
     private final LibraryUserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    @Value("${library.security.admin.username:admin}") private String bootstrapUsername;
+    @Value("${library.security.admin.password:}") private String bootstrapPassword;
+
+    /** Provision the first administrator once; never overwrite an existing staff account. */
+    @Override
+    public void run(String... args) {
+        if (users.count() != 0) return;
+        Assert.hasText(bootstrapUsername, "Set LIBRARY_ADMIN_USERNAME to provision the first administrator.");
+        Assert.hasText(bootstrapPassword, "Set LIBRARY_ADMIN_PASSWORD to provision the first administrator.");
+        create(bootstrapUsername, bootstrapPassword, LibraryUser.Role.ADMIN);
+    }
 
     @Transactional(readOnly = true)
     public List<LibraryUser> findAll() { return users.findAll().stream()
