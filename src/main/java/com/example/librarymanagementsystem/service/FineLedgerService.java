@@ -42,17 +42,21 @@ public class FineLedgerService {
         BigDecimal adjustment = money(amount);
         if (adjustment.signum() == 0) throw new IllegalArgumentException("Adjustment cannot be zero.");
         if (reason == null || reason.isBlank()) throw new IllegalArgumentException("An adjustment reason is required.");
-        BigDecimal revisedFine = assessed(loan).add(adjustmentRepository.sumByBorrowingId(borrowingId)).add(adjustment);
+
+        BigDecimal existingAdjustments = adjustmentRepository.sumByBorrowingId(borrowingId);
         BigDecimal paid = paymentRepository.sumByBorrowingId(borrowingId);
+        BigDecimal outstandingBefore = assessed(loan).add(existingAdjustments).subtract(paid);
+        BigDecimal revisedFine = outstandingBefore.add(adjustment).add(paid);
         if (revisedFine.signum() < 0 || revisedFine.compareTo(paid) < 0)
             throw new IllegalArgumentException("Adjustment cannot reduce the fine below zero or below the amount already paid.");
-        BigDecimal outstandingBefore = revisedFine.subtract(paid).max(BigDecimal.ZERO);
+
+        BigDecimal outstandingAfter = outstandingBefore.add(adjustment);
         FineAdjustment entry = new FineAdjustment();
         entry.setBorrowing(loan); entry.setAmount(adjustment);
         entry.setReason(reason.trim()); entry.setAdjustedBy(actor);
         FineAdjustment saved = adjustmentRepository.save(entry);
         if (auditService != null) auditService.record("FINE_ADJUSTMENT", "FINE", borrowingId,
-                "outstanding=" + outstandingBefore, "outstanding=" + outstandingBefore.add(adjustment));
+                "outstanding=" + outstandingBefore, "outstanding=" + outstandingAfter);
         return saved;
     }
 
