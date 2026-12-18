@@ -5,6 +5,7 @@ import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
 import com.example.librarymanagementsystem.service.BorrowingService;
+import com.example.librarymanagementsystem.service.LibrarySettingsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -37,6 +38,7 @@ public class ReportController {
     private final MemberRepository memberRepository;
     private final BorrowingRepository borrowingRepository;
     private final BorrowingService borrowingService;
+    private final LibrarySettingsService librarySettingsService;
 
     @GetMapping(value = "/overdue.csv", produces = "text/csv")
     @ResponseBody
@@ -82,6 +84,7 @@ public class ReportController {
                         .thenComparing(Map.Entry.comparingByKey()))
                 .limit(5).toList();
 
+        model.addAttribute("librarySettings", librarySettingsService.getSettings());
         model.addAttribute("totalTitles", bookRepository.count());
         model.addAttribute("totalCopies", bookRepository.sumTotalCopies());
         model.addAttribute("availableCopies", bookRepository.sumAvailableCopies());
