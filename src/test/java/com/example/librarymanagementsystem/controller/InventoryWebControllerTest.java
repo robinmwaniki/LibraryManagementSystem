@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -38,6 +39,8 @@ class InventoryWebControllerTest {
         Book book = new Book();
         book.setId(1L);
         book.setTitle("Inventory book");
+        book.setTotalCopies(4);
+        book.setAvailableCopies(2);
         when(bookService.getBookById(1L)).thenReturn(book);
         when(inventoryService.getMovementHistory(eq(1L), any(Pageable.class))).thenReturn(Page.empty());
 
@@ -54,7 +57,8 @@ class InventoryWebControllerTest {
                         .param("quantityDelta", "3")
                         .param("reason", "PURCHASE")
                         .param("reference", "PO-77")
-                        .with(user("librarian").roles("ADMIN")))
+                        .with(user("librarian").roles("ADMIN"))
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/books/1/inventory"));
 
@@ -67,7 +71,8 @@ class InventoryWebControllerTest {
         mockMvc.perform(post("/books/1/inventory")
                         .param("quantityDelta", "-1")
                         .param("reason", "LOST")
-                        .with(user("employee").roles("EMPLOYEE")))
+                        .with(user("employee").roles("EMPLOYEE"))
+                        .with(csrf()))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(inventoryService);
