@@ -5,18 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Borrowings - Library Management</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
 <div th:replace="~{fragments/shell :: navbar}"></div>
 
-<div class="container mt-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <h2 class="mb-0"><i class="fas fa-exchange-alt me-2"></i>Borrowing Records</h2>
-        <div>
-            <a th:href="@{/borrowings/borrow}" class="btn btn-primary me-2"><i class="fas fa-hand-holding me-1"></i>Borrow Book</a>
-            <a th:href="@{/borrowings/return}" class="btn btn-warning"><i class="fas fa-undo me-1"></i>Return Book</a>
+<main class="container py-4 py-lg-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div><p class="small text-uppercase fw-semibold text-secondary mb-1">Circulation</p><h1 class="h3 mb-1">Borrowing records</h1><p class="text-secondary mb-0">Review active loans, due dates, returns and outstanding fines.</p></div>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/borrowings/borrow}" class="btn btn-primary">Borrow a book</a>
+            <a th:href="@{/borrowings/return}" class="btn btn-outline-secondary">Process a return</a>
         </div>
     </div>
 
@@ -24,12 +23,11 @@
     <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
 
     <div th:if="${overdueCount > 0}" class="alert alert-danger">
-        <i class="fas fa-exclamation-triangle me-2"></i>
         <strong th:text="${overdueCount + ' overdue loan(s)'}">0 overdue loans</strong>
         <span> need attention.</span>
     </div>
 
-    <div class="card mb-4">
+    <section class="card mb-4" aria-label="Filter borrowing records">
         <div class="card-body">
             <form th:action="@{/borrowings}" method="get" class="row g-3 align-items-end">
                 <div class="col-sm-6 col-lg-2">
@@ -75,9 +73,9 @@
                 <a th:href="@{/borrowings}" class="small">Clear filters</a>
             </div>
         </div>
-    </div>
+    </section>
 
-    <div class="card">
+    <section class="card" aria-label="Borrowing records">
         <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
                 <span class="text-muted" th:text="${borrowings.totalElements + ' record(s) found'}">0 records found</span>
@@ -142,14 +140,13 @@
             </nav>
 
             <div th:if="${borrowings.empty}" class="text-center py-5">
-                <i class="fas fa-book fa-4x text-muted mb-3"></i>
                 <h4 class="text-muted">No borrowing records found</h4>
                 <p class="text-muted">Adjust the filters or start by borrowing a book.</p>
-                <a th:href="@{/borrowings/borrow}" class="btn btn-primary"><i class="fas fa-hand-holding me-1"></i>Borrow a Book</a>
+                <a th:href="@{/borrowings/borrow}" class="btn btn-primary">Borrow a book</a>
             </div>
         </div>
-    </div>
-</div>
+    </section>
+</main>
 
 <div th:replace="~{fragments/shell :: footer}"></div>
 <script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
