@@ -128,7 +128,7 @@ public class ReportController {
         var records = borrowingRepository.findReportBorrowings(
                 startDate == null ? null : startDate.atStartOfDay(),
                 endDate == null ? null : endDate.plusDays(1).atStartOfDay(),
-                normalizeCategory(category), status);
+                normalizeCategory(category), status == null ? null : status.name());
         StringBuilder csv = new StringBuilder(
                 "Borrowing ID,Book,Category,Member,Email,Borrowed At,Due Date,Returned At,Status,Fine\r\n");
         for (BorrowingRecord loan : records) {
