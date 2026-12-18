@@ -173,7 +173,9 @@ public class BookImportService {
                 imported++;
             } catch (RuntimeException ex) {
                 failed++;
-                String message = ex.getMessage() == null ? "Import failed." : ex.getMessage();
+                String message = ex instanceof IllegalArgumentException && ex.getMessage() != null
+                        ? ex.getMessage()
+                        : "The row could not be saved because of a catalogue constraint or persistence error.";
                 failures.add("Row " + row.rowNumber() + ": "
                         + (message.length() > 240 ? message.substring(0, 240) : message));
             }
