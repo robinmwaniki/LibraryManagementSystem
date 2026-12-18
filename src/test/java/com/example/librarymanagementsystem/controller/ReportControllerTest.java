@@ -39,7 +39,7 @@ class ReportControllerTest {
         when(books.findDistinctCategories()).thenReturn(List.of());
         ReportController controller = new ReportController(books, members, borrowings, borrowingService, mock(LibrarySettingsService.class));
         controller.reports(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30),
-                " Technology ", BorrowingRecord.BorrowStatus.RETURNED, new ExtendedModelMap());
+                " Technology ", BorrowingRecord.BorrowStatus.RETURNED, 0, new ExtendedModelMap());
         verify(borrowings).findReportBorrowingsPage(
                 eq(LocalDate.of(2026, 11, 1).atStartOfDay()),
                 eq(LocalDate.of(2026, 12, 1).atStartOfDay()),
@@ -60,7 +60,7 @@ class ReportControllerTest {
         when(books.findAll()).thenReturn(List.of());
         ReportController controller = new ReportController(books, members, borrowings, borrowingService, mock(LibrarySettingsService.class));
         ExtendedModelMap model = new ExtendedModelMap();
-        controller.reports(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 11, 1), "", null, model);
+        controller.reports(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 11, 1), "", null, 0, model);
         verify(borrowings, never()).findReportBorrowingsPage(any(), any(), any(), any(), any(Pageable.class));
         verify(borrowings, never()).findPopularBookAggregates(any(), any(), any(), any(), any(Pageable.class));
         verify(borrowings, never()).findMonthlyBorrowingAggregates(any(), any(), any(), any());
