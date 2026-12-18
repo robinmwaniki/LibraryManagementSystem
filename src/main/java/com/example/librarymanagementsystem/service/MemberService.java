@@ -111,5 +111,8 @@ public class MemberService {
         if (dto.getInAppNotificationsEnabled() != null) {
             member.setInAppNotificationsEnabled(dto.getInAppNotificationsEnabled());
         }
+        if (dto.getSmsRemindersEnabled() != null) {
+            member.setSmsRemindersEnabled(dto.getSmsRemindersEnabled());
+        }
     }
 }
