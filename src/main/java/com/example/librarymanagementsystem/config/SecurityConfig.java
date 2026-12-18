@@ -1,6 +1,9 @@
 package com.example.librarymanagementsystem.config;
 
+import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.repository.LibraryUserRepository;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -12,7 +15,9 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.util.Assert;
 
 @Configuration
 @EnableMethodSecurity
@@ -21,9 +26,21 @@ public class SecurityConfig {
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean
-    UserDetailsService userDetailsService(LibraryUserRepository users) {
+    UserDetailsService userDetailsService(ObjectProvider<LibraryUserRepository> userRepositories,
+            PasswordEncoder encoder,
+            @Value("${library.security.admin.username:admin}") String bootstrapUsername,
+            @Value("${library.security.admin.password:}") String bootstrapPassword) {
+        LibraryUserRepository users = userRepositories.getIfAvailable();
+        // MVC test slices intentionally exclude JPA repositories. Keep their configured
+        // test administrator available without weakening the production database-backed path.
+        if (users == null) {
+            Assert.hasText(bootstrapUsername, "Set LIBRARY_ADMIN_USERNAME for the test security slice.");
+            Assert.hasText(bootstrapPassword, "Set LIBRARY_ADMIN_PASSWORD for the test security slice.");
+            return new InMemoryUserDetailsManager(User.withUsername(bootstrapUsername)
+                    .password(encoder.encode(bootstrapPassword)).roles("ADMIN").build());
+        }
         return username -> users.findByUsernameIgnoreCase(username)
-                .filter(com.example.librarymanagementsystem.model.LibraryUser::isEnabled)
+                .filter(LibraryUser::isEnabled)
                 .map(account -> User.withUsername(account.getUsername())
                         .password(account.getPassword()).roles(account.getRole().name()).build())
                 .orElseThrow(() -> new UsernameNotFoundException("Account is unavailable."));
