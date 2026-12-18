@@ -43,9 +43,9 @@ class ReportControllerTest {
         verify(borrowings).findReportBorrowingsPage(
                 eq(LocalDate.of(2026, 11, 1).atStartOfDay()),
                 eq(LocalDate.of(2026, 12, 1).atStartOfDay()),
-                eq("Technology"), eq(BorrowingRecord.BorrowStatus.RETURNED), eq(PageRequest.of(0, 25)));
+                eq("Technology"), eq("RETURNED"), eq(PageRequest.of(0, 25)));
         verify(borrowings).findPopularBookAggregates(any(), any(), eq("Technology"),
-                eq(BorrowingRecord.BorrowStatus.RETURNED), eq(PageRequest.of(0, 5)));
+                eq("RETURNED"), eq(PageRequest.of(0, 5)));
         verify(borrowings).findMonthlyBorrowingAggregates(any(), any(), eq("Technology"), eq("RETURNED"));
         verify(borrowings).findMonthlyReturnAggregates(any(), any(), eq("Technology"));
         verify(borrowings).findMonthlyOverdueAggregates(any(), any(), eq("Technology"));
@@ -65,7 +65,7 @@ class ReportControllerTest {
         verify(borrowings, never()).findPopularBookAggregates(any(), any(), any(), any(), any(Pageable.class));
         verify(borrowings, never()).findMonthlyBorrowingAggregates(any(), any(), any(), any());
         assertEquals(true, model.get("invalidRange"));
-        assertEquals(0, model.get("recordCount"));
+        assertEquals(0L, model.get("recordCount"));
     }
 
     @Test
