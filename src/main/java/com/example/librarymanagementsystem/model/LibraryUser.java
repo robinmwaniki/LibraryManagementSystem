@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 @Table(name = "library_users", uniqueConstraints = @UniqueConstraint(name = "uk_library_users_username", columnNames = "username"))
 @Getter @Setter @NoArgsConstructor
 public class LibraryUser {
-    public enum Role { ADMIN, LIBRARIAN }
+    public enum Role { ADMIN, LIBRARIAN, MEMBER }
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @Column(nullable = false, length = 80, unique = true)
@@ -22,6 +22,9 @@ public class LibraryUser {
     private Role role = Role.LIBRARIAN;
     @Column(nullable = false)
     private boolean enabled = true;
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "member_id", unique = true, foreignKey = @ForeignKey(name = "fk_library_users_member"))
+    private Member member;
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
     @Column(name = "updated_at", nullable = false)
