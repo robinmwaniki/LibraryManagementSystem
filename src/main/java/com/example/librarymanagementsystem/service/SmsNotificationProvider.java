@@ -1,0 +1,49 @@
+package com.example.librarymanagementsystem.service;
+
+import com.example.librarymanagementsystem.model.Member;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClient;
+
+import java.util.Map;
+
+/**
+ * Generic bearer-token JSON SMS adapter. Configure an endpoint implementing
+ * POST {to, from, message}; provider credentials remain in environment secrets.
+ */
+@Component
+@ConditionalOnProperty(prefix = "library.notifications.sms", name = "enabled", havingValue = "true")
+public class SmsNotificationProvider implements NotificationChannelProvider {
+    private final RestClient client;
+    private final String endpoint;
+    private final String apiKey;
+    private final String senderId;
+
+    public SmsNotificationProvider(RestClient.Builder builder,
+            @Value("${library.notifications.sms.endpoint:}") String endpoint,
+            @Value("${library.notifications.sms.api-key:}") String apiKey,
+            @Value("${library.notifications.sms.sender-id:}") String senderId) {
+        this.client = builder.build();
+        this.endpoint = endpoint;
+        this.apiKey = apiKey;
+        this.senderId = senderId;
+    }
+
+    @Override public Channel channel() { return Channel.SMS; }
+
+    @Override
+    public void send(Member recipient, String subject, String body) {
+        if (recipient.getPhone() == null || recipient.getPhone().isBlank()) {
+            throw new IllegalStateException("Member phone number is missing.");
+        }
+        if (!StringUtils.hasText(endpoint) || !StringUtils.hasText(apiKey)) {
+            throw new IllegalStateException("SMS provider is enabled but endpoint or API key is not configured.");
+        }
+        client.post().uri(endpoint).header("Authorization", "Bearer " + apiKey)
+                .body(Map.of("to", recipient.getPhone(), "from", senderId == null ? "" : senderId,
+                        "message", body))
+                .retrieve().toBodilessEntity();
+    }
+}
