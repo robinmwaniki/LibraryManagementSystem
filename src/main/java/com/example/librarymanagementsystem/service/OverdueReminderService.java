@@ -207,7 +207,10 @@ public class OverdueReminderService {
     }
 
     @Transactional(readOnly = true)
-    public long getUnreadCount() { return notificationRepository.countByInAppVisibleTrueAndReadAtIsNull(); }
+    public long getUnreadCount() {
+        if (!settingsService.getSettings().isInAppNotificationsEnabled()) return 0;
+        return notificationRepository.countByInAppVisibleTrueAndReadAtIsNull();
+    }
     @Transactional
     public void markAsRead(Long id) {
         LibraryNotification notification = notificationRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Notification not found."));
