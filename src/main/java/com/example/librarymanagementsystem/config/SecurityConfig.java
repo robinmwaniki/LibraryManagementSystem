@@ -69,7 +69,7 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/books/**").hasAnyRole("ADMIN", "LIBRARIAN")
                     .requestMatchers(HttpMethod.PUT, "/api/books/**").hasAnyRole("ADMIN", "LIBRARIAN")
                     .requestMatchers(HttpMethod.DELETE, "/api/books/**").hasAnyRole("ADMIN", "LIBRARIAN")
-                    .requestMatchers("/books/add", "/books/edit/**", "/books/update/**", "/books/delete/**")
+                    .requestMatchers("/books/add", "/books/edit/**", "/books/update/**", "/books/delete/**", "/books/import", "/books/import/**", "/books/*/inventory", "/books/*/inventory/**")
                             .hasAnyRole("ADMIN", "LIBRARIAN")
                     .requestMatchers("/", "/dashboard").hasAnyRole("ADMIN", "LIBRARIAN")
                     .anyRequest().authenticated())
