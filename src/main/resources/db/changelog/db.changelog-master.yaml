@@ -403,3 +403,32 @@ databaseChangeLog:
             sql: ALTER TABLE library_users DROP CONSTRAINT ck_library_users_role
         - sql:
             sql: ALTER TABLE library_users ADD CONSTRAINT ck_library_users_role CHECK ((role IN ('ADMIN', 'LIBRARIAN') AND member_id IS NULL) OR (role = 'MEMBER' AND member_id IS NOT NULL))
+
+  - changeSet:
+      id: 016-configure-notification-channels
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: members
+            columns:
+              - column: { name: sms_reminders_enabled, type: BOOLEAN, defaultValueBoolean: false, constraints: { nullable: false } }
+        - addColumn:
+            tableName: library_settings
+            columns:
+              - column: { name: email_notifications_enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: sms_notifications_enabled, type: BOOLEAN, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: in_app_notifications_enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+        - addColumn:
+            tableName: library_notifications
+            columns:
+              - column: { name: sms_status, type: VARCHAR(20), defaultValue: NOT_REQUESTED, constraints: { nullable: false } }
+              - column: { name: sms_attempt_count, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: sms_last_attempt_at, type: TIMESTAMP }
+              - column: { name: sms_sent_at, type: TIMESTAMP }
+              - column: { name: sms_last_error, type: VARCHAR(1000) }
+        - createIndex:
+            tableName: library_notifications
+            indexName: idx_library_notifications_sms_retry
+            columns:
+              - column: { name: sms_status }
+              - column: { name: sms_last_attempt_at }
