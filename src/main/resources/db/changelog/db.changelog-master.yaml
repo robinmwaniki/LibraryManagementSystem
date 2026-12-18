@@ -295,3 +295,28 @@ databaseChangeLog:
             columns:
               - column: { name: book_id }
               - column: { name: occurred_at }
+
+  - changeSet:
+      id: 012-create-persistent-library-user-accounts
+      author: robinmwaniki
+      changes:
+        - createTable:
+            tableName: library_users
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_library_users, nullable: false } }
+              - column: { name: username, type: VARCHAR(80), constraints: { nullable: false, unique: true, uniqueConstraintName: uk_library_users_username } }
+              - column: { name: password, type: VARCHAR(100), constraints: { nullable: false } }
+              - column: { name: role, type: VARCHAR(20), defaultValue: LIBRARIAN, constraints: { nullable: false } }
+              - column: { name: enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: updated_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - addCheckConstraint:
+            tableName: library_users
+            constraintName: ck_library_users_role
+            checkConstraint: role IN ('ADMIN', 'LIBRARIAN')
+        - createIndex:
+            tableName: library_users
+            indexName: idx_library_users_role_enabled
+            columns:
+              - column: { name: role }
+              - column: { name: enabled }
