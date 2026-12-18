@@ -115,6 +115,13 @@ public class BookWebController {
         return "books/import-result";
     }
 
+
+    @GetMapping("/{id}")
+    public String showBookDetails(@PathVariable Long id, Model model) {
+        model.addAttribute("book", bookService.getBookById(id));
+        return "books/detail";
+    }
+
     @GetMapping("/add")
     public String showAddForm(Model model) {
         model.addAttribute("book", new BookDTO());

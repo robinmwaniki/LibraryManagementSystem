@@ -47,6 +47,19 @@ public class Book {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+
+    /**
+     * Cover lookup is derived only from the book's ISBN and the fixed Open Library
+     * Covers host. No user-supplied remote image URL is ever rendered.
+     */
+    @Transient
+    public String getCoverImageUrl() {
+        if (isbn == null || isbn.isBlank()) return null;
+        String normalized = isbn.replaceAll("[^0-9Xx]", "").toUpperCase(java.util.Locale.ROOT);
+        if (!normalized.matches("(?:\\d{13}|\\d{9}[0-9X])")) return null;
+        return "https://covers.openlibrary.org/b/isbn/" + normalized + "-M.jpg?default=false";
+    }
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
