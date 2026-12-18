@@ -22,7 +22,7 @@ public class MemberPortalController {
   model.addAttribute("member",m); model.addAttribute("loans",loans);
   model.addAttribute("activeLoans",loans.stream().filter(x->x.getStatus().name().equals("BORROWED")).toList());
   model.addAttribute("reservations",reservations.getMemberReservations(m.getId()));
-  model.addAttribute("unreadNotificationCount",reminders.getMemberUnreadCount(m.getId()));
+  model.addAttribute("unreadNotificationCount",reminders.getMemberUnreadCount(m));
   model.addAttribute("outstandingBalance",fines.outstandingForMember(m.getId()));
   model.addAttribute("finePayments",loans.stream().flatMap(loan->fines.paymentHistory(loan.getId()).stream()).toList());
   model.addAttribute("fineAdjustments",loans.stream().flatMap(loan->fines.adjustmentHistory(loan.getId()).stream()).toList());
@@ -33,14 +33,14 @@ public class MemberPortalController {
                               @RequestParam(defaultValue = "0") int page) {
   Member m = current(auth);
   model.addAttribute("member", m);
-  model.addAttribute("notifications", reminders.getMemberNotifications(m.getId(),
+  model.addAttribute("notifications", reminders.getMemberNotifications(m,
           org.springframework.data.domain.PageRequest.of(Math.max(0, page), 20)));
   model.addAttribute("unreadNotificationCount", reminders.getMemberUnreadCount(m.getId()));
   return "member/notifications";
  }
  @PostMapping("/notifications/{id}/read")
  public String markNotificationRead(@PathVariable Long id, Authentication auth, RedirectAttributes ra) {
-  try { reminders.markMemberNotificationAsRead(id, current(auth).getId()); }
+  try { reminders.markMemberNotificationAsRead(id, current(auth)); }
   catch (RuntimeException ex) { ra.addFlashAttribute("error", ex.getMessage()); }
   return "redirect:/member/notifications";
  }
