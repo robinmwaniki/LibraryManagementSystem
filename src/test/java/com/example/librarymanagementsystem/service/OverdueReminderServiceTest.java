@@ -37,6 +37,8 @@ class OverdueReminderServiceTest {
         when(smsProvider.channel()).thenReturn(NotificationChannelProvider.Channel.SMS);
         settings = new LibrarySettings();
         when(settingsService.getSettings()).thenReturn(settings);
+        when(notificationRepository.findEmailRetries(anyCollection(), any(), anyInt(), any(PageRequest.class))).thenReturn(List.of());
+        when(notificationRepository.findSmsRetries(anyCollection(), any(), anyInt(), any(PageRequest.class))).thenReturn(List.of());
         Clock clock = Clock.fixed(Instant.parse("2026-12-18T05:00:00Z"), ZoneId.of("Africa/Nairobi"));
         service = new OverdueReminderService(borrowingRepository, notificationRepository, settingsService,
                 List.of(emailProvider, smsProvider), clock, 2, 1, 30, 5);
