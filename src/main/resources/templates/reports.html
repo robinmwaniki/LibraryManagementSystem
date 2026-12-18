@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reports | Library Management</title>
 <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}"><link rel="stylesheet" th:href="@{/css/style.css}"></head>
-<body><nav class="navbar navbar-expand-lg navbar-dark bg-dark"><div class="container"><a class="navbar-brand" th:href="@{/}">Library Management</a><div class="ms-auto d-flex gap-3"><a class="nav-link" th:href="@{/}">Dashboard</a><a class="nav-link" th:href="@{/books}">Books</a><a class="nav-link" th:href="@{/borrowings}">Borrowings</a><form th:action="@{/logout}" method="post"><button class="btn btn-outline-light btn-sm" type="submit">Sign out</button></form></div></div></nav>
+<body><div th:replace="~{fragments/shell :: navbar}"></div>
 <main class="container py-4 py-lg-5">
 <div class="mb-4"><p class="small text-uppercase fw-semibold text-secondary mb-1">Insights</p><h1 class="h3 mb-1">Library reports</h1><p class="text-secondary mb-0">Explore circulation activity, overdue loans, popular titles and member engagement.</p></div>
 <section class="card border-0 shadow-sm mb-4"><div class="card-body">
@@ -28,4 +28,5 @@
 <div class="table-responsive" th:if="${!#lists.isEmpty(records)}"><table class="table align-middle"><thead><tr><th>Book</th><th>Category</th><th>Member</th><th>Borrowed</th><th>Due</th><th>Returned</th><th>Status</th><th class="text-end">Fine</th></tr></thead><tbody><tr th:each="loan : ${records}"><td class="fw-semibold" th:text="${loan.book.title}">Book</td><td th:text="${loan.book.category}">Category</td><td th:text="${loan.member.firstName + ' ' + loan.member.lastName}">Member</td><td th:text="${#temporals.format(loan.borrowDate, 'dd MMM yyyy')}">Date</td><td th:text="${loan.dueDate == null ? '—' : #temporals.format(loan.dueDate, 'dd MMM yyyy')}">Date</td><td th:text="${loan.returnDate == null ? '—' : #temporals.format(loan.returnDate, 'dd MMM yyyy')}">Date</td><td><span class="badge text-bg-light border" th:text="${loan.status}">BORROWED</span></td><td class="text-end" th:text="${loan.fine == null ? librarySettings.currencyCode + ' 0.00' : librarySettings.currencyCode + ' ' + #numbers.formatDecimal(loan.fine, 1, 2)}">KES 0.00</td></tr></tbody></table></div>
 <div class="text-center py-5 text-secondary" th:if="${#lists.isEmpty(records)}">No borrowing records match the selected filters.</div>
 </div></section>
-</main><script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script></body></html>
+</main><script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script><div th:replace="~{fragments/shell :: footer}"></div>
+</body></html>
