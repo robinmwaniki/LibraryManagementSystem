@@ -338,3 +338,43 @@ databaseChangeLog:
             indexName: idx_books_category
             columns:
               - column: { name: category }
+
+  - changeSet:
+      id: 014-create-inventory-reconciliations
+      author: robinmwaniki
+      changes:
+        - createTable:
+            tableName: inventory_reconciliations
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_inventory_reconciliations, nullable: false } }
+              - column: { name: book_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_reconciliations_book, references: books(id) } }
+              - column: { name: total_at_count, type: INT, constraints: { nullable: false } }
+              - column: { name: available_at_count, type: INT, constraints: { nullable: false } }
+              - column: { name: counted_available, type: INT, constraints: { nullable: false } }
+              - column: { name: variance, type: INT, constraints: { nullable: false } }
+              - column: { name: reason, type: VARCHAR(500), constraints: { nullable: false } }
+              - column: { name: status, type: VARCHAR(20), defaultValue: DRAFT, constraints: { nullable: false } }
+              - column: { name: created_by, type: VARCHAR(120), constraints: { nullable: false } }
+              - column: { name: submitted_by, type: VARCHAR(120) }
+              - column: { name: reviewed_by, type: VARCHAR(120) }
+              - column: { name: review_comment, type: VARCHAR(500) }
+              - column: { name: inventory_movement_id, type: BIGINT, constraints: { unique: true, uniqueConstraintName: uk_reconciliation_movement, foreignKeyName: fk_reconciliation_movement, references: inventory_movements(id) } }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: submitted_at, type: TIMESTAMP }
+              - column: { name: reviewed_at, type: TIMESTAMP }
+        - sql:
+            sql: ALTER TABLE inventory_reconciliations ADD CONSTRAINT ck_inventory_reconciliation_counts CHECK (total_at_count >= available_at_count AND available_at_count >= 0 AND counted_available >= 0)
+        - sql:
+            sql: ALTER TABLE inventory_reconciliations ADD CONSTRAINT ck_inventory_reconciliation_status CHECK (status IN ('DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'))
+        - createIndex:
+            tableName: inventory_reconciliations
+            indexName: idx_inventory_reconciliations_status_created
+            columns:
+              - column: { name: status }
+              - column: { name: created_at }
+        - createIndex:
+            tableName: inventory_reconciliations
+            indexName: idx_inventory_reconciliations_book_created
+            columns:
+              - column: { name: book_id }
+              - column: { name: created_at }
