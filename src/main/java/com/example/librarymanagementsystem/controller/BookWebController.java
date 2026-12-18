@@ -3,12 +3,17 @@ package com.example.librarymanagementsystem.controller;
 import com.example.librarymanagementsystem.dto.BookDTO;
 import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.service.BookService;
+import com.example.librarymanagementsystem.service.BookImportPreview;
+import com.example.librarymanagementsystem.service.BookImportService;
+import com.example.librarymanagementsystem.service.BookImportSummary;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.multipart.MultipartFile;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
@@ -28,6 +33,8 @@ public class BookWebController {
     );
 
     private final BookService bookService;
+    private final BookImportService bookImportService;
+    private static final String IMPORT_PREVIEW_SESSION_KEY = "libraryBookImportPreview";
 
     @GetMapping
     public String listBooks(@RequestParam(defaultValue = "") String search,
@@ -58,6 +65,54 @@ public class BookWebController {
         model.addAttribute("direction", sortDirection.name().toLowerCase());
         model.addAttribute("pageSize", safeSize);
         return "books/list";
+    }
+
+
+    @GetMapping("/import")
+    public String showImportPage() {
+        return "books/import";
+    }
+
+    @PostMapping("/import/preview")
+    public String previewImport(@RequestParam("file") MultipartFile file,
+                                HttpSession session, Model model) {
+        session.removeAttribute(IMPORT_PREVIEW_SESSION_KEY);
+        try {
+            BookImportPreview preview = bookImportService.preview(file);
+            session.setAttribute(IMPORT_PREVIEW_SESSION_KEY, preview);
+            model.addAttribute("preview", preview);
+            model.addAttribute("fileName", file.getOriginalFilename());
+        } catch (IllegalArgumentException ex) {
+            model.addAttribute("error", ex.getMessage());
+        }
+        return "books/import";
+    }
+
+    @PostMapping("/import/commit")
+    public String commitImport(@RequestParam String token,
+                              @RequestParam(defaultValue = "false") boolean skipDuplicates,
+                              HttpSession session, Model model,
+                              RedirectAttributes redirectAttributes) {
+        Object stored = session.getAttribute(IMPORT_PREVIEW_SESSION_KEY);
+        if (!(stored instanceof BookImportPreview preview) || !preview.token().equals(token)) {
+            redirectAttributes.addFlashAttribute("error", "Your import preview has expired. Upload the CSV again.");
+            return "redirect:/books/import";
+        }
+        if (preview.duplicateCount() > 0 && !skipDuplicates) {
+            model.addAttribute("preview", preview);
+            model.addAttribute("error", "Review the duplicate rows and explicitly confirm that they should be skipped.");
+            return "books/import";
+        }
+        BookImportSummary summary = bookImportService.importValidRows(preview);
+        session.removeAttribute(IMPORT_PREVIEW_SESSION_KEY);
+        redirectAttributes.addFlashAttribute("summary", summary);
+        return "redirect:/books/import/result";
+    }
+
+    @GetMapping("/import/result")
+    public String importResult(Model model) {
+        if (!model.containsAttribute("summary")) return "redirect:/books/import";
+        return "books/import-result";
     }
 
     @GetMapping("/add")
