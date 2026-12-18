@@ -318,3 +318,23 @@ databaseChangeLog:
             columns:
               - column: { name: role }
               - column: { name: enabled }
+
+  - changeSet:
+      id: 013-index-library-report-date-filters
+      author: robinmwaniki
+      changes:
+        - createIndex:
+            tableName: borrowing_records
+            indexName: idx_borrowings_borrow_date
+            columns:
+              - column: { name: borrow_date }
+        - createIndex:
+            tableName: borrowing_records
+            indexName: idx_borrowings_return_date
+            columns:
+              - column: { name: return_date }
+        - createIndex:
+            tableName: books
+            indexName: idx_books_category
+            columns:
+              - column: { name: category }
