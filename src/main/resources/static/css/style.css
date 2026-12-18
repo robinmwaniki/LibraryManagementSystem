@@ -9,3 +9,10 @@ h1,h2,h3,h4,h5{letter-spacing:-.025em;font-weight:650}.text-secondary{color:var(
 .footer{border-top:1px solid var(--line);color:var(--muted);background:transparent!important}
 @media(max-width:767px){main.container{padding-top:1.5rem!important}.table{min-width:760px}.pagination{flex-wrap:wrap;justify-content:flex-end}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+
+/* Catalogue responsive inventory presentation */
+.catalogue-book-card { border:1px solid var(--line); box-shadow:0 1px 4px rgba(16,24,40,.04); }
+.catalogue-book-card .card-body { padding:1rem; }
+.catalogue-book-card h3 { overflow-wrap:anywhere; }
+.catalogue-desktop-table .table td { vertical-align:middle; }
