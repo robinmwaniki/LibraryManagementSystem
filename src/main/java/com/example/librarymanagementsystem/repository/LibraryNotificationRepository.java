@@ -20,11 +20,12 @@ public interface LibraryNotificationRepository extends JpaRepository<LibraryNoti
         JOIN FETCH n.borrowing b
         JOIN FETCH b.book
         JOIN FETCH n.member
+        WHERE n.inAppVisible = true
         ORDER BY n.createdAt DESC, n.id DESC
         """)
     Page<LibraryNotification> findVisibleNotifications(Pageable pageable);
 
-    long countByReadAtIsNull();
+    long countByInAppVisibleTrueAndReadAtIsNull();
 
     @Query("""
         SELECT n FROM LibraryNotification n
