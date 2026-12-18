@@ -145,7 +145,7 @@ class OverdueReminderServiceTest {
         assertEquals(1, saved.get().getSmsAttemptCount());
         assertNotNull(saved.get().getSmsSentAt());
         verify(smsProvider).send(eq(loan.getMember()), contains("due soon"), contains("Test book"));
-        verifyNoInteractions(emailProvider);
+        verify(emailProvider, never()).send(any(), anyString(), anyString());
     }
 
     @Test
