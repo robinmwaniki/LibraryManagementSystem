@@ -180,18 +180,25 @@ public class OverdueReminderService {
     @Transactional(readOnly = true)
     public Page<LibraryNotification> getVisibleNotifications(Pageable pageable) { return notificationRepository.findVisibleNotifications(pageable); }
     @Transactional(readOnly = true)
-    public Page<LibraryNotification> getMemberNotifications(Long memberId, Pageable pageable) {
-        return notificationRepository.findByMemberIdAndInAppVisibleTrueOrderByCreatedAtDescIdDesc(memberId, pageable);
+    public Page<LibraryNotification> getMemberNotifications(Member member, Pageable pageable) {
+        if (!settingsService.getSettings().isInAppNotificationsEnabled() || !member.isInAppNotificationsEnabled()) {
+            return Page.empty(pageable);
+        }
+        return notificationRepository.findByMemberIdAndInAppVisibleTrueOrderByCreatedAtDescIdDesc(member.getId(), pageable);
     }
 
     @Transactional(readOnly = true)
-    public long getMemberUnreadCount(Long memberId) {
-        return notificationRepository.countByMemberIdAndInAppVisibleTrueAndReadAtIsNull(memberId);
+    public long getMemberUnreadCount(Member member) {
+        if (!settingsService.getSettings().isInAppNotificationsEnabled() || !member.isInAppNotificationsEnabled()) return 0;
+        return notificationRepository.countByMemberIdAndInAppVisibleTrueAndReadAtIsNull(member.getId());
     }
 
     @Transactional
-    public void markMemberNotificationAsRead(Long id, Long memberId) {
-        LibraryNotification notification = notificationRepository.findByIdAndMemberIdAndInAppVisibleTrue(id, memberId)
+    public void markMemberNotificationAsRead(Long id, Member member) {
+        if (!settingsService.getSettings().isInAppNotificationsEnabled() || !member.isInAppNotificationsEnabled()) {
+            throw new IllegalStateException("In-app reminders are disabled in your notification preferences.");
+        }
+        LibraryNotification notification = notificationRepository.findByIdAndMemberIdAndInAppVisibleTrue(id, member.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Notification not found."));
         if (notification.getReadAt() == null) {
             notification.setReadAt(LocalDateTime.now(clock));
