@@ -25,4 +25,7 @@ public class LibrarySettings {
 
     @Column(name = "max_fine")
     private Double maxFine; // optional cap, null = no cap
+
+    @Column(name = "currency_code", nullable = false, length = 3)
+    private String currencyCode = "KES";
 }
