@@ -185,6 +185,7 @@ class PostgreSqlLiquibaseIntegrationTest {
         Book firstBook = createBook("Analytics Popular " + suffix, 3, 3);
         firstBook.setCategory(category);
         firstBook = bookRepository.saveAndFlush(firstBook);
+        String firstBookTitle = firstBook.getTitle();
         Book secondBook = createBook("Analytics Other " + suffix, 2, 2);
         secondBook.setCategory(category);
         secondBook = bookRepository.saveAndFlush(secondBook);
@@ -212,7 +213,7 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(borrowingRepository.findPopularBookAggregates(from, until, category, null,
                 PageRequest.of(0, 5)))
                 .first().satisfies(row -> {
-                    assertThat(row.getLabel()).isEqualTo(firstBook.getTitle());
+                    assertThat(row.getLabel()).isEqualTo(firstBookTitle);
                     assertThat(row.getTotal()).isEqualTo(2L);
                 });
         assertThat(borrowingRepository.findActiveMemberAggregates(from, until, category, null,
