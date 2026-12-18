@@ -7,6 +7,7 @@ import com.example.librarymanagementsystem.service.LibraryUserService;
 import com.example.librarymanagementsystem.repository.MemberRepository;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.service.BorrowingService;
+import com.example.librarymanagementsystem.service.ReservationService;
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.model.BorrowingRecord;
@@ -37,6 +38,7 @@ class SecurityIntegrationTest {
     @Autowired private MemberRepository memberRepository;
     @Autowired private BookRepository bookRepository;
     @Autowired private BorrowingService borrowingService;
+    @Autowired private ReservationService reservationService;
 
     @Test
     void protectedBookApiRejectsAnonymousRequestsWithUnauthorizedStatus() throws Exception {
@@ -138,6 +140,14 @@ class SecurityIntegrationTest {
                 .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
         org.assertj.core.api.Assertions.assertThat(borrowingService.getBorrowingById(secondLoan.getId()).getRenewalCount()).isEqualTo(0);
         org.assertj.core.api.Assertions.assertThat(firstLoan.getMember().getId()).isEqualTo(first.getId());
+        var secondReservation = reservationService.reserveBook(secondBook.getId(), second.getId());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/member/reservations/" + secondReservation.getId() + "/cancel")
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic(firstUsername, "first-member-password-123")))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        org.assertj.core.api.Assertions.assertThat(reservationService.getMemberReservations(second.getId()))
+                .anyMatch(reservation -> reservation.getId().equals(secondReservation.getId())
+                        && reservation.getStatus().name().equals("WAITING"));
     }
 
     @Test
