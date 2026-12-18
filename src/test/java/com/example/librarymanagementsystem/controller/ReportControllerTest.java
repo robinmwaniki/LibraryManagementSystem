@@ -10,6 +10,9 @@ import com.example.librarymanagementsystem.service.BorrowingService;
 import com.example.librarymanagementsystem.service.LibrarySettingsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.ui.ExtendedModelMap;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -24,15 +27,28 @@ class ReportControllerTest {
         MemberRepository members = mock(MemberRepository.class);
         BorrowingRepository borrowings = mock(BorrowingRepository.class);
         BorrowingService borrowingService = mock(BorrowingService.class);
-        when(borrowings.findReportBorrowings(any(), any(), any(), any())).thenReturn(List.of());
+        when(borrowings.findReportBorrowingsPage(any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(borrowings.findPopularBookAggregates(any(), any(), any(), any(), any(Pageable.class))).thenReturn(List.of());
+        when(borrowings.findActiveMemberAggregates(any(), any(), any(), any(), any(Pageable.class))).thenReturn(List.of());
+        when(borrowings.findMonthlyBorrowingAggregates(any(), any(), any(), any())).thenReturn(List.of());
+        when(borrowings.findMonthlyReturnAggregates(any(), any(), any())).thenReturn(List.of());
+        when(borrowings.findMonthlyOverdueAggregates(any(), any(), any())).thenReturn(List.of());
+        when(borrowings.countReportOverdueLoans(any(), any(), any())).thenReturn(0L);
+        when(borrowings.sumReportFines(any(), any(), any(), any())).thenReturn(0.0);
         when(books.findDistinctCategories()).thenReturn(List.of());
         ReportController controller = new ReportController(books, members, borrowings, borrowingService, mock(LibrarySettingsService.class));
         controller.reports(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30),
                 " Technology ", BorrowingRecord.BorrowStatus.RETURNED, new ExtendedModelMap());
-        verify(borrowings).findReportBorrowings(
+        verify(borrowings).findReportBorrowingsPage(
                 eq(LocalDate.of(2026, 11, 1).atStartOfDay()),
                 eq(LocalDate.of(2026, 12, 1).atStartOfDay()),
-                eq("Technology"), eq(BorrowingRecord.BorrowStatus.RETURNED));
+                eq("Technology"), eq(BorrowingRecord.BorrowStatus.RETURNED), eq(PageRequest.of(0, 25)));
+        verify(borrowings).findPopularBookAggregates(any(), any(), eq("Technology"),
+                eq(BorrowingRecord.BorrowStatus.RETURNED), eq(PageRequest.of(0, 5)));
+        verify(borrowings).findMonthlyBorrowingAggregates(any(), any(), eq("Technology"), eq("RETURNED"));
+        verify(borrowings).findMonthlyReturnAggregates(any(), any(), eq("Technology"));
+        verify(borrowings).findMonthlyOverdueAggregates(any(), any(), eq("Technology"));
     }
 
     @Test
@@ -45,7 +61,9 @@ class ReportControllerTest {
         ReportController controller = new ReportController(books, members, borrowings, borrowingService, mock(LibrarySettingsService.class));
         ExtendedModelMap model = new ExtendedModelMap();
         controller.reports(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 11, 1), "", null, model);
-        verify(borrowings, never()).findReportBorrowings(any(), any(), any(), any());
+        verify(borrowings, never()).findReportBorrowingsPage(any(), any(), any(), any(), any(Pageable.class));
+        verify(borrowings, never()).findPopularBookAggregates(any(), any(), any(), any(), any(Pageable.class));
+        verify(borrowings, never()).findMonthlyBorrowingAggregates(any(), any(), any(), any());
         assertEquals(true, model.get("invalidRange"));
         assertEquals(0, model.get("recordCount"));
     }
