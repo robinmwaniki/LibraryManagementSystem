@@ -11,7 +11,7 @@
 <main class="container py-4 py-lg-5">
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 <div><p class="text-uppercase small text-secondary fw-semibold mb-1">Catalogue</p><h1 class="h3 mb-1">Books</h1><p class="text-secondary mb-0">Manage titles, stock levels and shelf locations.</p></div>
-<a th:href="@{/books/add}" class="btn btn-primary">Add a book</a></div>
+<div class="d-flex flex-wrap gap-2"><a th:href="@{/books/import}" class="btn btn-outline-primary">Import CSV</a><a th:href="@{/books/add}" class="btn btn-primary">Add a book</a></div></div>
 <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
 <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
 <section class="card border-0 shadow-sm mb-4"><div class="card-body">
