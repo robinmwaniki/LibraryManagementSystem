@@ -99,60 +99,63 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
 
 
     @Query(value = """
-        SELECT br FROM BorrowingRecord br
-        JOIN br.book b
-        WHERE (:startInclusive IS NULL OR br.borrowDate >= :startInclusive)
-          AND (:endExclusive IS NULL OR br.borrowDate < :endExclusive)
-          AND (:category IS NULL OR LOWER(b.category) = LOWER(:category))
-          AND (:status IS NULL OR br.status = :status)
-        ORDER BY br.borrowDate DESC, br.id DESC
+        SELECT br.* FROM borrowing_records br
+        JOIN books b ON b.id = br.book_id
+        WHERE (CAST(:startInclusive AS TIMESTAMP) IS NULL OR br.borrow_date >= CAST(:startInclusive AS TIMESTAMP))
+          AND (CAST(:endExclusive AS TIMESTAMP) IS NULL OR br.borrow_date < CAST(:endExclusive AS TIMESTAMP))
+          AND (CAST(:category AS VARCHAR) IS NULL OR LOWER(b.category) = LOWER(CAST(:category AS VARCHAR)))
+          AND (CAST(:status AS VARCHAR) IS NULL OR br.status = CAST(:status AS VARCHAR))
+        ORDER BY br.borrow_date DESC, br.id DESC
         """,
         countQuery = """
-        SELECT COUNT(br) FROM BorrowingRecord br JOIN br.book b
-        WHERE (:startInclusive IS NULL OR br.borrowDate >= :startInclusive)
-          AND (:endExclusive IS NULL OR br.borrowDate < :endExclusive)
-          AND (:category IS NULL OR LOWER(b.category) = LOWER(:category))
-          AND (:status IS NULL OR br.status = :status)
-        """)
+        SELECT COUNT(*) FROM borrowing_records br
+        JOIN books b ON b.id = br.book_id
+        WHERE (CAST(:startInclusive AS TIMESTAMP) IS NULL OR br.borrow_date >= CAST(:startInclusive AS TIMESTAMP))
+          AND (CAST(:endExclusive AS TIMESTAMP) IS NULL OR br.borrow_date < CAST(:endExclusive AS TIMESTAMP))
+          AND (CAST(:category AS VARCHAR) IS NULL OR LOWER(b.category) = LOWER(CAST(:category AS VARCHAR)))
+          AND (CAST(:status AS VARCHAR) IS NULL OR br.status = CAST(:status AS VARCHAR))
+        """, nativeQuery = true)
     Page<BorrowingRecord> findReportBorrowingsPage(
             @Param("startInclusive") LocalDateTime startInclusive,
             @Param("endExclusive") LocalDateTime endExclusive,
             @Param("category") String category,
-            @Param("status") BorrowingRecord.BorrowStatus status,
+            @Param("status") String status,
             Pageable pageable);
 
-    @Query("""
+    @Query(value = """
         SELECT b.title AS label, COUNT(br.id) AS total
-        FROM BorrowingRecord br JOIN br.book b
-        WHERE (:startInclusive IS NULL OR br.borrowDate >= :startInclusive)
-          AND (:endExclusive IS NULL OR br.borrowDate < :endExclusive)
-          AND (:category IS NULL OR LOWER(b.category) = LOWER(:category))
-          AND (:status IS NULL OR br.status = :status)
+        FROM borrowing_records br JOIN books b ON b.id = br.book_id
+        WHERE (CAST(:startInclusive AS TIMESTAMP) IS NULL OR br.borrow_date >= CAST(:startInclusive AS TIMESTAMP))
+          AND (CAST(:endExclusive AS TIMESTAMP) IS NULL OR br.borrow_date < CAST(:endExclusive AS TIMESTAMP))
+          AND (CAST(:category AS VARCHAR) IS NULL OR LOWER(b.category) = LOWER(CAST(:category AS VARCHAR)))
+          AND (CAST(:status AS VARCHAR) IS NULL OR br.status = CAST(:status AS VARCHAR))
         GROUP BY b.id, b.title
         ORDER BY COUNT(br.id) DESC, b.title ASC
-        """)
+        """, nativeQuery = true)
     List<ReportAggregateProjection> findPopularBookAggregates(
             @Param("startInclusive") LocalDateTime startInclusive,
             @Param("endExclusive") LocalDateTime endExclusive,
             @Param("category") String category,
-            @Param("status") BorrowingRecord.BorrowStatus status,
+            @Param("status") String status,
             Pageable pageable);
 
-    @Query("""
-        SELECT CONCAT(m.firstName, ' ', m.lastName) AS label, COUNT(br.id) AS total
-        FROM BorrowingRecord br JOIN br.member m JOIN br.book b
-        WHERE (:startInclusive IS NULL OR br.borrowDate >= :startInclusive)
-          AND (:endExclusive IS NULL OR br.borrowDate < :endExclusive)
-          AND (:category IS NULL OR LOWER(b.category) = LOWER(:category))
-          AND (:status IS NULL OR br.status = :status)
-        GROUP BY m.id, m.firstName, m.lastName
-        ORDER BY COUNT(br.id) DESC, m.lastName ASC, m.firstName ASC
-        """)
+    @Query(value = """
+        SELECT CONCAT(m.first_name, ' ', m.last_name) AS label, COUNT(br.id) AS total
+        FROM borrowing_records br
+        JOIN members m ON m.id = br.member_id
+        JOIN books b ON b.id = br.book_id
+        WHERE (CAST(:startInclusive AS TIMESTAMP) IS NULL OR br.borrow_date >= CAST(:startInclusive AS TIMESTAMP))
+          AND (CAST(:endExclusive AS TIMESTAMP) IS NULL OR br.borrow_date < CAST(:endExclusive AS TIMESTAMP))
+          AND (CAST(:category AS VARCHAR) IS NULL OR LOWER(b.category) = LOWER(CAST(:category AS VARCHAR)))
+          AND (CAST(:status AS VARCHAR) IS NULL OR br.status = CAST(:status AS VARCHAR))
+        GROUP BY m.id, m.first_name, m.last_name
+        ORDER BY COUNT(br.id) DESC, m.last_name ASC, m.first_name ASC
+        """, nativeQuery = true)
     List<ReportAggregateProjection> findActiveMemberAggregates(
             @Param("startInclusive") LocalDateTime startInclusive,
             @Param("endExclusive") LocalDateTime endExclusive,
             @Param("category") String category,
-            @Param("status") BorrowingRecord.BorrowStatus status,
+            @Param("status") String status,
             Pageable pageable);
 
     @Query(value = """
@@ -201,30 +204,32 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
             @Param("endExclusive") LocalDateTime endExclusive,
             @Param("category") String category);
 
-    @Query("""
-        SELECT COUNT(br) FROM BorrowingRecord br JOIN br.book b
-        WHERE br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP
-          AND (:startInclusive IS NULL OR br.dueDate >= :startInclusive)
-          AND (:endExclusive IS NULL OR br.dueDate < :endExclusive)
-          AND (:category IS NULL OR LOWER(b.category) = LOWER(:category))
-        """)
+    @Query(value = """
+        SELECT COUNT(*) FROM borrowing_records br
+        JOIN books b ON b.id = br.book_id
+        WHERE br.status = 'BORROWED' AND br.due_date < CURRENT_TIMESTAMP
+          AND (CAST(:startInclusive AS TIMESTAMP) IS NULL OR br.due_date >= CAST(:startInclusive AS TIMESTAMP))
+          AND (CAST(:endExclusive AS TIMESTAMP) IS NULL OR br.due_date < CAST(:endExclusive AS TIMESTAMP))
+          AND (CAST(:category AS VARCHAR) IS NULL OR LOWER(b.category) = LOWER(CAST(:category AS VARCHAR)))
+        """, nativeQuery = true)
     long countReportOverdueLoans(
             @Param("startInclusive") LocalDateTime startInclusive,
             @Param("endExclusive") LocalDateTime endExclusive,
             @Param("category") String category);
 
-    @Query("""
-        SELECT COALESCE(SUM(br.fine), 0) FROM BorrowingRecord br JOIN br.book b
-        WHERE (:startInclusive IS NULL OR br.borrowDate >= :startInclusive)
-          AND (:endExclusive IS NULL OR br.borrowDate < :endExclusive)
-          AND (:category IS NULL OR LOWER(b.category) = LOWER(:category))
-          AND (:status IS NULL OR br.status = :status)
-        """)
+    @Query(value = """
+        SELECT COALESCE(SUM(br.fine), 0) FROM borrowing_records br
+        JOIN books b ON b.id = br.book_id
+        WHERE (CAST(:startInclusive AS TIMESTAMP) IS NULL OR br.borrow_date >= CAST(:startInclusive AS TIMESTAMP))
+          AND (CAST(:endExclusive AS TIMESTAMP) IS NULL OR br.borrow_date < CAST(:endExclusive AS TIMESTAMP))
+          AND (CAST(:category AS VARCHAR) IS NULL OR LOWER(b.category) = LOWER(CAST(:category AS VARCHAR)))
+          AND (CAST(:status AS VARCHAR) IS NULL OR br.status = CAST(:status AS VARCHAR))
+        """, nativeQuery = true)
     Double sumReportFines(
             @Param("startInclusive") LocalDateTime startInclusive,
             @Param("endExclusive") LocalDateTime endExclusive,
             @Param("category") String category,
-            @Param("status") BorrowingRecord.BorrowStatus status);
+            @Param("status") String status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT br FROM BorrowingRecord br WHERE br.id = :id")
