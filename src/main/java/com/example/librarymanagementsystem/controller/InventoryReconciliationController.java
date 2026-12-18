@@ -4,7 +4,6 @@ import com.example.librarymanagementsystem.service.BookService;
 import com.example.librarymanagementsystem.service.InventoryReconciliationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -26,8 +25,7 @@ public class InventoryReconciliationController {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(5, size), 100);
         model.addAttribute("reconciliations", reconciliationService.findAll(
-                PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt")
-                        .and(Sort.by(Sort.Direction.DESC, "id")))));
+                PageRequest.of(safePage, safeSize)));
         model.addAttribute("pageSize", safeSize);
         return "inventory/reconciliations";
     }
