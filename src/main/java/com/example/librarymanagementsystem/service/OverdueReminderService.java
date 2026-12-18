@@ -63,7 +63,7 @@ public class OverdueReminderService {
     public void scheduleDueReminders() {
         LocalDateTime now = LocalDateTime.now(clock);
         List<BorrowingRecord> candidates = borrowingRepository.findActiveBorrowingsDueBy(
-                now.plusDays(daysBeforeDue));
+                now.plusDays(daysBeforeDue + 1L));
         for (BorrowingRecord borrowing : candidates) {
             LocalDateTime dueDate = borrowing.getDueDate();
             if (dueDate == null) continue;
