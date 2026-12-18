@@ -4,6 +4,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.service.LibraryUserService;
+import com.example.librarymanagementsystem.model.Book;
+import com.example.librarymanagementsystem.model.InventoryReconciliation;
+import com.example.librarymanagementsystem.repository.BookRepository;
+import com.example.librarymanagementsystem.repository.InventoryReconciliationRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -12,6 +17,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
@@ -27,6 +34,12 @@ class SecurityIntegrationTest {
 
     @Autowired
     private LibraryUserService libraryUserService;
+
+    @Autowired
+    private BookRepository bookRepository;
+
+    @Autowired
+    private InventoryReconciliationRepository inventoryReconciliationRepository;
 
     @Test
     void protectedBookApiRejectsAnonymousRequestsWithUnauthorizedStatus() throws Exception {
@@ -70,6 +83,54 @@ class SecurityIntegrationTest {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/api/fines/1/adjustments").with(librarian))
                 .andExpect(status().isForbidden());
+    }
+
+
+    @Test
+    void librarianCanSubmitShelfCountButOnlyAdministratorCanApproveIt() throws Exception {
+        String username = "reconcile-librarian-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        libraryUserService.create(username, "a-strong-test-password", LibraryUser.Role.LIBRARIAN);
+        var librarian = SecurityMockMvcRequestPostProcessors.httpBasic(username, "a-strong-test-password");
+
+        Book book = new Book();
+        book.setTitle("Reconciliation Security Test");
+        book.setAuthor("Library Test");
+        book.setIsbn("978" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10));
+        book.setCategory("Testing");
+        book.setTotalCopies(4);
+        book.setAvailableCopies(4);
+        book = bookRepository.saveAndFlush(book);
+
+        mockMvc.perform(get("/inventory/reconciliations").with(librarian))
+                .andExpect(status().isOk())
+                .andExpect(view().name("inventory/reconciliations"));
+
+        mockMvc.perform(post("/inventory/reconciliations").with(librarian).with(csrf())
+                        .param("bookId", book.getId().toString())
+                        .param("countedAvailable", "3")
+                        .param("reason", "Physical shelf cycle count")
+                        .param("submitNow", "true"))
+                .andExpect(status().is3xxRedirection());
+
+        InventoryReconciliation submitted = inventoryReconciliationRepository
+                .findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, 10)).getContent().stream()
+                .filter(item -> item.getBook().getId().equals(book.getId()))
+                .findFirst().orElseThrow();
+
+        mockMvc.perform(post("/inventory/reconciliations/{id}/approve", submitted.getId())
+                        .with(librarian).with(csrf()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/inventory/reconciliations/{id}/approve", submitted.getId())
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic("test-admin", "test-password"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection());
+
+        Book adjusted = bookRepository.findById(book.getId()).orElseThrow();
+        assertEquals(3, adjusted.getTotalCopies());
+        assertEquals(3, adjusted.getAvailableCopies());
+        assertEquals(InventoryReconciliation.Status.APPROVED,
+                inventoryReconciliationRepository.findById(submitted.getId()).orElseThrow().getStatus());
     }
 
     @Test
