@@ -125,6 +125,10 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(indexExists("idx_books_category")).isTrue();
         assertThat(columnExists("members", "email_reminders_enabled")).isTrue();
         assertThat(columnExists("members", "in_app_notifications_enabled")).isTrue();
+        assertThat(columnExists("members", "sms_reminders_enabled")).isTrue();
+        assertThat(columnExists("library_settings", "sms_notifications_enabled")).isTrue();
+        assertThat(columnExists("library_notifications", "sms_status")).isTrue();
+        assertThat(indexExists("idx_library_notifications_sms_retry")).isTrue();
         assertThat(checkConstraintExists("ck_books_copy_counts")).isTrue();
         assertThat(tableExists("databasechangelog")).isTrue();
 
