@@ -2,6 +2,8 @@ package com.example.librarymanagementsystem;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.example.librarymanagementsystem.model.LibraryUser;
+import com.example.librarymanagementsystem.service.LibraryUserService;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -22,6 +24,9 @@ class SecurityIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private LibraryUserService libraryUserService;
 
     @Test
     void protectedBookApiRejectsAnonymousRequestsWithUnauthorizedStatus() throws Exception {
@@ -48,6 +53,42 @@ class SecurityIntegrationTest {
                         .with(SecurityMockMvcRequestPostProcessors.httpBasic("test-admin", "test-password")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("audit"));
+    }
+
+
+    @Test
+    void librarianCanUseOperationalScreensButCannotAccessAdministrativeFunctions() throws Exception {
+        String username = "librarian-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        libraryUserService.create(username, "a-strong-test-password", LibraryUser.Role.LIBRARIAN);
+        var librarian = SecurityMockMvcRequestPostProcessors.httpBasic(username, "a-strong-test-password");
+
+        mockMvc.perform(get("/api/books").with(librarian).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/users").with(librarian)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/settings").with(librarian)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/audit").with(librarian)).andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/fines/1/adjustments").with(librarian))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void disabledStaffAccountCannotAuthenticate() throws Exception {
+        String username = "disabled-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        LibraryUser user = libraryUserService.create(username, "a-strong-test-password", LibraryUser.Role.LIBRARIAN);
+        libraryUserService.setEnabled(user.getId(), false, "test-admin");
+
+        mockMvc.perform(get("/api/books")
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic(username, "a-strong-test-password")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void administratorCanOpenStaffAccountAdministration() throws Exception {
+        mockMvc.perform(get("/users")
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic("test-admin", "test-password")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("users/list"));
     }
 
     @Test
