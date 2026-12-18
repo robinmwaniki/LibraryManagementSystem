@@ -22,3 +22,10 @@ body:has(.app-navbar) { min-height:100vh; display:flex; flex-direction:column; }
 body:has(.app-navbar) main { flex:1 0 auto; width:100%; }
 @media(max-width:991.98px) { .app-navbar .navbar-collapse { padding-top:.75rem; } .app-navbar .navbar-nav { gap:.15rem; } .app-navbar .app-signout { margin-top:.5rem; width:100%; } }
 @media(prefers-reduced-motion:reduce) { .app-navbar .nav-link { transition:none!important; } }
+
+
+/* Catalogue responsive inventory presentation */
+.catalogue-book-card { border:1px solid var(--line); box-shadow:0 1px 4px rgba(16,24,40,.04); }
+.catalogue-book-card .card-body { padding:1rem; }
+.catalogue-book-card h3 { overflow-wrap:anywhere; }
+.catalogue-desktop-table .table td { vertical-align:middle; }
