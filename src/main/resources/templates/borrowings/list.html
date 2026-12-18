@@ -125,7 +125,7 @@
                                   th:text="${borrowing.status}">BORROWED</span></td>
                         <td>
                             <span th:if="${borrowing.fine != null && borrowing.fine > 0}" class="text-danger"
-                                  th:text="${'$' + #numbers.formatDecimal(borrowing.fine, 0, 2)}">$0.00</span>
+                                  th:text="${librarySettings.currencyCode + ' ' + #numbers.formatDecimal(borrowing.fine, 1, 2)}">KES 0.00</span>
                             <span th:unless="${borrowing.fine != null && borrowing.fine > 0}">-</span>
                         </td>
                         <td>
