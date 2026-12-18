@@ -19,6 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -146,19 +149,49 @@ public class ReservationService {
 
     @Transactional(readOnly = true)
     public List<BookReservation> getAllReservations() {
-        return reservationRepository.findAllByOrderByCreatedAtAscIdAsc();
+        return addQueueDetails(reservationRepository.findAllByOrderByCreatedAtAscIdAsc());
     }
 
     @Transactional(readOnly = true)
     public List<BookReservation> getMemberReservations(Long memberId) {
-        return reservationRepository.findByMemberIdOrderByCreatedAtDesc(memberId);
+        return addQueueDetails(reservationRepository.findByMemberIdOrderByCreatedAtDesc(memberId));
     }
 
     @Transactional(readOnly = true)
     public List<BookReservation> getBookQueue(Long bookId) {
-        return reservationRepository.findByBookIdOrderByCreatedAtAscIdAsc(bookId);
+        return addQueueDetails(reservationRepository.findByBookIdOrderByCreatedAtAscIdAsc(bookId));
     }
 
+    /**
+     * Adds FIFO position and a clearly approximate next-return estimate to waiting entries.
+     * Positions use the same createdAt/id ordering as allocation, including timestamp ties.
+     */
+    private List<BookReservation> addQueueDetails(List<BookReservation> reservations) {
+        Map<Long, Optional<LocalDateTime>> nextDueDates = new HashMap<>();
+        int loanPeriodDays = Math.max(1, librarySettingsService.getSettings().getLoanPeriodDays());
+        LocalDateTime now = LocalDateTime.now();
+        for (BookReservation reservation : reservations) {
+            if (reservation.getStatus() != ReservationStatus.WAITING) {
+                reservation.setQueuePosition(null);
+                reservation.setEstimatedAvailabilityAt(null);
+                continue;
+            }
+            long ahead = reservationRepository.countWaitingReservationsAhead(
+                    reservation.getBook().getId(), ReservationStatus.WAITING,
+                    reservation.getCreatedAt(), reservation.getId());
+            int position = Math.toIntExact(ahead + 1);
+            reservation.setQueuePosition(position);
+            Optional<LocalDateTime> nextDue = nextDueDates.computeIfAbsent(
+                    reservation.getBook().getId(), borrowingRepository::findNextDueDateForBook);
+            LocalDateTime estimate = nextDue.orElse(null);
+            if (estimate != null) {
+                if (estimate.isBefore(now)) estimate = now;
+                estimate = estimate.plusDays((long) (position - 1) * loanPeriodDays);
+            }
+            reservation.setEstimatedAvailabilityAt(estimate);
+        }
+        return reservations;
+    }
     /**
      * Reserves available copies for the oldest waiting members in deterministic FIFO order.
      * The caller must serialize this operation by locking the corresponding book row.
