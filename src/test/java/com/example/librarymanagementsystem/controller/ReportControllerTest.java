@@ -7,6 +7,7 @@ import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
 import com.example.librarymanagementsystem.service.BorrowingService;
+import com.example.librarymanagementsystem.service.LibrarySettingsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.ExtendedModelMap;
@@ -25,7 +26,7 @@ class ReportControllerTest {
         BorrowingService borrowingService = mock(BorrowingService.class);
         when(borrowings.findReportBorrowings(any(), any(), any(), any())).thenReturn(List.of());
         when(books.findDistinctCategories()).thenReturn(List.of());
-        ReportController controller = new ReportController(books, members, borrowings, borrowingService);
+        ReportController controller = new ReportController(books, members, borrowings, borrowingService, mock(LibrarySettingsService.class));
         controller.reports(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30),
                 " Technology ", BorrowingRecord.BorrowStatus.RETURNED, new ExtendedModelMap());
         verify(borrowings).findReportBorrowings(
@@ -41,7 +42,7 @@ class ReportControllerTest {
         BorrowingRepository borrowings = mock(BorrowingRepository.class);
         BorrowingService borrowingService = mock(BorrowingService.class);
         when(books.findAll()).thenReturn(List.of());
-        ReportController controller = new ReportController(books, members, borrowings, borrowingService);
+        ReportController controller = new ReportController(books, members, borrowings, borrowingService, mock(LibrarySettingsService.class));
         ExtendedModelMap model = new ExtendedModelMap();
         controller.reports(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 11, 1), "", null, model);
         verify(borrowings, never()).findReportBorrowings(any(), any(), any(), any());
