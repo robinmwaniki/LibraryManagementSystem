@@ -69,6 +69,10 @@
         USB scanners work as keyboard input. Camera scanning requires browser support and HTTPS or localhost.
     </p>
 </section>
+<section class="d-flex align-items-center gap-3 border rounded-3 p-3 mb-4" aria-label="Book cover preview">
+    <img data-book-cover-preview referrerpolicy="no-referrer" src="/images/book-placeholder.svg" alt="Book cover preview" class="book-cover-form-preview rounded">
+    <div><div class="fw-semibold">Cover preview</div><p class="small text-secondary mb-0">Artwork is looked up using the ISBN from Open Library. If no cover exists, a local placeholder is shown.</p></div>
+</section>
                     <form th:action="@{/books/update/{id}(id=${book.id})}"
                       th:object="${book}"
                       method="post"
@@ -286,5 +290,6 @@
     }, 5000);
 </script>
 <script th:src="@{/js/isbn-scanner.js}"></script>
+<script th:src="@{/js/book-cover-preview.js}"></script>
 </body>
 </html>

@@ -16,16 +16,25 @@ public interface AuditLogRepository extends Repository<AuditLog, Long> {
 
     List<AuditLog> findTop8ByOrderByOccurredAtDescIdDesc();
 
-    @Query("""
-        SELECT a FROM AuditLog a
-        WHERE (:startInclusive IS NULL OR a.occurredAt >= :startInclusive)
-          AND (:endExclusive IS NULL OR a.occurredAt < :endExclusive)
-          AND (:actor IS NULL OR :actor = '' OR LOWER(a.actor) LIKE LOWER(CONCAT('%', :actor, '%')))
-          AND (:action IS NULL OR :action = '' OR a.action = :action)
-          AND (:entityType IS NULL OR :entityType = '' OR a.entityType = :entityType)
-          AND (:entityId IS NULL OR :entityId = '' OR a.entityId = :entityId)
-        ORDER BY a.occurredAt DESC, a.id DESC
-        """)
+    @Query(value = """
+        SELECT a.* FROM audit_logs a
+        WHERE (CAST(:startInclusive AS TIMESTAMP) IS NULL OR a.occurred_at >= CAST(:startInclusive AS TIMESTAMP))
+          AND (CAST(:endExclusive AS TIMESTAMP) IS NULL OR a.occurred_at < CAST(:endExclusive AS TIMESTAMP))
+          AND (CAST(:actor AS VARCHAR) IS NULL OR LOWER(a.actor) LIKE '%' || LOWER(CAST(:actor AS VARCHAR)) || '%')
+          AND (CAST(:action AS VARCHAR) IS NULL OR a.action = CAST(:action AS VARCHAR))
+          AND (CAST(:entityType AS VARCHAR) IS NULL OR a.entity_type = CAST(:entityType AS VARCHAR))
+          AND (CAST(:entityId AS VARCHAR) IS NULL OR a.entity_id = CAST(:entityId AS VARCHAR))
+        ORDER BY a.occurred_at DESC, a.id DESC
+        """,
+        countQuery = """
+        SELECT COUNT(*) FROM audit_logs a
+        WHERE (CAST(:startInclusive AS TIMESTAMP) IS NULL OR a.occurred_at >= CAST(:startInclusive AS TIMESTAMP))
+          AND (CAST(:endExclusive AS TIMESTAMP) IS NULL OR a.occurred_at < CAST(:endExclusive AS TIMESTAMP))
+          AND (CAST(:actor AS VARCHAR) IS NULL OR LOWER(a.actor) LIKE '%' || LOWER(CAST(:actor AS VARCHAR)) || '%')
+          AND (CAST(:action AS VARCHAR) IS NULL OR a.action = CAST(:action AS VARCHAR))
+          AND (CAST(:entityType AS VARCHAR) IS NULL OR a.entity_type = CAST(:entityType AS VARCHAR))
+          AND (CAST(:entityId AS VARCHAR) IS NULL OR a.entity_id = CAST(:entityId AS VARCHAR))
+        """, nativeQuery = true)
     Page<AuditLog> search(
             @Param("startInclusive") LocalDateTime startInclusive,
             @Param("endExclusive") LocalDateTime endExclusive,

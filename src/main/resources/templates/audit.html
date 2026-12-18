@@ -7,7 +7,7 @@
 <body>
 <div th:replace="~{fragments/shell :: navbar}"></div>
 <main class="container py-4 py-lg-5">
-<div class="mb-4"><p class="small text-uppercase fw-semibold text-secondary mb-1">Administration</p><h1 class="h3 mb-1">Audit history</h1><p class="text-secondary mb-0">Read-only record of important library operations.</p></div>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4"><div><p class="small text-uppercase fw-semibold text-secondary mb-1">Administration</p><h1 class="h3 mb-1">Audit history</h1><p class="text-secondary mb-0">Read-only record of important library operations.</p></div><div class="text-md-end"><a class="btn btn-outline-primary" th:if="${!invalidRange}" th:href="@{/audit/export.csv(startDate=${startDate},endDate=${endDate},actor=${actor},action=${action},entityType=${entityType},entityId=${entityId},size=${pageSize})}">Export filtered CSV</a><p class="small text-secondary mt-2 mb-0">Exports up to 10,000 newest matching events.</p></div></div>
 <div th:if="${invalidRange}" class="alert alert-danger">The start date must be on or before the end date.</div>
 <section class="card border-0 shadow-sm mb-4"><div class="card-body">
 <form method="get" th:action="@{/audit}" class="row g-3 align-items-end">

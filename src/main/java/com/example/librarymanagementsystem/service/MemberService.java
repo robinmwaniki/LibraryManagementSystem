@@ -86,6 +86,20 @@ public class MemberService {
         audit("STATUS_CHANGE", id, before, memberSummary(saved));
     }
 
+    public Member updateNotificationPreferences(Long id, boolean emailEnabled, boolean inAppEnabled, boolean smsEnabled) {
+        Member member = memberRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with id: " + id));
+        String before = "email=" + member.isEmailRemindersEnabled() + ",inApp=" + member.isInAppNotificationsEnabled()
+                + ",sms=" + member.isSmsRemindersEnabled();
+        member.setEmailRemindersEnabled(emailEnabled);
+        member.setInAppNotificationsEnabled(inAppEnabled);
+        member.setSmsRemindersEnabled(smsEnabled);
+        Member saved = memberRepository.save(member);
+        String after = "email=" + emailEnabled + ",inApp=" + inAppEnabled + ",sms=" + smsEnabled;
+        audit("NOTIFICATION_PREFERENCES", id, before, after);
+        return saved;
+    }
+
     private void audit(String action, Long id, String before, String after) {
         if (auditService != null) auditService.record(action, "MEMBER", id, before, after);
     }
@@ -104,6 +118,15 @@ public class MemberService {
 
         if (dto.getMaxBooksAllowed() != null) {
             member.setMaxBooksAllowed(dto.getMaxBooksAllowed());
+        }
+        if (dto.getEmailRemindersEnabled() != null) {
+            member.setEmailRemindersEnabled(dto.getEmailRemindersEnabled());
+        }
+        if (dto.getInAppNotificationsEnabled() != null) {
+            member.setInAppNotificationsEnabled(dto.getInAppNotificationsEnabled());
+        }
+        if (dto.getSmsRemindersEnabled() != null) {
+            member.setSmsRemindersEnabled(dto.getSmsRemindersEnabled());
         }
     }
 }

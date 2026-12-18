@@ -61,4 +61,12 @@ public class LibrarySettingsService {
 
         return settingsRepository.save(settings);
     }
+
+    public LibrarySettings updateNotificationChannels(boolean emailEnabled, boolean smsEnabled, boolean inAppEnabled) {
+        LibrarySettings settings = getSettings();
+        settings.setEmailNotificationsEnabled(emailEnabled);
+        settings.setSmsNotificationsEnabled(smsEnabled);
+        settings.setInAppNotificationsEnabled(inAppEnabled);
+        return settingsRepository.save(settings);
+    }
 }

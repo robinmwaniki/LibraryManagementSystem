@@ -1,6 +1,6 @@
 <!-- src/main/resources/templates/members/edit.html -->
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -186,6 +186,22 @@
                         </div>
                     </div>
 
+                    <fieldset class="border rounded-3 p-3 mb-3">
+                        <legend class="float-none w-auto px-2 fs-6">Notification preferences</legend>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="emailRemindersEnabled" th:field="*{emailRemindersEnabled}">
+                            <label class="form-check-label" for="emailRemindersEnabled">Send due-date and overdue reminders by email</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="inAppNotificationsEnabled" th:field="*{inAppNotificationsEnabled}">
+                            <label class="form-check-label" for="inAppNotificationsEnabled">Enable in-app reminders for this member</label>
+                        </div>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" id="smsRemindersEnabled" th:field="*{smsRemindersEnabled}">
+                            <label class="form-check-label" for="smsRemindersEnabled">Send reminders by SMS (optional opt-in)</label><div class="form-text">SMS delivery requires a phone number in international format, for example +254712345678.</div>
+                        </div>
+                    </fieldset>
+
                     <!-- Member History Quick View -->
                     <div class="alert alert-info">
                         <h6>📊 Member Information:</h6>
@@ -290,5 +306,6 @@
         });
     }, 5000);
 </script>
+<section class="container card border-0 shadow-sm mt-4 mb-4" sec:authorize="hasRole('ADMIN')"><div class="card-body"><h2 class="h5">Member portal access</h2><p class="small text-secondary">Provision a secure sign-in for this active member. Public self-registration is disabled.</p><form th:action="@{/members/{id}/portal-account(id=${member.id})}" method="post" class="row g-2"><div class="col-md-5"><label class="form-label" for="portalUsername">Username</label><input class="form-control" id="portalUsername" name="username" required maxlength="80" pattern="[a-zA-Z0-9._-]+"></div><div class="col-md-5"><label class="form-label" for="temporaryPassword">Temporary password</label><input class="form-control" id="temporaryPassword" name="temporaryPassword" type="password" required minlength="12" maxlength="100" autocomplete="new-password"></div><div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit">Create access</button></div></form></div></section>
 </body>
 </html>

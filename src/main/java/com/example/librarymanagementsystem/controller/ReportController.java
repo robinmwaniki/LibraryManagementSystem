@@ -11,6 +11,8 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,10 +25,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/reports")
@@ -62,27 +60,34 @@ public class ReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(defaultValue = "") String category,
             @RequestParam(required = false) BorrowingRecord.BorrowStatus status,
+            @RequestParam(defaultValue = "0") int page,
             Model model) {
         boolean invalidRange = startDate != null && endDate != null && startDate.isAfter(endDate);
         LocalDateTime startInclusive = startDate == null ? null : startDate.atStartOfDay();
         LocalDateTime endExclusive = endDate == null ? null : endDate.plusDays(1).atStartOfDay();
-        var records = invalidRange ? java.util.List.<BorrowingRecord>of()
-                : borrowingRepository.findReportBorrowings(startInclusive, endExclusive,
-                    normalizeCategory(category), status);
+        String selectedCategory = normalizeCategory(category);
+        Page<BorrowingRecord> reportPage = invalidRange
+                ? Page.empty(PageRequest.of(0, 25))
+                : borrowingRepository.findReportBorrowingsPage(startInclusive, endExclusive,
+                        selectedCategory, status == null ? null : status.name(), PageRequest.of(Math.max(0, page), 25));
 
-        var popularBooks = records.stream()
-                .collect(Collectors.groupingBy(record -> record.getBook().getTitle(), Collectors.counting()))
-                .entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue(Comparator.reverseOrder())
-                        .thenComparing(Map.Entry.comparingByKey()))
-                .limit(5).toList();
-        var activeMembers = records.stream()
-                .collect(Collectors.groupingBy(record -> record.getMember().getFirstName() + " "
-                        + record.getMember().getLastName(), Collectors.counting()))
-                .entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue(Comparator.reverseOrder())
-                        .thenComparing(Map.Entry.comparingByKey()))
-                .limit(5).toList();
+        var popularBooks = invalidRange ? java.util.List.<com.example.librarymanagementsystem.repository.ReportAggregateProjection>of()
+                : borrowingRepository.findPopularBookAggregates(startInclusive, endExclusive,
+                        selectedCategory, status == null ? null : status.name(), PageRequest.of(0, 5));
+        var activeMembersByLoans = invalidRange ? java.util.List.<com.example.librarymanagementsystem.repository.ReportAggregateProjection>of()
+                : borrowingRepository.findActiveMemberAggregates(startInclusive, endExclusive,
+                        selectedCategory, status == null ? null : status.name(), PageRequest.of(0, 5));
+        var borrowingTrend = invalidRange ? java.util.List.<com.example.librarymanagementsystem.repository.ReportAggregateProjection>of()
+                : borrowingRepository.findMonthlyBorrowingAggregates(startInclusive, endExclusive,
+                        selectedCategory, status == null ? null : status.name());
+        var returnTrend = invalidRange ? java.util.List.<com.example.librarymanagementsystem.repository.ReportAggregateProjection>of()
+                : borrowingRepository.findMonthlyReturnAggregates(startInclusive, endExclusive, selectedCategory);
+        var overdueTrend = invalidRange ? java.util.List.<com.example.librarymanagementsystem.repository.ReportAggregateProjection>of()
+                : borrowingRepository.findMonthlyOverdueAggregates(startInclusive, endExclusive, selectedCategory);
+        long overdueCount = invalidRange ? 0
+                : borrowingRepository.countReportOverdueLoans(startInclusive, endExclusive, selectedCategory);
+        Double fines = invalidRange ? 0.0
+                : borrowingRepository.sumReportFines(startInclusive, endExclusive, selectedCategory, status == null ? null : status.name());
 
         model.addAttribute("librarySettings", librarySettingsService.getSettings());
         model.addAttribute("totalTitles", bookRepository.count());
@@ -91,14 +96,16 @@ public class ReportController {
         model.addAttribute("activeMembers", memberRepository.countByStatus(
                 com.example.librarymanagementsystem.model.Member.MembershipStatus.ACTIVE));
         model.addAttribute("activeLoans", borrowingRepository.countByStatus(BorrowingRecord.BorrowStatus.BORROWED));
-        model.addAttribute("overdueCount", records.stream().filter(this::isOverdue).count());
-        model.addAttribute("recordedFines", records.stream().map(BorrowingRecord::getFine)
-                .filter(Objects::nonNull).map(BigDecimal::valueOf)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
-        model.addAttribute("records", records);
-        model.addAttribute("recordCount", records.size());
+        model.addAttribute("overdueCount", overdueCount);
+        model.addAttribute("recordedFines", fines == null ? BigDecimal.ZERO : BigDecimal.valueOf(fines));
+        model.addAttribute("records", reportPage.getContent());
+        model.addAttribute("recordCount", reportPage.getTotalElements());
+        model.addAttribute("reportPage", reportPage);
         model.addAttribute("popularBooks", popularBooks);
-        model.addAttribute("activeMembersByLoans", activeMembers);
+        model.addAttribute("activeMembersByLoans", activeMembersByLoans);
+        model.addAttribute("borrowingTrend", borrowingTrend);
+        model.addAttribute("returnTrend", returnTrend);
+        model.addAttribute("overdueTrend", overdueTrend);
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);
         model.addAttribute("selectedCategory", category == null ? "" : category);
@@ -121,7 +128,7 @@ public class ReportController {
         var records = borrowingRepository.findReportBorrowings(
                 startDate == null ? null : startDate.atStartOfDay(),
                 endDate == null ? null : endDate.plusDays(1).atStartOfDay(),
-                normalizeCategory(category), status);
+                normalizeCategory(category), status == null ? null : status.name());
         StringBuilder csv = new StringBuilder(
                 "Borrowing ID,Book,Category,Member,Email,Borrowed At,Due Date,Returned At,Status,Fine\r\n");
         for (BorrowingRecord loan : records) {
