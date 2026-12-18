@@ -26,6 +26,16 @@ public interface BookReservationRepository extends JpaRepository<BookReservation
 
     List<BookReservation> findByBookIdOrderByCreatedAtAscIdAsc(Long bookId);
 
+    @Query("""
+            SELECT COUNT(r) FROM BookReservation r
+            WHERE r.book.id = :bookId AND r.status = :status
+              AND (r.createdAt < :createdAt OR (r.createdAt = :createdAt AND r.id < :reservationId))
+            """)
+    long countWaitingReservationsAhead(@Param("bookId") Long bookId,
+                                       @Param("status") ReservationStatus status,
+                                       @Param("createdAt") LocalDateTime createdAt,
+                                       @Param("reservationId") Long reservationId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM BookReservation r WHERE r.id = :id")
     Optional<BookReservation> findByIdForUpdate(@Param("id") Long id);
