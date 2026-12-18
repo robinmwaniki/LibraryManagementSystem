@@ -120,7 +120,7 @@ public class BookImportService {
                 checkLength(dto.getShelfLocation(), "Shelf location", errors);
 
                 Integer firstRow = null;
-                if (dto.getIsbn() != null) {
+                if (dto.getIsbn() != null && errors.isEmpty()) {
                     firstRow = firstRowByIsbn.putIfAbsent(dto.getIsbn(), rowNumber);
                 }
                 drafts.add(new RowDraft(rowNumber, dto, errors, dto.getIsbn(), firstRow));
