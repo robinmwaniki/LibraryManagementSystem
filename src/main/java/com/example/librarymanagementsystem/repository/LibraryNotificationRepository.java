@@ -40,7 +40,8 @@ public interface LibraryNotificationRepository extends JpaRepository<LibraryNoti
     java.util.List<LibraryNotification> findEmailRetries(
             @Param("statuses") Collection<EmailStatus> statuses,
             @Param("retryBefore") LocalDateTime retryBefore,
-            @Param("maxAttempts") int maxAttempts);
+            @Param("maxAttempts") int maxAttempts,
+            Pageable pageable);
 
     java.util.Optional<LibraryNotification> findByIdAndInAppVisibleTrue(Long id);
 }
