@@ -29,6 +29,8 @@
 <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary mb-2">Total copies</div><div class="display-6 fw-semibold" th:text="${stats.totalCopies}">0</div><div class="small text-secondary mt-2"><span th:text="${stats.availableCopies}">0</span> currently available</div></div></div></div>
 <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary mb-2">Active members</div><div class="display-6 fw-semibold" th:text="${stats.activeMembers}">0</div><div class="small text-secondary mt-2">Eligible to borrow</div></div></div></div>
 <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary mb-2">Books on loan</div><div class="display-6 fw-semibold" th:text="${stats.activeBorrowings}">0</div><div class="small text-danger mt-2"><span th:text="${stats.overdueBorrowings}">0</span> overdue</div></div></div></div>
+<div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary mb-2">Waiting reservations</div><div class="display-6 fw-semibold" th:text="${stats.waitingReservations}">0</div><div class="small text-secondary mt-2">Members in the queue</div><a class="small text-decoration-none" th:href="@{/reservations}">Review queue</a></div></div></div>
+<div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary mb-2">Ready for collection</div><div class="display-6 fw-semibold" th:text="${stats.readyReservations}">0</div><div class="small text-secondary mt-2">Reserved copies awaiting pickup</div><a class="small text-decoration-none" th:href="@{/reservations}">View reservations</a></div></div></div>
 </div>
 <div class="row g-3">
 <div class="col-lg-8"><section class="card h-100"><div class="card-body">
@@ -41,6 +43,12 @@
 <div class="d-grid gap-2"><a class="btn btn-outline-secondary text-start" th:href="@{/books/add}">Add a new book</a><a class="btn btn-outline-secondary text-start" th:href="@{/members/add}">Register a member</a><a class="btn btn-outline-secondary text-start" th:href="@{/borrowings/borrow}">Record a borrowing</a><a class="btn btn-outline-secondary text-start" th:href="@{/borrowings/return}">Process a return</a><a class="btn btn-outline-secondary text-start" th:href="@{/reports}">Review library reports</a></div>
 </div></section></div>
 </div>
+<section class="card mt-3"><div class="card-body">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 mb-1">Recent library activity</h2><p class="small text-secondary mb-0">Latest recorded operational events.</p></div><a class="small text-decoration-none" th:href="@{/audit}">Open audit history</a></div>
+<div class="table-responsive" th:if="${!#lists.isEmpty(recentActivity)}"><table class="table align-middle"><thead><tr><th>When</th><th>Action</th><th>Record</th><th>Actor</th></tr></thead><tbody>
+<tr th:each="entry : ${recentActivity}"><td class="text-nowrap" th:text="${#temporals.format(entry.occurredAt, 'dd MMM yyyy HH:mm')}">18 Dec 2026 10:00</td><td><span class="badge text-bg-light border" th:text="${entry.action}">CREATE</span></td><td th:text="${entry.entityType + ' #' + entry.entityId}">Book #1</td><td th:text="${entry.actor}">librarian</td></tr>
+</tbody></table></div><div th:if="${#lists.isEmpty(recentActivity)}" class="text-secondary text-center py-4">No activity has been recorded yet.</div>
+</div></section>
 </main>
 <script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
 </body></html>
