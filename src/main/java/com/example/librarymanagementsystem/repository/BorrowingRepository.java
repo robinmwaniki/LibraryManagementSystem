@@ -111,8 +111,6 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT br FROM BorrowingRecord br
-        JOIN FETCH br.member
-        JOIN FETCH br.book
         WHERE br.status = 'BORROWED'
           AND br.dueDate IS NOT NULL
           AND br.dueDate <= :reminderHorizon
