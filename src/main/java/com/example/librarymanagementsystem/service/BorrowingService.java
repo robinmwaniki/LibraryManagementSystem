@@ -158,6 +158,12 @@ public class BorrowingService {
     }
 
     @Transactional(readOnly = true)
+    public Page<BorrowingRecord> searchMemberHistory(Long memberId, BorrowingRecord.BorrowStatus status,
+            LocalDateTime fromDate, LocalDateTime toDateExclusive, Pageable pageable) {
+        return borrowingRepository.searchMemberHistory(memberId, status, fromDate, toDateExclusive, pageable);
+    }
+
+    @Transactional(readOnly = true)
     public List<BorrowingRecord> getMemberBorrowingHistory(Long memberId) {
         return borrowingRepository.findByMemberId(memberId);
     }

@@ -52,6 +52,27 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
             @Param("toDateExclusive") LocalDateTime toDateExclusive,
             Pageable pageable);
 
+    @Query(value = """
+        SELECT br FROM BorrowingRecord br JOIN FETCH br.book
+        WHERE br.member.id = :memberId
+          AND (:status IS NULL OR br.status = :status)
+          AND (:fromDate IS NULL OR br.borrowDate >= :fromDate)
+          AND (:toDateExclusive IS NULL OR br.borrowDate < :toDateExclusive)
+        """,
+        countQuery = """
+        SELECT COUNT(br) FROM BorrowingRecord br
+        WHERE br.member.id = :memberId
+          AND (:status IS NULL OR br.status = :status)
+          AND (:fromDate IS NULL OR br.borrowDate >= :fromDate)
+          AND (:toDateExclusive IS NULL OR br.borrowDate < :toDateExclusive)
+        """)
+    Page<BorrowingRecord> searchMemberHistory(
+            @Param("memberId") Long memberId,
+            @Param("status") BorrowingRecord.BorrowStatus status,
+            @Param("fromDate") LocalDateTime fromDate,
+            @Param("toDateExclusive") LocalDateTime toDateExclusive,
+            Pageable pageable);
+
     /**
      * Report query with an exclusive upper timestamp. Callers convert an inclusive
      * end date to the start of the following day, preserving all end-date records.
