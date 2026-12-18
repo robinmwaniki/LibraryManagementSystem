@@ -27,12 +27,16 @@ public class SettingsWebController {
                                  @RequestParam Double finePerDay,
                                  @RequestParam(required = false) Double maxFine,
                                  @RequestParam(required = false) String currencyCode,
+                                 @RequestParam(defaultValue = "false") boolean emailNotificationsEnabled,
+                                 @RequestParam(defaultValue = "false") boolean smsNotificationsEnabled,
+                                 @RequestParam(defaultValue = "false") boolean inAppNotificationsEnabled,
                                  Model model,
                                  RedirectAttributes redirectAttributes) {
         try {
             librarySettingsService.updateSettings(loanPeriodDays, finePerDay, maxFine,
                     currencyCode == null || currencyCode.isBlank()
                             ? librarySettingsService.getSettings().getCurrencyCode() : currencyCode);
+            librarySettingsService.updateNotificationChannels(emailNotificationsEnabled, smsNotificationsEnabled, inAppNotificationsEnabled);
         } catch (RuntimeException ex) {
             model.addAttribute("error", ex.getMessage());
             model.addAttribute("settings", librarySettingsService.getSettings());
