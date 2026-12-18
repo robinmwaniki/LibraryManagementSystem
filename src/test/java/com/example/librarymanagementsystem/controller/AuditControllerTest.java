@@ -88,6 +88,6 @@ class AuditControllerTest {
         verifyNoInteractions(repository);
         assertEquals(true, model.get("invalidRange"));
         assertEquals(100, model.get("pageSize"));
-        assertEquals(0, ((Page<?>) model.get("entries")).getTotalElements());
+        assertEquals(0L, ((Page<?>) model.get("entries")).getTotalElements());
     }
 }
