@@ -65,20 +65,24 @@
                                 <option value="">Choose a member...</option>
                                 <option th:each="member : ${activeMembers}"
                                         th:value="${member.id}"
-                                        th:text="${member.firstName + ' ' + member.lastName + ' (' + member.email + ')'}">
+                                        th:attr="data-max-books=${member.maxBooksAllowed != null ? member.maxBooksAllowed : 5}"
+                                        th:text="${member.firstName + ' ' + member.lastName + ' (' + member.email + ')'}"
+                                        th:selected="${memberId != null && memberId == member.id}">
                                     Member Name
                                 </option>
                             </select>
                         </div>
 
-                        <div class="alert alert-info">
-                            <h6><i class="fas fa-info-circle me-2"></i>Borrowing Rules:</h6>
+                        <div class="alert alert-info" role="status" aria-live="polite">
+                            <h6><i class="fas fa-info-circle me-2"></i>Current Borrowing Rules</h6>
                             <ul class="mb-0">
-                                <li>Borrowing period is 14 days</li>
-                                <li>Late return fine: Ksh 1.00 per day</li>
-                                <li>Maximum books per member: 5</li>
+                                <li>Loan period: <strong th:text="${settings.loanPeriodDays} + ' days'">14 days</strong></li>
+                                <li>Late return fine: <strong th:text="${#numbers.formatDecimal(settings.finePerDay, 1, 2)} + ' per day'">1.00 per day</strong></li>
+                                <li>Maximum books for selected member: <strong id="memberBorrowingLimit">Select a member</strong></li>
+                                <li th:if="${settings.maxFine != null}">Maximum late fine: <strong th:text="${#numbers.formatDecimal(settings.maxFine, 1, 2)}">0.00</strong></li>
                                 <li>Members must have active status</li>
                             </ul>
+                            <small class="text-muted">The final borrowing limit is enforced by the server using the member's active loans.</small>
                         </div>
 
                         <div class="d-grid gap-2 d-md-flex justify-content-md-end">
@@ -101,5 +105,20 @@
 </footer>
 
 <script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
+<script>
+    (() => {
+        const memberSelect = document.getElementById('memberId');
+        const limitLabel = document.getElementById('memberBorrowingLimit');
+
+        function updateBorrowingLimit() {
+            const selectedOption = memberSelect.options[memberSelect.selectedIndex];
+            const limit = selectedOption && selectedOption.dataset.maxBooks;
+            limitLabel.textContent = limit ? limit : 'Select a member';
+        }
+
+        memberSelect.addEventListener('change', updateBorrowingLimit);
+        updateBorrowingLimit();
+    })();
+</script>
 </body>
 </html>
