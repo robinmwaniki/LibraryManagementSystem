@@ -8,10 +8,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /** Intentionally exposes no update/delete operations for audit records. */
 public interface AuditLogRepository extends Repository<AuditLog, Long> {
     <S extends AuditLog> S save(S entry);
+
+    List<AuditLog> findTop8ByOrderByOccurredAtDescIdDesc();
 
     @Query("""
         SELECT a FROM AuditLog a
