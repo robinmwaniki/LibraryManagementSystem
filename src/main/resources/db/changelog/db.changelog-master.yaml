@@ -228,3 +228,45 @@ databaseChangeLog:
                   defaultValue: KES
                   constraints:
                     nullable: false
+
+  - changeSet:
+      id: 010-add-notification-preferences-and-centre
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: members
+            columns:
+              - column: { name: email_reminders_enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: in_app_notifications_enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+        - createTable:
+            tableName: library_notifications
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_library_notifications, nullable: false } }
+              - column: { name: borrowing_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_library_notifications_borrowing, references: borrowing_records(id) } }
+              - column: { name: member_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_library_notifications_member, references: members(id) } }
+              - column: { name: reminder_type, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: scheduled_date, type: TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: message, type: VARCHAR(500), constraints: { nullable: false } }
+              - column: { name: in_app_visible, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: email_status, type: VARCHAR(20), defaultValue: NOT_REQUESTED, constraints: { nullable: false } }
+              - column: { name: attempt_count, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: last_attempt_at, type: TIMESTAMP }
+              - column: { name: email_sent_at, type: TIMESTAMP }
+              - column: { name: last_error, type: VARCHAR(1000) }
+              - column: { name: read_at, type: TIMESTAMP }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: library_notifications
+            columnNames: borrowing_id, reminder_type, scheduled_date
+            constraintName: uk_library_notification_reminder
+        - createIndex:
+            tableName: library_notifications
+            indexName: idx_library_notifications_created
+            columns:
+              - column: { name: created_at }
+        - createIndex:
+            tableName: library_notifications
+            indexName: idx_library_notifications_email_retry
+            columns:
+              - column: { name: email_status }
+              - column: { name: last_attempt_at }
