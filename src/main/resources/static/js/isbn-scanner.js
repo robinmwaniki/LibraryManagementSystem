@@ -18,8 +18,8 @@
         if (stopButton) stopButton.hidden = true;
     };
     const emit = value => {
-        const isbn = (value || '').replace(/[\\s-]/g, '').toUpperCase();
-        if (!/^(?:\\d{13}|\\d{9}[0-9X])$/.test(isbn)) {
+        const isbn = (value || '').replace(/[\s-]/g, '').toUpperCase();
+        if (!/^(?:\d{13}|\d{9}[0-9X])$/.test(isbn)) {
             say('Enter or scan a 10- or 13-character ISBN.');
             return;
         }
@@ -30,7 +30,7 @@
         const select = document.getElementById('bookId');
         if (select) {
             const option = [...select.options].find(item =>
-                (item.dataset.isbn || '').replace(/[\\s-]/g, '').toUpperCase() === isbn);
+                (item.dataset.isbn || '').replace(/[\s-]/g, '').toUpperCase() === isbn);
             if (option) {
                 select.value = option.value;
                 say('Matching catalogue title selected.');
@@ -39,7 +39,7 @@
         const cards = [...document.querySelectorAll('.borrowing-card')];
         if (cards.length) {
             const match = cards.find(card =>
-                (card.dataset.isbn || '').replace(/[\\s-]/g, '').toUpperCase() === isbn);
+                (card.dataset.isbn || '').replace(/[\s-]/g, '').toUpperCase() === isbn);
             if (match) {
                 match.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 match.classList.add('border-primary', 'border-3');
@@ -82,7 +82,7 @@
             return;
         }
         try {
-            const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+            const detector = new BarcodeDetector({ formats: ['ean_13'] });
             stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
             video.srcObject = stream;
             video.hidden = false;
