@@ -9,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
@@ -23,8 +24,10 @@ public class FineLedgerController {
     @PostMapping("/{borrowingId}/payments")
     public ResponseEntity<FinePayment> pay(@PathVariable Long borrowingId,
             @RequestBody PaymentRequest request, Authentication authentication) {
-        return ResponseEntity.ok(fineLedgerService.recordPayment(
-                borrowingId, request.amount(), request.reference(), authentication.getName()));
+        FinePayment payment = fineLedgerService.recordPayment(
+                borrowingId, request.amount(), request.reference(), authentication.getName());
+        return ResponseEntity.created(URI.create("/fines/payments/" + payment.getId() + "/receipt"))
+                .body(payment);
     }
     @PostMapping("/{borrowingId}/adjustments")
     public ResponseEntity<FineAdjustment> adjust(@PathVariable Long borrowingId,
