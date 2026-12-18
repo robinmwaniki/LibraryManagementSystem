@@ -163,7 +163,9 @@
                                    th:field="*{totalCopies}"
                                    placeholder="Total copies"
                                    min="1"
+                                   readonly
                                    required>
+                            <div class="form-text">Stock is changed through the inventory movement ledger.</div>
                             <div class="invalid-feedback">
                                 Total copies must be at least 1.
                             </div>
