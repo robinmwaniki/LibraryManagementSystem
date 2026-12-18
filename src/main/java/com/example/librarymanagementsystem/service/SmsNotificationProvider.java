@@ -35,7 +35,7 @@ public class SmsNotificationProvider implements NotificationChannelProvider {
 
     @Override
     public void send(Member recipient, String subject, String body) {
-        if (recipient.getPhone() == null || !recipient.getPhone().matches("^\\+?[1-9]\\d{7,14}$")) {
+        if (recipient.getPhone() == null || !recipient.getPhone().matches("^\\+[1-9]\\d{7,14}$")) {
             throw new IllegalStateException("Member phone number must be in international format.");
         }
         if (!StringUtils.hasText(endpoint) || !StringUtils.hasText(apiKey)) {
