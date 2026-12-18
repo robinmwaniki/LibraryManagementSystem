@@ -72,6 +72,7 @@ public class BorrowingWebController {
                 status, overdueOnly, memberId, fromInclusive, toExclusive, pageable);
 
         model.addAttribute("borrowings", borrowings);
+        model.addAttribute("librarySettings", librarySettingsService.getSettings());
         model.addAttribute("overdueCount", borrowingService.countOverdueBorrowings());
         model.addAttribute("status", status);
         model.addAttribute("overdueOnly", overdueOnly);
@@ -118,6 +119,7 @@ public class BorrowingWebController {
     public String showReturnForm(@RequestParam(required = false) Long memberId, Model model) {
         model.addAttribute("members", memberService.getAllMembers());
         model.addAttribute("selectedMemberId", memberId);
+        model.addAttribute("librarySettings", librarySettingsService.getSettings());
 
         if (memberId != null) {
             Member member = memberService.getMemberById(memberId);

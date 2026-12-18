@@ -95,7 +95,12 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(8);
+        assertThat(changesets).isEqualTo(9);
+
+        Integer defaultCurrency = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
+                Integer.class);
+        assertThat(defaultCurrency).isEqualTo(1);
 
         Integer defaultSettings = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND loan_period_days = 14",
