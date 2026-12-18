@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 public class LibraryNotification {
     public enum ReminderType { DUE_SOON, OVERDUE }
     public enum EmailStatus { NOT_REQUESTED, PENDING, SENT, FAILED }
+    public enum SmsStatus { NOT_REQUESTED, PENDING, SENT, FAILED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -60,6 +61,22 @@ public class LibraryNotification {
 
     @Column(name = "last_error", length = 1000)
     private String lastError;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sms_status", nullable = false, length = 20)
+    private SmsStatus smsStatus = SmsStatus.NOT_REQUESTED;
+
+    @Column(name = "sms_attempt_count", nullable = false)
+    private int smsAttemptCount;
+
+    @Column(name = "sms_last_attempt_at")
+    private LocalDateTime smsLastAttemptAt;
+
+    @Column(name = "sms_sent_at")
+    private LocalDateTime smsSentAt;
+
+    @Column(name = "sms_last_error", length = 1000)
+    private String smsLastError;
 
     @Column(name = "read_at")
     private LocalDateTime readAt;
