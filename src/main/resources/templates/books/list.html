@@ -34,6 +34,7 @@
 <td><span class="badge text-bg-light border" th:text="${book.category}">Category</span></td>
 <td><span th:if="${book.availableCopies > 0}" class="badge text-bg-success" th:text="${book.availableCopies + ' available'}">2 available</span><span th:if="${book.availableCopies == 0}" class="badge text-bg-secondary">Out of stock</span><span class="small text-secondary ms-1" th:text="${'of ' + book.totalCopies}">of 4</span></td>
 <td th:text="${book.shelfLocation} ?: '—'">A1</td><td class="text-end text-nowrap">
+<a class="btn btn-sm btn-outline-primary" th:href="@{/books/{id}/inventory(id=${book.id})}">Stock</a>
 <a class="btn btn-sm btn-outline-secondary" th:href="@{/books/edit/{id}(id=${book.id})}">Edit</a>
 <form class="d-inline" method="post" th:action="@{/books/delete/{id}(id=${book.id})}" onsubmit="return confirm('Delete this book record?')"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form>
 </td></tr></tbody></table></div>
