@@ -39,3 +39,11 @@ body:has(.app-navbar) main { flex:1 0 auto; width:100%; }
 .catalogue-book-card .card-body { padding:1rem; }
 .catalogue-book-card h3 { overflow-wrap:anywhere; }
 .catalogue-desktop-table .table td { vertical-align:middle; }
+
+/* Reports and administration workflows */
+.admin-settings .settings-section { padding:1.1rem; border:1px solid var(--line); border-radius:12px; background:var(--canvas); }
+.admin-settings .card-header { border-radius:14px 14px 0 0; }
+.report-progress { height:.45rem; background:#eef1f5; border-radius:999px; }
+.report-progress .progress-bar { background:var(--accent); border-radius:999px; }
+.report-rank-row:last-child { border-bottom:0!important; }
+@media(max-width:575.98px) { .admin-settings .settings-section { padding:.9rem; } }
