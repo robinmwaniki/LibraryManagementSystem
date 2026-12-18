@@ -21,7 +21,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -167,7 +166,7 @@ public class ReservationService {
      * Positions use the same createdAt/id ordering as allocation, including timestamp ties.
      */
     private List<BookReservation> addQueueDetails(List<BookReservation> reservations) {
-        Map<Long, Optional<LocalDateTime>> nextDueDates = new HashMap<>();
+        Map<Long, List<LocalDateTime>> dueDatesByBook = new HashMap<>();
         int loanPeriodDays = Math.max(1, librarySettingsService.getSettings().getLoanPeriodDays());
         LocalDateTime now = LocalDateTime.now();
         for (BookReservation reservation : reservations) {
@@ -181,12 +180,18 @@ public class ReservationService {
                     reservation.getCreatedAt(), reservation.getId());
             int position = Math.toIntExact(ahead + 1);
             reservation.setQueuePosition(position);
-            Optional<LocalDateTime> nextDue = nextDueDates.computeIfAbsent(
-                    reservation.getBook().getId(), borrowingRepository::findNextDueDateForBook);
-            LocalDateTime estimate = nextDue.orElse(null);
-            if (estimate != null) {
+            List<LocalDateTime> dueDates = dueDatesByBook.computeIfAbsent(
+                    reservation.getBook().getId(), borrowingRepository::findOutstandingDueDatesForBook);
+            LocalDateTime estimate = null;
+            if (!dueDates.isEmpty()) {
+                int dueDateIndex = position - 1;
+                if (dueDateIndex < dueDates.size()) {
+                    estimate = dueDates.get(dueDateIndex);
+                } else {
+                    long additionalLoans = dueDateIndex - dueDates.size() + 1L;
+                    estimate = dueDates.get(dueDates.size() - 1).plusDays(additionalLoans * loanPeriodDays);
+                }
                 if (estimate.isBefore(now)) estimate = now;
-                estimate = estimate.plusDays((long) (position - 1) * loanPeriodDays);
             }
             reservation.setEstimatedAvailabilityAt(estimate);
         }
