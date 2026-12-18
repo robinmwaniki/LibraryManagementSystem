@@ -363,7 +363,7 @@ databaseChangeLog:
               - column: { name: submitted_at, type: TIMESTAMP }
               - column: { name: reviewed_at, type: TIMESTAMP }
         - sql:
-            sql: ALTER TABLE inventory_reconciliations ADD CONSTRAINT ck_inventory_reconciliation_counts CHECK (total_at_count >= available_at_count AND available_at_count >= 0 AND counted_available >= 0)
+            sql: ALTER TABLE inventory_reconciliations ADD CONSTRAINT ck_inventory_reconciliation_counts CHECK (total_at_count >= available_at_count AND available_at_count >= 0 AND counted_available >= 0 AND variance = counted_available - available_at_count)
         - sql:
             sql: ALTER TABLE inventory_reconciliations ADD CONSTRAINT ck_inventory_reconciliation_status CHECK (status IN ('DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'))
         - createIndex:
