@@ -136,6 +136,7 @@ class SecurityIntegrationTest {
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/member/loans/" + secondLoan.getId() + "/renew")
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
                         .with(SecurityMockMvcRequestPostProcessors.httpBasic(firstUsername, "first-member-password-123")))
                 .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
         org.assertj.core.api.Assertions.assertThat(borrowingService.getBorrowingById(secondLoan.getId()).getRenewalCount()).isEqualTo(0);
@@ -143,6 +144,7 @@ class SecurityIntegrationTest {
         var secondReservation = reservationService.reserveBook(secondBook.getId(), second.getId());
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/member/reservations/" + secondReservation.getId() + "/cancel")
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
                         .with(SecurityMockMvcRequestPostProcessors.httpBasic(firstUsername, "first-member-password-123")))
                 .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
         org.assertj.core.api.Assertions.assertThat(reservationService.getMemberReservations(second.getId()))
