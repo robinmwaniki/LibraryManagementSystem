@@ -2,6 +2,7 @@ package com.example.librarymanagementsystem.controller;
 
 import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.service.BookService;
+import com.example.librarymanagementsystem.service.BookImportService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -20,13 +21,28 @@ import static org.mockito.Mockito.*;
 class BookWebControllerTest {
     @Mock private BookService bookService;
 
+
+    @Test
+    void displaysBookDetailsForCatalogueSelection() {
+        Book book = new Book();
+        book.setId(31L);
+        book.setTitle("Clean Code");
+        when(bookService.getBookById(31L)).thenReturn(book);
+
+        ExtendedModelMap model = new ExtendedModelMap();
+        BookWebController controller = new BookWebController(bookService, mock(BookImportService.class));
+
+        assertEquals("books/detail", controller.showBookDetails(31L, model));
+        assertSame(book, model.get("book"));
+    }
+
     @Test
     void clampsPageAndSizeAndUsesAllowListedSortField() {
         when(bookService.searchBooks(anyString(), anyString(), anyBoolean(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         ExtendedModelMap model = new ExtendedModelMap();
-        BookWebController controller = new BookWebController(bookService);
+        BookWebController controller = new BookWebController(bookService, mock(BookImportService.class));
 
         assertEquals("books/list", controller.listBooks("", "", false, "not-a-field", "asc", -4, 500, model));
 
@@ -44,7 +60,7 @@ class BookWebControllerTest {
                 .thenReturn(Page.empty());
 
         ExtendedModelMap model = new ExtendedModelMap();
-        BookWebController controller = new BookWebController(bookService);
+        BookWebController controller = new BookWebController(bookService, mock(BookImportService.class));
 
         assertEquals("books/list", controller.listBooks("clean code", "Technology", true,
                 "title", "desc", 2, 20, model));

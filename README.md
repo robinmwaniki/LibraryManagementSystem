@@ -186,3 +186,19 @@ Catalogue search pages are cached in a bounded in-process Caffeine cache (maximu
 Circulation writes use PostgreSQL row-level pessimistic locks inside service transactions. Borrowing locks the book row then the member row before checking available copies and active-loan limits. Returning and renewing lock the borrowing row first; return then locks the book row before restoring inventory. Reservation workflows lock the book row before reservation rows, and expiry processes book IDs in sorted order to keep lock acquisition deterministic. A database CHECK constraint also enforces total_copies >= 0 and 0 <= available_copies <= total_copies as a final inventory invariant.
 
 Concurrent conflicts are intentionally rejected with a domain conflict/validation response after the lock is acquired; they do not retry silently or over-issue stock. Member loan limits are serialized by locking the member row before counting active loans, because a cross-row count cannot be enforced with a normal SQL CHECK constraint. These guarantees depend on PostgreSQL transactions and row locks; an in-memory cache is never used to decide inventory or borrowing eligibility.
+
+
+## Notification channels and delivery configuration
+
+Administrators can enable or disable email, SMS, and in-app reminders in **Settings → Notification channels**. A channel is delivered only when it is enabled globally and the member has opted in. SMS opt-in defaults to off; email and in-app preferences retain their existing defaults. Opt-outs are checked again before a queued delivery is retried.
+
+Email uses the configured Spring Mail/SMTP connection. SMTP credentials must be supplied through deployment environment variables, not committed to the repository.
+
+SMS uses a generic HTTPS bearer-token JSON adapter. Configure these environment variables when an SMS provider is available:
+
+- `LIBRARY_NOTIFICATIONS_SMS_ENABLED=true`
+- `LIBRARY_NOTIFICATIONS_SMS_ENDPOINT=https://your-provider.example/api/messages`
+- `LIBRARY_NOTIFICATIONS_SMS_API_KEY=<secret>`
+- `LIBRARY_NOTIFICATIONS_SMS_SENDER_ID=<approved-sender-id>`
+
+The endpoint contract is `POST` JSON with `to`, `from`, and `message` fields and must return a successful 2xx response. Keep the API key in the deployment secret store. The application records separate email and SMS statuses, attempt counts, timestamps, and last errors; failed channels are retried independently up to the configured attempt limit and retry interval. A missing SMS provider does not block in-app or email delivery.

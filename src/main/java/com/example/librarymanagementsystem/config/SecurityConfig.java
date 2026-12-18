@@ -30,7 +30,16 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    AuthenticationSuccessHandler authenticationSuccessHandler() {
+        return (request, response, authentication) -> {
+            boolean member = authentication.getAuthorities().stream()
+                    .anyMatch(authority -> authority.getAuthority().equals("ROLE_MEMBER"));
+            response.sendRedirect(request.getContextPath() + (member ? "/member/dashboard" : "/"));
+        };
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationSuccessHandler successHandler) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                     .requestMatchers("/login", "/css/**", "/js/**", "/images/**",
                             "/webjars/**", "/actuator/health").permitAll()
@@ -45,7 +54,7 @@ public class SecurityConfig {
                     .requestMatchers("/books/add", "/books/edit/**", "/books/update/**", "/books/delete/**")
                             .hasAnyRole("ADMIN", "LIBRARIAN")
                     .anyRequest().authenticated())
-                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true).permitAll())
+                .formLogin(form -> form.loginPage("/login").successHandler(successHandler).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout")
                         .invalidateHttpSession(true).clearAuthentication(true))
                 .httpBasic(Customizer.withDefaults());

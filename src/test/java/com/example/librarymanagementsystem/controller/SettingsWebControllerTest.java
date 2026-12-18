@@ -36,9 +36,10 @@ class SettingsWebControllerTest {
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
         SettingsWebController controller = new SettingsWebController(settingsService);
 
-        assertEquals("redirect:/settings", controller.updateSettings(21, 2.5, 100.0, "KES",
+        assertEquals("redirect:/settings", controller.updateSettings(21, 2.5, 100.0, "KES", false, true, false,
                 new ExtendedModelMap(), redirect));
         assertEquals("Settings updated successfully!", redirect.getFlashAttributes().get("success"));
+        verify(settingsService).updateNotificationChannels(false, true, false);
     }
 
     @Test
@@ -51,7 +52,7 @@ class SettingsWebControllerTest {
         ExtendedModelMap model = new ExtendedModelMap();
         SettingsWebController controller = new SettingsWebController(settingsService);
 
-        assertEquals("settings", controller.updateSettings(0, -1.0, null, "KES",
+        assertEquals("settings", controller.updateSettings(0, -1.0, null, "KES", false, false, false,
                 model, new RedirectAttributesModelMap()));
         assertEquals("Loan period must be at least 1 day", model.getAttribute("error"));
         assertSame(settings, model.getAttribute("settings"));

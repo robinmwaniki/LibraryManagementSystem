@@ -96,6 +96,16 @@ public class BorrowingService {
         return saved;
     }
 
+    /** Renew only after verifying the loan belongs to the authenticated member. */
+    public BorrowingRecord renewBookForMember(Long borrowingId, Long memberId) {
+        BorrowingRecord record = borrowingRepository.findByIdForUpdate(borrowingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Borrowing record not found"));
+        if (record.getMember() == null || !record.getMember().getId().equals(memberId)) {
+            throw new ResourceNotFoundException("Borrowing record not found");
+        }
+        return renewBook(borrowingId);
+    }
+
     @CacheEvict(cacheNames = "catalogueSearch", allEntries = true)
     public BorrowingRecord returnBook(Long borrowingId) {
         BorrowingRecord record = borrowingRepository.findByIdForUpdate(borrowingId)
