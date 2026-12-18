@@ -18,7 +18,7 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
     List<BorrowingRecord> findByMemberId(Long memberId);
     List<BorrowingRecord> findByBookId(Long bookId);
 
-    @Query("SELECT br.dueDate FROM BorrowingRecord br WHERE br.book.id = :bookId AND br.status = 'BORROWED' AND br.dueDate IS NOT NULL ORDER BY br.dueDate ASC, br.id ASC")
+    @Query("SELECT br.dueDate FROM BorrowingRecord br WHERE br.book.id = :bookId AND br.status = 'BORROWED' AND br.dueDate IS NOT NULL ORDER BY br.dueDate ASC")
     List<LocalDateTime> findOutstandingDueDatesForBook(@Param("bookId") Long bookId);
 
     @Query("SELECT br FROM BorrowingRecord br WHERE br.member.id = :memberId AND br.status = 'BORROWED'")
