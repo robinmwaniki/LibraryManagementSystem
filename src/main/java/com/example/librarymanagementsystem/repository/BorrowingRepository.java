@@ -2,6 +2,8 @@ package com.example.librarymanagementsystem.repository;
 
 import com.example.librarymanagementsystem.model.BorrowingRecord;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -25,6 +27,30 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
 
     @Query("SELECT br FROM BorrowingRecord br WHERE br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP")
     List<BorrowingRecord> findOverdueBorrowings();
+
+    @Query(value = """
+        SELECT br FROM BorrowingRecord br
+        WHERE (:status IS NULL OR br.status = :status)
+          AND (:overdueOnly = false OR (br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP))
+          AND (:memberId IS NULL OR br.member.id = :memberId)
+          AND (:fromDate IS NULL OR br.borrowDate >= :fromDate)
+          AND (:toDateExclusive IS NULL OR br.borrowDate < :toDateExclusive)
+        """,
+        countQuery = """
+        SELECT COUNT(br) FROM BorrowingRecord br
+        WHERE (:status IS NULL OR br.status = :status)
+          AND (:overdueOnly = false OR (br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP))
+          AND (:memberId IS NULL OR br.member.id = :memberId)
+          AND (:fromDate IS NULL OR br.borrowDate >= :fromDate)
+          AND (:toDateExclusive IS NULL OR br.borrowDate < :toDateExclusive)
+        """)
+    Page<BorrowingRecord> searchBorrowings(
+            @Param("status") BorrowingRecord.BorrowStatus status,
+            @Param("overdueOnly") boolean overdueOnly,
+            @Param("memberId") Long memberId,
+            @Param("fromDate") LocalDateTime fromDate,
+            @Param("toDateExclusive") LocalDateTime toDateExclusive,
+            Pageable pageable);
 
     /**
      * Report query with an exclusive upper timestamp. Callers convert an inclusive
