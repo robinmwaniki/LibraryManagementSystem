@@ -35,11 +35,14 @@ public class SmsNotificationProvider implements NotificationChannelProvider {
 
     @Override
     public void send(Member recipient, String subject, String body) {
-        if (recipient.getPhone() == null || recipient.getPhone().isBlank()) {
-            throw new IllegalStateException("Member phone number is missing.");
+        if (recipient.getPhone() == null || !recipient.getPhone().matches("^\\+?[1-9]\\d{7,14}$")) {
+            throw new IllegalStateException("Member phone number must be in international format.");
         }
         if (!StringUtils.hasText(endpoint) || !StringUtils.hasText(apiKey)) {
             throw new IllegalStateException("SMS provider is enabled but endpoint or API key is not configured.");
+        }
+        if (!endpoint.regionMatches(true, 0, "https://", 0, 8)) {
+            throw new IllegalStateException("SMS provider endpoint must use HTTPS.");
         }
         client.post().uri(endpoint).header("Authorization", "Bearer " + apiKey)
                 .body(Map.of("to", recipient.getPhone(), "from", senderId == null ? "" : senderId,
