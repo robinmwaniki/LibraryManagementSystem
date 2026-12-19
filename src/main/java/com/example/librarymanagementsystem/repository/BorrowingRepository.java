@@ -33,19 +33,19 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
 
     @Query(value = """
         SELECT br FROM BorrowingRecord br
-        WHERE (:status IS NULL OR br.status = :status)
+        WHERE (CAST(:status AS string) IS NULL OR br.status = :status)
           AND (:overdueOnly = false OR (br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP))
-          AND (:memberId IS NULL OR br.member.id = :memberId)
-          AND (:fromDate IS NULL OR br.borrowDate >= :fromDate)
-          AND (:toDateExclusive IS NULL OR br.borrowDate < :toDateExclusive)
+          AND (CAST(:memberId AS long) IS NULL OR br.member.id = :memberId)
+          AND (CAST(:fromDate AS timestamp) IS NULL OR br.borrowDate >= :fromDate)
+          AND (CAST(:toDateExclusive AS timestamp) IS NULL OR br.borrowDate < :toDateExclusive)
         """,
         countQuery = """
         SELECT COUNT(br) FROM BorrowingRecord br
-        WHERE (:status IS NULL OR br.status = :status)
+        WHERE (CAST(:status AS string) IS NULL OR br.status = :status)
           AND (:overdueOnly = false OR (br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP))
-          AND (:memberId IS NULL OR br.member.id = :memberId)
-          AND (:fromDate IS NULL OR br.borrowDate >= :fromDate)
-          AND (:toDateExclusive IS NULL OR br.borrowDate < :toDateExclusive)
+          AND (CAST(:memberId AS long) IS NULL OR br.member.id = :memberId)
+          AND (CAST(:fromDate AS timestamp) IS NULL OR br.borrowDate >= :fromDate)
+          AND (CAST(:toDateExclusive AS timestamp) IS NULL OR br.borrowDate < :toDateExclusive)
         """)
     Page<BorrowingRecord> searchBorrowings(
             @Param("status") BorrowingRecord.BorrowStatus status,
@@ -58,16 +58,16 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
     @Query(value = """
         SELECT br FROM BorrowingRecord br JOIN FETCH br.book
         WHERE br.member.id = :memberId
-          AND (:status IS NULL OR br.status = :status)
-          AND (:fromDate IS NULL OR br.borrowDate >= :fromDate)
-          AND (:toDateExclusive IS NULL OR br.borrowDate < :toDateExclusive)
+          AND (CAST(:status AS string) IS NULL OR br.status = :status)
+          AND (CAST(:fromDate AS timestamp) IS NULL OR br.borrowDate >= :fromDate)
+          AND (CAST(:toDateExclusive AS timestamp) IS NULL OR br.borrowDate < :toDateExclusive)
         """,
         countQuery = """
         SELECT COUNT(br) FROM BorrowingRecord br
         WHERE br.member.id = :memberId
-          AND (:status IS NULL OR br.status = :status)
-          AND (:fromDate IS NULL OR br.borrowDate >= :fromDate)
-          AND (:toDateExclusive IS NULL OR br.borrowDate < :toDateExclusive)
+          AND (CAST(:status AS string) IS NULL OR br.status = :status)
+          AND (CAST(:fromDate AS timestamp) IS NULL OR br.borrowDate >= :fromDate)
+          AND (CAST(:toDateExclusive AS timestamp) IS NULL OR br.borrowDate < :toDateExclusive)
         """)
     Page<BorrowingRecord> searchMemberHistory(
             @Param("memberId") Long memberId,
