@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory reconciliations | Library Management</title>
+<link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}"><link rel="stylesheet" th:href="@{/css/style.css}"></head>
+<body><div th:replace="~{fragments/shell :: navbar}"></div>
+<main class="container py-4 py-lg-5">
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div><p class="small text-uppercase fw-semibold text-secondary mb-1">Stock control</p><h1 class="h3 mb-1">Inventory reconciliations</h1><p class="text-secondary mb-0">Record shelf counts and route stock variances for approval.</p></div>
+<a class="btn btn-primary" th:href="@{/inventory/reconciliations/new}">New reconciliation</a></div>
+<div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+<div class="card border-0 shadow-sm"><div class="card-body">
+<div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h6 mb-0">Reconciliation register</h2><span class="small text-secondary" th:text="${reconciliations.totalElements + ' records'}">0 records</span></div>
+<div class="table-responsive" th:if="${reconciliations.hasContent()}"><table class="table align-middle">
+<thead><tr><th>Created</th><th>Book</th><th>Expected shelf</th><th>Counted</th><th>Variance</th><th>Status</th><th>Created by</th><th></th></tr></thead>
+<tbody><tr th:each="item : ${reconciliations.content}">
+<td class="text-nowrap" th:text="${#temporals.format(item.createdAt, 'dd MMM yyyy HH:mm')}">Date</td>
+<td><a class="fw-semibold text-decoration-none" th:href="@{/inventory/reconciliations/{id}(id=${item.id})}" th:text="${item.book.title}">Book title</a><div class="small text-secondary" th:text="${'ISBN ' + item.book.isbn}">ISBN</div></td>
+<td th:text="${item.availableAtCount}">0</td><td th:text="${item.countedAvailable}">0</td>
+<td th:classappend="${item.variance < 0 ? 'text-danger' : (item.variance > 0 ? 'text-success' : 'text-secondary')}" class="fw-semibold" th:text="${item.variance > 0 ? '+' + item.variance : item.variance}">0</td>
+<td><span class="badge" th:classappend="${item.status.name() == 'APPROVED' ? 'text-bg-success' : (item.status.name() == 'REJECTED' ? 'text-bg-danger' : (item.status.name() == 'SUBMITTED' ? 'text-bg-warning' : 'text-bg-secondary'))}" th:text="${item.status}">DRAFT</span></td>
+<td th:text="${item.createdBy}">Staff</td>
+<td><a class="btn btn-sm btn-outline-primary" th:href="@{/inventory/reconciliations/{id}(id=${item.id})}">Review</a></td>
+</tr></tbody></table></div>
+<div th:if="${!reconciliations.hasContent()}" class="text-center py-5"><h3 class="h6">No reconciliations recorded</h3><p class="small text-secondary mb-0">Start a reconciliation when a physical shelf count differs from the recorded available stock.</p></div>
+<nav th:if="${reconciliations.totalPages > 1}" class="d-flex justify-content-between align-items-center mt-3">
+<span class="small text-secondary" th:text="${'Page ' + (reconciliations.number + 1) + ' of ' + reconciliations.totalPages}">Page 1</span>
+<div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" th:if="${reconciliations.hasPrevious()}" th:href="@{/inventory/reconciliations(page=${reconciliations.number - 1},size=${pageSize})}">Previous</a><a class="btn btn-sm btn-outline-secondary" th:if="${reconciliations.hasNext()}" th:href="@{/inventory/reconciliations(page=${reconciliations.number + 1},size=${pageSize})}">Next</a></div></nav>
+</div></div></main>
+<script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script><div th:replace="~{fragments/shell :: footer}"></div></body></html>
