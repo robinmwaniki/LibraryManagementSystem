@@ -42,7 +42,7 @@ public class DevelopmentSampleDataSeeder implements ApplicationRunner {
             new BookSeed("Clean Architecture", "Robert C. Martin", "9780134494166", "Prentice Hall", 2017, "Software Engineering", 2, "A-01-05"),
             new BookSeed("Introduction to Algorithms", "Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest and Clifford Stein", "9780262033848", "MIT Press", 2009, "Computer Science", 2, "A-02-01"),
             new BookSeed("Head First Design Patterns", "Eric Freeman and Elisabeth Robson", "9780596007126", "O'Reilly Media", 2004, "Software Engineering", 2, "A-02-02"),
-            new BookSeed("Learning Python", "Mark Lutz", "9781491950296", "O'Reilly Media", 2013, "Programming", 3, "A-02-03"),
+            new BookSeed("Learning Python", "Mark Lutz", "9781449355739", "O'Reilly Media", 2013, "Programming", 3, "A-02-03"),
             new BookSeed("Sapiens", "Yuval Noah Harari", "9780062316097", "Harper", 2015, "History", 2, "B-01-01"),
             new BookSeed("The Great Gatsby", "F. Scott Fitzgerald", "9780743273565", "Scribner", 2004, "Fiction", 3, "B-01-02")
     );
