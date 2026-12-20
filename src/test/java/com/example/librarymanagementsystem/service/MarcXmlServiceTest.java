@@ -62,7 +62,7 @@ class MarcXmlServiceTest {
         String duplicate = XML.replace("</collection>",
                 XML.substring(XML.indexOf("<record>"), XML.indexOf("</record>") + 9) + "</collection>");
         assertThrows(IllegalArgumentException.class, () -> service.importCollection(file(duplicate)));
-        verify(repository, never()).saveAll(anyList());
+        verify(repository, never()).saveAll(any(Iterable.class));
     }
 
     @Test
