@@ -4,6 +4,8 @@ import com.example.librarymanagementsystem.exception.ResourceNotFoundException;
 import com.example.librarymanagementsystem.model.*;
 import com.example.librarymanagementsystem.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
@@ -69,8 +71,8 @@ public class FineLedgerService {
 
     @Transactional(readOnly = true)
     public BigDecimal outstandingForMember(Long memberId) {
-        BigDecimal assessed = borrowingRepository.findByMemberId(memberId).stream()
-                .map(this::assessed).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Double assessedAmount = borrowingRepository.sumAssessedFinesByMemberId(memberId);
+        BigDecimal assessed = assessedAmount == null ? BigDecimal.ZERO : BigDecimal.valueOf(assessedAmount);
         BigDecimal adjustments = adjustmentRepository.sumByMemberId(memberId);
         BigDecimal payments = paymentRepository.sumByMemberId(memberId);
         return assessed.add(adjustments).subtract(payments).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
@@ -88,6 +90,16 @@ public class FineLedgerService {
         if (!borrowingRepository.existsById(borrowingId))
             throw new ResourceNotFoundException("Borrowing record not found");
         return adjustmentRepository.findByBorrowingIdOrderByAdjustedAtAscIdAsc(borrowingId);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<FinePayment> paymentHistoryForMember(Long memberId, Pageable pageable) {
+        return paymentRepository.findMemberHistory(memberId, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<FineAdjustment> adjustmentHistoryForMember(Long memberId, Pageable pageable) {
+        return adjustmentRepository.findMemberHistory(memberId, pageable);
     }
 
     private BorrowingRecord lockLoan(Long id) {
