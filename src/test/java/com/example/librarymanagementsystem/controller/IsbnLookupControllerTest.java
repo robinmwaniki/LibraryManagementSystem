@@ -20,7 +20,7 @@ class IsbnLookupControllerTest {
     private static final String ISBN = "9780134685991";
     private static final String BOOK_URL = "https://openlibrary.org/isbn/" + ISBN + ".json";
     private static final String AUTHOR_URL = "https://openlibrary.org/authors/OL123A.json";
-    private static final String GOOGLE_URL = "https://www.googleapis.com/books/v1/volumes?q=isbn%3A" + ISBN + "&maxResults=1";
+    private static final String GOOGLE_URL = "https://www.googleapis.com/books/v1/volumes?q=isbn:" + ISBN + "&maxResults=1";
 
     @Test
     void disabledLookupDoesNotCallExternalProvider() {
