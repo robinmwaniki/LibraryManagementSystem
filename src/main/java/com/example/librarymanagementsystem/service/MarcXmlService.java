@@ -48,10 +48,17 @@ public class MarcXmlService {
         Set<String> seen = new HashSet<>();
         for (MarcRecord record : records) {
             String control = record.getRecordControlNumber();
-            if (!seen.add(control) || marcRecordRepository.existsByRecordControlNumber(control)) {
-                throw new IllegalArgumentException("Duplicate MARC control number: " + control
+            if (!seen.add(control)) {
+                throw new IllegalArgumentException("Duplicate MARC control number in upload: " + control
                         + ". No records were imported.");
             }
+        }
+        Set<String> existing = records.isEmpty() ? Set.of()
+                : marcRecordRepository.findByRecordControlNumberIn(seen).stream()
+                        .map(MarcRecord::getRecordControlNumber).collect(java.util.stream.Collectors.toSet());
+        if (!existing.isEmpty()) {
+            throw new IllegalArgumentException("MARC control number already exists in catalogue: "
+                    + existing.iterator().next() + ". No records were imported.");
         }
 
         marcRecordRepository.saveAll(records);
