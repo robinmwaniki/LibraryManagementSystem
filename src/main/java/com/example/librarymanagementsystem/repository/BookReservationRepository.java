@@ -5,6 +5,8 @@ import com.example.librarymanagementsystem.model.BookReservation.ReservationStat
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -18,11 +20,37 @@ public interface BookReservationRepository extends JpaRepository<BookReservation
 
     long countByStatus(ReservationStatus status);
 
+    long countByMemberId(Long memberId);
+
     List<BookReservation> findByBookIdAndStatusOrderByCreatedAtAscIdAsc(Long bookId, ReservationStatus status);
 
     List<BookReservation> findByMemberIdOrderByCreatedAtDesc(Long memberId);
 
+    Page<BookReservation> findByMemberIdOrderByCreatedAtDescIdDesc(Long memberId, Pageable pageable);
+
     List<BookReservation> findAllByOrderByCreatedAtAscIdAsc();
+
+    Page<BookReservation> findAllByOrderByCreatedAtAscIdAsc(Pageable pageable);
+
+    interface QueuePositionProjection {
+        Long getReservationId();
+        Integer getQueuePosition();
+    }
+
+    @Query(value = """
+            WITH waiting_queue AS (
+                SELECT id, ROW_NUMBER() OVER (
+                    PARTITION BY book_id ORDER BY created_at ASC, id ASC
+                ) AS queue_position
+                FROM book_reservations
+                WHERE status = 'WAITING'
+            )
+            SELECT id AS reservationId, queue_position AS queuePosition
+            FROM waiting_queue
+            WHERE id IN (:reservationIds)
+            """, nativeQuery = true)
+    List<QueuePositionProjection> findWaitingQueuePositions(
+            @Param("reservationIds") List<Long> reservationIds);
 
     List<BookReservation> findByBookIdOrderByCreatedAtAscIdAsc(Long bookId);
 

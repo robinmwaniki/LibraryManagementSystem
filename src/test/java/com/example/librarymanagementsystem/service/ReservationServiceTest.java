@@ -171,9 +171,8 @@ class ReservationServiceTest {
         settings.setLoanPeriodDays(14);
 
         when(reservationRepository.findByBookIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(first, second, third));
-        when(reservationRepository.countWaitingReservationsAhead(1L, ReservationStatus.WAITING, requestedAt, 41L)).thenReturn(0L);
-        when(reservationRepository.countWaitingReservationsAhead(1L, ReservationStatus.WAITING, requestedAt, 42L)).thenReturn(1L);
-        when(reservationRepository.countWaitingReservationsAhead(1L, ReservationStatus.WAITING, requestedAt, 43L)).thenReturn(2L);
+        when(reservationRepository.findWaitingQueuePositions(List.of(41L, 42L, 43L))).thenReturn(List.of(
+                queuePosition(41L, 1), queuePosition(42L, 2), queuePosition(43L, 3)));
         when(borrowingRepository.findOutstandingDueDatesForBook(1L)).thenReturn(List.of(nextDue, secondDue));
         when(librarySettingsService.getSettings()).thenReturn(settings);
 
@@ -185,6 +184,8 @@ class ReservationServiceTest {
         assertEquals(nextDue, queue.get(0).getEstimatedAvailabilityAt());
         assertEquals(secondDue, queue.get(1).getEstimatedAvailabilityAt());
         assertEquals(secondDue.plusDays(14), queue.get(2).getEstimatedAvailabilityAt());
+        verify(reservationRepository, times(1)).findWaitingQueuePositions(List.of(41L, 42L, 43L));
+        verify(reservationRepository, never()).countWaitingReservationsAhead(anyLong(), any(), any(), anyLong());
     }
 
     @Test
@@ -192,8 +193,8 @@ class ReservationServiceTest {
         Book book = book(1L, 0);
         BookReservation waiting = reservation(51L, book, member(6L), ReservationStatus.WAITING);
         when(reservationRepository.findByBookIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(waiting));
-        when(reservationRepository.countWaitingReservationsAhead(1L, ReservationStatus.WAITING,
-                waiting.getCreatedAt(), waiting.getId())).thenReturn(0L);
+        when(reservationRepository.findWaitingQueuePositions(List.of(51L)))
+                .thenReturn(List.of(queuePosition(51L, 1)));
         when(borrowingRepository.findOutstandingDueDatesForBook(1L)).thenReturn(List.of());
         LibrarySettings settings = new LibrarySettings();
         settings.setLoanPeriodDays(14);
@@ -204,6 +205,16 @@ class ReservationServiceTest {
         assertEquals(1, result.getQueuePosition());
         assertNull(result.getEstimatedAvailabilityAt());
     }
+    private BookReservationRepository.QueuePositionProjection queuePosition(Long reservationId, int position) {
+        return new QueuePositionRow(reservationId, position);
+    }
+
+    private record QueuePositionRow(Long reservationId, Integer queuePosition)
+            implements BookReservationRepository.QueuePositionProjection {
+        @Override public Long getReservationId() { return reservationId; }
+        @Override public Integer getQueuePosition() { return queuePosition; }
+    }
+
     private Book book(Long id, int available) {
         Book book = new Book();
         book.setId(id);

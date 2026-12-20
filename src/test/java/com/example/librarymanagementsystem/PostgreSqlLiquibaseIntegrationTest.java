@@ -327,6 +327,46 @@ class PostgreSqlLiquibaseIntegrationTest {
     }
 
     @Test
+    void reservationQueuePositionsAreBatchedFifoAndReservationListsArePagedInPostgreSql() {
+        Book book = createBook("Batched Reservation Queue", 1, 0);
+        Member member = createMember("batched.queue");
+        java.time.LocalDateTime sameTimestamp = java.time.LocalDateTime.now().minusHours(1);
+
+        List<BookReservation> reservations = java.util.stream.IntStream.rangeClosed(1, 3).mapToObj(index -> {
+            BookReservation reservation = new BookReservation();
+            reservation.setBook(book);
+            reservation.setMember(member);
+            reservation.setStatus(BookReservation.ReservationStatus.WAITING);
+            reservation.setCreatedAt(sameTimestamp);
+            return reservation;
+        }).toList();
+        List<BookReservation> saved = reservationRepository.saveAllAndFlush(reservations);
+
+        List<BookReservationRepository.QueuePositionProjection> positions =
+                reservationRepository.findWaitingQueuePositions(
+                        saved.stream().map(BookReservation::getId).toList());
+        java.util.Map<Long, Integer> positionById = positions.stream().collect(
+                java.util.stream.Collectors.toMap(
+                        BookReservationRepository.QueuePositionProjection::getReservationId,
+                        BookReservationRepository.QueuePositionProjection::getQueuePosition));
+
+        assertThat(positionById).containsEntry(saved.get(0).getId(), 1)
+                .containsEntry(saved.get(1).getId(), 2)
+                .containsEntry(saved.get(2).getId(), 3);
+
+        Page<BookReservation> memberPage = reservationRepository
+                .findByMemberIdOrderByCreatedAtDescIdDesc(member.getId(), PageRequest.of(0, 1));
+        assertThat(memberPage.getContent()).hasSize(1);
+        assertThat(memberPage.getTotalElements()).isEqualTo(3);
+        assertThat(memberPage.getTotalPages()).isEqualTo(3);
+
+        Page<BookReservation> staffPage = reservationRepository
+                .findAllByOrderByCreatedAtAscIdAsc(PageRequest.of(0, 2));
+        assertThat(staffPage.getContent()).hasSize(2);
+        assertThat(staffPage.getTotalElements()).isGreaterThanOrEqualTo(3);
+    }
+
+    @Test
     void reservationQueuePersistsFifoOrderAndExpiredReadyReservations() {
         Book book = new Book();
         book.setTitle("Reservation Queue Integration");
