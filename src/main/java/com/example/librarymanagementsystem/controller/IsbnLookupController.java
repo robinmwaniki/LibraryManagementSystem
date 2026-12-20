@@ -42,7 +42,11 @@ public class IsbnLookupController {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(readTimeout);
-        this.client = builder.baseUrl(baseUrl).requestFactory(requestFactory).build();
+        this(builder.baseUrl(baseUrl).requestFactory(requestFactory).build(), enabled);
+    }
+
+    IsbnLookupController(RestClient client, boolean enabled) {
+        this.client = client;
         this.enabled = enabled;
     }
 
