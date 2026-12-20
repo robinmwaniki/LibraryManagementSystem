@@ -1,6 +1,7 @@
 package com.example.librarymanagementsystem.model;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -13,7 +14,7 @@ import java.time.LocalDateTime;
 public class SerialIssue {
  public enum Status { EXPECTED, RECEIVED, MISSING, CLAIMED }
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
- @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="subscription_id",nullable=false) private SerialSubscription subscription;
+ @JsonIgnore @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="subscription_id",nullable=false) private SerialSubscription subscription;
  @Column(name="issue_number",nullable=false,length=80) private String issueNumber;
  @Column(name="expected_date",nullable=false) private LocalDate expectedDate;
  @Column(name="received_date") private LocalDate receivedDate;
