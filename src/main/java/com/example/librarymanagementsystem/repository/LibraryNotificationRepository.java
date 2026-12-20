@@ -2,9 +2,11 @@ package com.example.librarymanagementsystem.repository;
 
 import com.example.librarymanagementsystem.model.LibraryNotification;
 import com.example.librarymanagementsystem.model.LibraryNotification.EmailStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -26,6 +28,7 @@ public interface LibraryNotificationRepository extends JpaRepository<LibraryNoti
 
     long countByInAppVisibleTrueAndReadAtIsNull();
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT n FROM LibraryNotification n
         JOIN FETCH n.borrowing b
@@ -42,7 +45,7 @@ public interface LibraryNotificationRepository extends JpaRepository<LibraryNoti
             @Param("maxAttempts") int maxAttempts,
             Pageable pageable);
 
-
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT n FROM LibraryNotification n
         JOIN FETCH n.borrowing b
