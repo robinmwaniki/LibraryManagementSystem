@@ -156,6 +156,27 @@ class ReservationServiceTest {
     }
 
     @Test
+    void collectionRejectsExpiredHoldAndDoesNotCreateLoan() {
+        Book book = book(1L, 0);
+        BookReservation expired = reservation(32L, book, member(2L), ReservationStatus.READY);
+        expired.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+        when(reservationRepository.findById(32L)).thenReturn(Optional.of(expired));
+        when(reservationRepository.findByIdForUpdate(32L)).thenReturn(Optional.of(expired));
+        when(reservationRepository.findExpiredReadyReservationsForBook(eq(1L), eq(ReservationStatus.READY),
+                any(LocalDateTime.class))).thenReturn(List.of(expired));
+        when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
+        when(reservationRepository.findByBookIdAndStatusOrderByCreatedAtAscIdAsc(1L, ReservationStatus.WAITING))
+                .thenReturn(List.of());
+        when(reservationRepository.save(any(BookReservation.class))).thenAnswer(i -> i.getArgument(0));
+
+        assertThrows(IllegalStateException.class, () -> reservationService.collectReservation(32L));
+
+        assertEquals(ReservationStatus.EXPIRED, expired.getStatus());
+        verify(borrowingRepository, never()).save(any(BorrowingRecord.class));
+        verify(reservationRepository).save(expired);
+    }
+
+    @Test
     void queueDetailsExposeStableFifoPositionsAndEstimatedAvailability() {
         Book book = book(1L, 0);
         LocalDateTime requestedAt = LocalDateTime.now().minusHours(2);
