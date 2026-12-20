@@ -2,31 +2,98 @@ package com.example.librarymanagementsystem.controller;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.ExpectedCount.once;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class IsbnLookupControllerTest {
 
+    private static final String ISBN = "9780134685991";
+    private static final String BOOK_URL = "https://openlibrary.org/isbn/" + ISBN + ".json";
+    private static final String AUTHOR_URL = "https://openlibrary.org/authors/OL123A.json";
+
     @Test
     void disabledLookupDoesNotCallExternalProvider() {
-        IsbnLookupController controller = new IsbnLookupController(
-                RestClient.builder(), false, "https://openlibrary.org",
-                Duration.ofSeconds(1), Duration.ofSeconds(1));
+        IsbnLookupController controller = controller(RestClient.builder(), false);
 
-        assertThat(controller.lookup("9780134685991").getStatusCode())
+        assertThat(controller.lookup(ISBN).getStatusCode())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     @Test
     void invalidIsbnIsRejectedBeforeProviderCall() {
-        IsbnLookupController controller = new IsbnLookupController(
-                RestClient.builder(), true, "https://openlibrary.org",
-                Duration.ofSeconds(1), Duration.ofSeconds(1));
+        IsbnLookupController controller = controller(RestClient.builder(), true);
 
         assertThat(controller.lookup("not-an-isbn").getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void successfulLookupIsCachedAndDoesNotRepeatProviderRequests() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://openlibrary.org");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(once(), requestTo(BOOK_URL))
+                .andRespond(withSuccess("""
+                        {"title":"Effective Java","publishers":["Addison-Wesley"],
+                         "publish_date":"2018","authors":[{"key":"/authors/OL123A"}]}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo(AUTHOR_URL))
+                .andRespond(withSuccess("{\"name\":\"Joshua Bloch\"}", MediaType.APPLICATION_JSON));
+        IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
+
+        Map<?, ?> first = (Map<?, ?>) controller.lookup(ISBN).getBody();
+        Map<?, ?> second = (Map<?, ?>) controller.lookup(ISBN).getBody();
+
+        assertThat(first).containsEntry("title", "Effective Java")
+                .containsEntry("author", "Joshua Bloch")
+                .containsEntry("publicationYear", "2018");
+        assertThat(second).isEqualTo(first);
+        server.verify();
+    }
+
+    @Test
+    void optionalAuthorFailureDoesNotDiscardBookMetadata() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://openlibrary.org");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(once(), requestTo(BOOK_URL))
+                .andRespond(withSuccess("""
+                        {"title":"Effective Java","authors":[{"key":"/authors/OL123A"}]}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo(AUTHOR_URL)).andRespond(withServerError());
+        IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
+
+        Map<?, ?> result = (Map<?, ?>) controller.lookup(ISBN).getBody();
+
+        assertThat(controller.lookup(ISBN).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(result).containsEntry("title", "Effective Java").containsEntry("author", "");
+        server.verify();
+    }
+
+    @Test
+    void providerFieldsAreBoundedBeforeReturningMetadata() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://openlibrary.org");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        String longTitle = "T".repeat(350);
+        server.expect(once(), requestTo(BOOK_URL))
+                .andRespond(withSuccess("{\"title\":\"" + longTitle + "\"}", MediaType.APPLICATION_JSON));
+        IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
+
+        Map<?, ?> result = (Map<?, ?>) controller.lookup(ISBN).getBody();
+
+        assertThat(((String) result.get("title"))).hasSize(300);
+        server.verify();
+    }
+
+    private IsbnLookupController controller(RestClient.Builder builder, boolean enabled) {
+        return new IsbnLookupController(builder.baseUrl("https://openlibrary.org").build(), enabled);
     }
 }
