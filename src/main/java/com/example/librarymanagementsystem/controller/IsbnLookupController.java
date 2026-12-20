@@ -83,7 +83,7 @@ public class IsbnLookupController {
         String title = bounded(book.get("title"), TITLE_LIMIT);
         String date = bounded(book.get("publish_date"), 64);
         Matcher yearMatcher = YEAR.matcher(date);
-        String year = yearMatcher.find() ? yearMatcher.group(1) : "";
+        Object year = yearMatcher.find() ? Integer.valueOf(yearMatcher.group(1)) : "";
 
         return Optional.of(Map.of("isbn", isbn, "title", title, "author", author,
                 "publisher", publisher, "publicationYear", year));
