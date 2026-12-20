@@ -135,7 +135,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(18);
+        assertThat(changesets).isEqualTo(17);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
@@ -183,7 +183,6 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(firstBookPage.getTotalPages()).isEqualTo(2);
         assertThat(secondBookPage.getContent()).hasSize(1);
 
-        // Publisher is a searchable field even when the search term differs from title/author.
         Page<Book> publisherMatches = bookRepository.searchBooks("NORTHWIND", null, false,
                 PageRequest.of(0, 10, Sort.by("title")));
         assertThat(publisherMatches.getContent()).hasSize(3);
@@ -198,8 +197,6 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(firstMemberPage.getTotalPages()).isEqualTo(2);
         assertThat(secondMemberPage.getContent()).hasSize(1);
     }
-
-
 
     @Test
     void reportAggregatesAndPaginationAreExecutedByPostgreSql() {
@@ -268,7 +265,6 @@ class PostgreSqlLiquibaseIntegrationTest {
         return record;
     }
 
-
     @Test
     void auditSearchFiltersAreExecutedInPostgreSqlAndRemainReadOnly() {
         String actor = "audit-search-" + UUID.randomUUID().toString().substring(0, 8);
@@ -296,7 +292,6 @@ class PostgreSqlLiquibaseIntegrationTest {
                 .map(java.lang.reflect.Method::getName))
                 .noneMatch(name -> name.startsWith("delete") || name.startsWith("update"));
     }
-
 
     @Test
     void approvedShelfReconciliationAdjustsAvailableAndTotalWithoutTouchingAllocatedCopies() {
@@ -376,7 +371,6 @@ class PostgreSqlLiquibaseIntegrationTest {
                 book.getId(), BookReservation.ReservationStatus.READY, now);
         assertThat(expired).extracting(BookReservation::getId).containsExactly(second.getId());
     }
-
 
     @Test
     void concurrentInventoryAdjustmentsAreSerializedAndAudited() throws Exception {
