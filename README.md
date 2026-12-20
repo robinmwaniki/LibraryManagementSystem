@@ -215,7 +215,17 @@ Concurrent conflicts are intentionally rejected with a domain conflict/validatio
 
 Administrators can enable or disable email, SMS, and in-app reminders in **Settings → Notification channels**. A channel is delivered only when it is enabled globally and the member has opted in. SMS opt-in defaults to off; email and in-app preferences retain their existing defaults. Opt-outs are checked again before a queued delivery is retried.
 
-Email uses the configured Spring Mail/SMTP connection. SMTP credentials must be supplied through deployment environment variables, not committed to the repository.
+Email uses the configured Spring Mail/SMTP connection. To enable scheduled reminders on Render or another deployment, configure these environment variables:
+
+- `LIBRARY_NOTIFICATIONS_ENABLED=true` — enables the reminder and retry schedulers.
+- `MAIL_HOST` — SMTP server hostname (for example, your email provider's SMTP host).
+- `MAIL_PORT=587` — SMTP submission port using STARTTLS.
+- `MAIL_USERNAME` — SMTP account username.
+- `MAIL_PASSWORD` — SMTP password or provider-issued app password; store it as a secret.
+- `MAIL_FROM` — optional sender address; defaults to `MAIL_USERNAME` when omitted.
+- `LIBRARY_NOTIFICATIONS_FROM` is not required; the application reads the sender from `MAIL_FROM`.
+
+The library-wide email channel must also be enabled in **Settings → Notification channels**, and each member must have email reminders enabled. SMTP settings alone do not override those preferences. Keep `LIBRARY_NOTIFICATIONS_ENABLED=false` until valid SMTP credentials and sender details are configured. The scheduler is disabled by default. Never commit SMTP credentials or app passwords to Git.
 
 SMS uses a generic HTTPS bearer-token JSON adapter. Configure these environment variables when an SMS provider is available:
 
