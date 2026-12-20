@@ -10,6 +10,7 @@ import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BookReservationRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,7 +32,11 @@ class ReservationServiceTest {
     @Mock private MemberRepository memberRepository;
     @Mock private BorrowingRepository borrowingRepository;
     @Mock private LibrarySettingsService librarySettingsService;
+    @Mock private AuditService auditService;
     @InjectMocks private ReservationService reservationService;
+
+    @BeforeEach
+    void injectAuditService() { reservationService.setAuditService(auditService); }
 
     @Test
     void reservesAvailableCopyImmediatelyAndHoldsInventory() {
@@ -136,7 +141,7 @@ class ReservationServiceTest {
         when(memberRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(member));
         when(borrowingRepository.countActiveBorrowingsByMemberId(2L)).thenReturn(0L);
         when(librarySettingsService.getSettings()).thenReturn(settings);
-        when(borrowingRepository.save(any(BorrowingRecord.class))).thenAnswer(i -> i.getArgument(0));
+        when(borrowingRepository.save(any(BorrowingRecord.class))).thenAnswer(i -> { BorrowingRecord loan = i.getArgument(0); loan.setId(99L); return loan; });
         when(reservationRepository.save(any(BookReservation.class))).thenAnswer(i -> i.getArgument(0));
 
         BookReservation collected = reservationService.collectReservation(31L);
@@ -146,6 +151,8 @@ class ReservationServiceTest {
                 loan.getBook().getId().equals(1L)
                         && loan.getMember().getId().equals(2L)
                         && loan.getDueDate().isAfter(loan.getBorrowDate())));
+        verify(auditService).record(eq("RESERVATION_COLLECTED"), eq("BORROWING"), eq(99L),
+                isNull(), contains("reservationId=31,bookId=1,memberId=2,dueDate="));
     }
 
     @Test
