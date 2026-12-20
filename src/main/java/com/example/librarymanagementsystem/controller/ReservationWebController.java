@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.controller;
 import com.example.librarymanagementsystem.service.ReservationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -14,8 +15,9 @@ public class ReservationWebController {
     private final ReservationService reservationService;
 
     @GetMapping
-    public String listReservations(Model model) {
-        model.addAttribute("reservations", reservationService.getAllReservations());
+    public String listReservations(Model model, @RequestParam(defaultValue = "0") int page) {
+        model.addAttribute("reservations", reservationService.getAllReservations(
+                PageRequest.of(Math.max(0, page), 20)));
         return "reservations/list";
     }
 
