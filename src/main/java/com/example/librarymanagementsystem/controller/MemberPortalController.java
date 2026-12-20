@@ -21,7 +21,9 @@ public class MemberPortalController {
   Member m=current(auth); var loans=borrowings.findByMemberId(m.getId()).stream().sorted(java.util.Comparator.comparing(x->x.getBorrowDate(),java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder()))).toList();
   model.addAttribute("member",m); model.addAttribute("loans",loans);
   model.addAttribute("activeLoans",loans.stream().filter(x->x.getStatus().name().equals("BORROWED")).toList());
-  model.addAttribute("reservations",reservations.getMemberReservations(m.getId()));
+  model.addAttribute("reservations", reservations.getMemberReservations(m.getId(),
+          org.springframework.data.domain.PageRequest.of(0, 5)));
+  model.addAttribute("reservationCount", reservations.countMemberReservations(m.getId()));
   model.addAttribute("unreadNotificationCount",reminders.getMemberUnreadCount(m));
   model.addAttribute("outstandingBalance",fines.outstandingForMember(m.getId()));
   model.addAttribute("finePayments",loans.stream().flatMap(loan->fines.paymentHistory(loan.getId()).stream()).toList());
