@@ -228,4 +228,65 @@ class SecurityIntegrationTest {
                         .with(SecurityMockMvcRequestPostProcessors.httpBasic("test-admin", "test-password")))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void digitalTitleCatalogueAllowsMemberReadButRestrictsManagementToStaff() throws Exception {
+        String suffix = java.util.UUID.randomUUID().toString().substring(0, 8);
+        Member member = new Member();
+        member.setFirstName("Digital");
+        member.setLastName("Reader");
+        member.setEmail("digital.reader." + suffix + "@example.test");
+        member.setPhone("+254700000201");
+        member = memberRepository.saveAndFlush(member);
+
+        String memberUsername = "digital-member-" + suffix;
+        SecurityContextHolder.getContext().setAuthentication(
+                new TestingAuthenticationToken("test-admin", "test-password", "ROLE_ADMIN"));
+        try {
+            libraryUserService.createMemberAccount(member.getId(), memberUsername,
+                    "digital-member-password-123", "test-admin");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        String request = """
+                {
+                  "title": "Rights-cleared catalogue test",
+                  "author": "Test Author",
+                  "description": "Bibliographic metadata only.",
+                  "language": "en",
+                  "format": "PDF",
+                  "rightsStatus": "PUBLIC_DOMAIN",
+                  "rightsEvidenceUrl": "https://rights.example.org/record/test-1"
+                }
+                """;
+
+        var memberAuth = SecurityMockMvcRequestPostProcessors.httpBasic(
+                memberUsername, "digital-member-password-123");
+        mockMvc.perform(get("/api/digital-titles").with(memberAuth)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/digital-titles")
+                        .with(memberAuth)
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isForbidden());
+
+        String librarianUsername = "digital-librarian-" + suffix;
+        libraryUserService.create(librarianUsername, "digital-librarian-password-123",
+                LibraryUser.Role.LIBRARIAN);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/digital-titles")
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic(
+                                librarianUsername, "digital-librarian-password-123"))
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("Rights-cleared catalogue test"));
+    }
+
 }
