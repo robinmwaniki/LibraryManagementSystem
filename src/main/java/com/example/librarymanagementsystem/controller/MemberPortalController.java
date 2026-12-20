@@ -27,7 +27,8 @@ public class MemberPortalController {
   model.addAttribute("member",m);
   model.addAttribute("activeLoans",activeLoans);
   model.addAttribute("activeLoanCount",borrowings.countActiveBorrowingsByMemberId(m.getId()));
-  model.addAttribute("reservations",reservations.getMemberReservations(m.getId(), PageRequest.of(0, 5)));\n  model.addAttribute("reservationCount",reservations.countMemberReservations(m.getId()));
+  model.addAttribute("reservations",reservations.getMemberReservations(m.getId(), PageRequest.of(0, 5)));
+  model.addAttribute("reservationCount",reservations.countMemberReservations(m.getId()));
   model.addAttribute("unreadNotificationCount",reminders.getMemberUnreadCount(m));
   model.addAttribute("outstandingBalance",fines.outstandingForMember(m.getId()));
   model.addAttribute("finePayments",fines.paymentHistoryForMember(m.getId(),
