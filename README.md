@@ -225,3 +225,24 @@ SMS uses a generic HTTPS bearer-token JSON adapter. Configure these environment 
 - `LIBRARY_NOTIFICATIONS_SMS_SENDER_ID=<approved-sender-id>`
 
 The endpoint contract is `POST` JSON with `to`, `from`, and `message` fields and must return a successful 2xx response. Keep the API key in the deployment secret store. The application records separate email and SMS statuses, attempt counts, timestamps, and last errors; failed channels are retried independently up to the configured attempt limit and retry interval. A missing SMS provider does not block in-app or email delivery.
+
+
+## Controlled online sample-data seeding
+
+Sample books and fictitious JSONPlaceholder member records are disabled by default outside the
+development profile. For a one-time test-data load into a non-production or explicitly approved
+online test database, set both deployment environment variables:
+
+- `LIBRARY_SAMPLE_DATA_ENABLED=true`
+- `LIBRARY_SAMPLE_DATA_ALLOW_PRODUCTION=true`
+
+The second flag is an explicit safeguard: outside the `dev` profile, the seeder does nothing
+unless both flags are true. The operation is additive and idempotent: existing ISBNs and member
+emails are skipped, and no existing records are updated or deleted. Imported members do not
+receive login accounts or passwords; email and SMS reminders are disabled for them.
+
+**Important:** These flags cause the seed to run at application startup. Enable them for one
+deployment only, verify the application logs report the inserted/skipped counts, then immediately
+remove both flags and allow the follow-up deployment to complete. Do not leave them enabled for
+routine restarts. Never combine this with a production database unless the owner has explicitly
+approved the data insertion.
