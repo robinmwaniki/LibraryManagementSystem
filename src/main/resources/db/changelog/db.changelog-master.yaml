@@ -571,3 +571,40 @@ databaseChangeLog:
             columns:
               - column: { name: status }
               - column: { name: expected_date }
+  - changeSet:
+      id: 020-create-digital-title-catalogue
+      author: robinmwaniki
+      changes:
+        - createTable:
+            tableName: digital_titles
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_digital_titles, nullable: false } }
+              - column: { name: book_id, type: BIGINT, constraints: { nullable: true, foreignKeyName: fk_digital_titles_book, references: books(id) } }
+              - column: { name: title, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: author, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: description, type: VARCHAR(3000) }
+              - column: { name: language, type: VARCHAR(16) }
+              - column: { name: format, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: rights_status, type: VARCHAR(24), constraints: { nullable: false } }
+              - column: { name: rights_evidence_url, type: VARCHAR(1000) }
+              - column: { name: external_url, type: VARCHAR(1000) }
+              - column: { name: active, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: updated_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE digital_titles ADD CONSTRAINT ck_digital_title_format CHECK (format IN ('PDF','EPUB','EXTERNAL_LINK'))
+        - sql:
+            sql: ALTER TABLE digital_titles ADD CONSTRAINT ck_digital_title_rights CHECK (rights_status IN ('PUBLIC_DOMAIN','OPEN_ACCESS','LIBRARY_LICENSED','LIBRARY_OWNED','LINK_ONLY'))
+        - sql:
+            sql: ALTER TABLE digital_titles ADD CONSTRAINT ck_digital_title_link_rights CHECK ((format = 'EXTERNAL_LINK' AND rights_status = 'LINK_ONLY' AND external_url IS NOT NULL) OR (format IN ('PDF','EPUB') AND rights_status <> 'LINK_ONLY' AND external_url IS NULL))
+        - createIndex:
+            tableName: digital_titles
+            indexName: idx_digital_titles_active_title
+            columns:
+              - column: { name: active }
+              - column: { name: title }
+        - createIndex:
+            tableName: digital_titles
+            indexName: idx_digital_titles_book
+            columns:
+              - column: { name: book_id }

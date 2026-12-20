@@ -1,0 +1,20 @@
+package com.example.librarymanagementsystem.repository;
+
+import com.example.librarymanagementsystem.model.DigitalTitle;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface DigitalTitleRepository extends JpaRepository<DigitalTitle, Long> {
+    @Query("""
+        SELECT d FROM DigitalTitle d
+        WHERE d.active = true
+          AND (:term IS NULL OR :term = ''
+               OR LOWER(d.title) LIKE LOWER(CONCAT('%', :term, '%'))
+               OR LOWER(d.author) LIKE LOWER(CONCAT('%', :term, '%'))
+               OR LOWER(COALESCE(d.description, '')) LIKE LOWER(CONCAT('%', :term, '%')))
+        """)
+    Page<DigitalTitle> searchActive(@Param("term") String term, Pageable pageable);
+}
