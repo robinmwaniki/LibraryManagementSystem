@@ -29,6 +29,7 @@ public class IsbnLookupController {
     private static final int PUBLISHER_LIMIT = 200;
 
     private final RestClient client;
+    private final RestClient googleBooksClient;
     private final boolean enabled;
     private final Cache<String, Optional<Map<String, Object>>> cache = Caffeine.newBuilder()
             .maximumSize(10_000)
@@ -39,9 +40,11 @@ public class IsbnLookupController {
     public IsbnLookupController(RestClient.Builder builder,
             @Value("${library.isbn.lookup.enabled:true}") boolean enabled,
             @Value("${library.isbn.lookup.base-url:https://openlibrary.org}") String baseUrl,
+            @Value("${library.isbn.lookup.google-books-base-url:https://www.googleapis.com/books/v1}") String googleBooksBaseUrl,
             @Value("${library.isbn.lookup.connect-timeout:3s}") Duration connectTimeout,
             @Value("${library.isbn.lookup.read-timeout:5s}") Duration readTimeout) {
-        this(createClient(builder, baseUrl, connectTimeout, readTimeout), enabled);
+        this(createClient(builder, baseUrl, connectTimeout, readTimeout),
+                createClient(builder, googleBooksBaseUrl, connectTimeout, readTimeout), enabled);
     }
 
     private static RestClient createClient(RestClient.Builder builder, String baseUrl,
@@ -49,11 +52,16 @@ public class IsbnLookupController {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(readTimeout);
-        return builder.baseUrl(baseUrl).requestFactory(requestFactory).build();
+        return builder.clone().baseUrl(baseUrl).requestFactory(requestFactory).build();
     }
 
     IsbnLookupController(RestClient client, boolean enabled) {
+        this(client, RestClient.builder().baseUrl("https://www.googleapis.com/books/v1").build(), enabled);
+    }
+
+    IsbnLookupController(RestClient client, RestClient googleBooksClient, boolean enabled) {
         this.client = client;
+        this.googleBooksClient = googleBooksClient;
         this.enabled = enabled;
     }
 
@@ -69,31 +77,62 @@ public class IsbnLookupController {
         }
 
         try {
-            Optional<Map<String, Object>> cached = cache.get(isbn, key -> fetchBook(key));
+            Optional<Map<String, Object>> cached = cache.get(isbn, this::fetchBook);
             if (cached == null || cached.isEmpty()) return ResponseEntity.notFound().build();
             return ResponseEntity.ok(cached.get());
-        } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == 404) return ResponseEntity.notFound().build();
-            return providerUnavailable();
         } catch (RuntimeException ex) {
             return providerUnavailable();
         }
     }
 
     private Optional<Map<String, Object>> fetchBook(String isbn) {
-        Map<String, Object> book = client.get().uri("/isbn/{isbn}.json", isbn)
-                .retrieve().body(Map.class);
-        if (book == null || book.isEmpty()) return Optional.empty();
+        try {
+            Map<String, Object> book = client.get().uri("/isbn/{isbn}.json", isbn)
+                    .retrieve().body(Map.class);
+            if (book != null && !book.isEmpty()) {
+                return Optional.of(normalizeOpenLibraryBook(isbn, book));
+            }
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() == 404) return fetchGoogleBook(isbn);
+            // A failed primary provider must not prevent the secondary provider from responding.
+        } catch (RuntimeException ignored) {
+            // Try the independent secondary provider below.
+        }
+        return fetchGoogleBook(isbn);
+    }
 
+    private Map<String, Object> normalizeOpenLibraryBook(String isbn, Map<String, Object> book) {
         String author = lookupFirstAuthor(book);
         String publisher = firstString(book.get("publishers"), PUBLISHER_LIMIT);
         String title = bounded(book.get("title"), TITLE_LIMIT);
         String date = bounded(book.get("publish_date"), 64);
         Matcher yearMatcher = YEAR.matcher(date);
         Object year = yearMatcher.find() ? Integer.valueOf(yearMatcher.group(1)) : "";
+        return Map.of("isbn", isbn, "title", title, "author", author,
+                "publisher", publisher, "publicationYear", year, "metadataSource", "Open Library");
+    }
 
+    private Optional<Map<String, Object>> fetchGoogleBook(String isbn) {
+        Map<String, Object> response = googleBooksClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/volumes")
+                        .queryParam("q", "isbn:" + isbn)
+                        .queryParam("maxResults", 1)
+                        .build())
+                .retrieve().body(Map.class);
+        if (response == null || !(response.get("items") instanceof List<?> items) || items.isEmpty()
+                || !(items.get(0) instanceof Map<?, ?> item)
+                || !(item.get("volumeInfo") instanceof Map<?, ?> info)) {
+            return Optional.empty();
+        }
+
+        String title = bounded(info.get("title"), TITLE_LIMIT);
+        String author = firstString(info.get("authors"), AUTHOR_LIMIT);
+        String publisher = bounded(info.get("publisher"), PUBLISHER_LIMIT);
+        String publishedDate = bounded(info.get("publishedDate"), 64);
+        Matcher yearMatcher = YEAR.matcher(publishedDate);
+        Object year = yearMatcher.find() ? Integer.valueOf(yearMatcher.group(1)) : "";
         return Optional.of(Map.of("isbn", isbn, "title", title, "author", author,
-                "publisher", publisher, "publicationYear", year));
+                "publisher", publisher, "publicationYear", year, "metadataSource", "Google Books"));
     }
 
     private String lookupFirstAuthor(Map<String, Object> book) {
@@ -107,7 +146,6 @@ public class IsbnLookupController {
                     .retrieve().body(Map.class);
             return authorData == null ? "" : bounded(authorData.get("name"), AUTHOR_LIMIT);
         } catch (RuntimeException ignored) {
-            // Author metadata is optional; preserve the book result when this secondary call fails.
             return "";
         }
     }
@@ -127,6 +165,6 @@ public class IsbnLookupController {
 
     private ResponseEntity<Map<String, String>> providerUnavailable() {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .body(Map.of("message", "ISBN metadata provider is temporarily unavailable."));
+                .body(Map.of("message", "ISBN metadata providers are temporarily unavailable."));
     }
 }
