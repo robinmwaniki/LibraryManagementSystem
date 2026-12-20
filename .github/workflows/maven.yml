@@ -35,6 +35,15 @@ jobs:
       - name: Run unit and PostgreSQL 18 integration tests
         run: mvn --batch-mode --no-transfer-progress clean verify
 
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-coverage-report
+          path: target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Build and start Docker Compose stack
         run: docker compose up --build --detach
 
