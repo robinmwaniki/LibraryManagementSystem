@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
@@ -131,8 +132,35 @@ public class IsbnLookupController {
         String publishedDate = bounded(info.get("publishedDate"), 64);
         Matcher yearMatcher = YEAR.matcher(publishedDate);
         Object year = yearMatcher.find() ? Integer.valueOf(yearMatcher.group(1)) : "";
+        String previewLink = safeGoogleBooksPreviewLink(info.get("previewLink"));
+        String accessViewStatus = safeGoogleBooksAccessStatus(info.get("accessViewStatus"));
         return Optional.of(Map.of("isbn", isbn, "title", title, "author", author,
-                "publisher", publisher, "publicationYear", year, "metadataSource", "Google Books"));
+                "publisher", publisher, "publicationYear", year, "metadataSource", "Google Books",
+                "previewLink", previewLink, "accessViewStatus", accessViewStatus));
+    }
+
+    private String safeGoogleBooksPreviewLink(Object value) {
+        if (!(value instanceof String link) || link.length() > 2_048) return "";
+        try {
+            URI uri = URI.create(link);
+            String host = uri.getHost();
+            if ("https".equalsIgnoreCase(uri.getScheme())
+                    && host != null && (host.equalsIgnoreCase("books.google.com")
+                    || host.equalsIgnoreCase("www.google.com"))) {
+                return uri.toASCIIString();
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Provider-supplied links are untrusted input.
+        }
+        return "";
+    }
+
+    private String safeGoogleBooksAccessStatus(Object value) {
+        if (!(value instanceof String status)) return "UNKNOWN";
+        return switch (status) {
+            case "FULL_PUBLIC_DOMAIN", "FULL_PURCHASED", "SAMPLE", "NONE", "NO_EBOOK" -> status;
+            default -> "UNKNOWN";
+        };
     }
 
     private String lookupFirstAuthor(Map<String, Object> book) {
