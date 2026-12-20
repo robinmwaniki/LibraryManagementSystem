@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;\nimport static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
 class IsbnLookupControllerTest {
 
@@ -93,7 +93,44 @@ class IsbnLookupControllerTest {
         server.verify();
     }
 
-    private IsbnLookupController controller(RestClient.Builder builder, boolean enabled) {
+
+    @Test
+    void missingBookReturnsNotFound() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://openlibrary.org");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(once(), requestTo(BOOK_URL))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+        IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
+
+        assertThat(controller.lookup(ISBN).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        server.verify();
+    }
+
+    @Test
+    void providerFailureReturnsGatewayError() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://openlibrary.org");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(once(), requestTo(BOOK_URL)).andRespond(withServerError());
+        IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
+
+        assertThat(controller.lookup(ISBN).getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+        server.verify();
+    }
+
+    @Test
+    void malformedProviderFieldsBecomeEmptyValues() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://openlibrary.org");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(once(), requestTo(BOOK_URL))
+                .andRespond(withSuccess("{\\"title\\":123,\\"publishers\\":[false]}", MediaType.APPLICATION_JSON));
+        IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
+
+        Map<?, ?> result = (Map<?, ?>) controller.lookup(ISBN).getBody();
+
+        assertThat(result).containsEntry("title", "").containsEntry("publisher", "");
+        server.verify();
+    }
+\n    private IsbnLookupController controller(RestClient.Builder builder, boolean enabled) {
         return new IsbnLookupController(builder.baseUrl("https://openlibrary.org").build(), enabled);
     }
 }
