@@ -4,6 +4,7 @@ import com.example.librarymanagementsystem.service.IsbnValidator;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,7 @@ public class IsbnLookupController {
             .expireAfterWrite(Duration.ofHours(6))
             .build();
 
+    @Autowired
     public IsbnLookupController(RestClient.Builder builder,
             @Value("${library.isbn.lookup.enabled:true}") boolean enabled,
             @Value("${library.isbn.lookup.base-url:https://openlibrary.org}") String baseUrl,
