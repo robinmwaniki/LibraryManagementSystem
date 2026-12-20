@@ -146,7 +146,7 @@ public class BookService {
     }
 
     private String normalizeIsbn(String isbn) {
-        return isbn == null ? null : isbn.trim().replace("-", "").replace(" ", "");
+        return IsbnValidator.normalizeAndValidate(isbn);
     }
 
     private int safe(Integer value) {

@@ -114,4 +114,63 @@ class BookServiceTest {
         assertEquals(11, result.getTotalElements());
         assertEquals(3, result.getTotalPages());
     }
+
+    @Test
+    void addBookAcceptsValidIsbnAndStoresNormalizedValue() {
+        BookDTO dto = new BookDTO();
+        dto.setIsbn("978-0-306-40615-7");
+        dto.setTitle("Test title");
+        dto.setAuthor("Test author");
+        dto.setCategory("Technology");
+        dto.setTotalCopies(3);
+        when(bookRepository.existsByIsbn("9780306406157")).thenReturn(false);
+        when(bookRepository.save(any(Book.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Book saved = bookService.addBook(dto);
+
+        assertEquals("9780306406157", saved.getIsbn());
+        assertEquals(3, saved.getAvailableCopies());
+        verify(bookRepository).save(any(Book.class));
+    }
+
+    @Test
+    void addBookRejectsInvalidIsbnBeforeCheckingDuplicatesOrSaving() {
+        BookDTO dto = new BookDTO();
+        dto.setIsbn("9780306406158");
+        dto.setTitle("Test title");
+        dto.setAuthor("Test author");
+        dto.setCategory("Technology");
+        dto.setTotalCopies(3);
+
+        assertThrows(IllegalArgumentException.class, () -> bookService.addBook(dto));
+
+        verify(bookRepository, never()).existsByIsbn(anyString());
+        verify(bookRepository, never()).save(any(Book.class));
+    }
+
+    @Test
+    void updateBookRejectsInvalidIsbnBeforeSaving() {
+        Book existing = new Book();
+        existing.setId(7L);
+        existing.setIsbn("9780306406157");
+        existing.setTitle("Existing title");
+        existing.setAuthor("Existing author");
+        existing.setCategory("Technology");
+        existing.setTotalCopies(3);
+        existing.setAvailableCopies(3);
+        when(bookRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(existing));
+
+        BookDTO dto = new BookDTO();
+        dto.setIsbn("1234567");
+        dto.setTitle("Updated title");
+        dto.setAuthor("Updated author");
+        dto.setCategory("Technology");
+        dto.setTotalCopies(3);
+
+        assertThrows(IllegalArgumentException.class, () -> bookService.updateBook(7L, dto));
+
+        verify(bookRepository, never()).existsByIsbnAndIdNot(anyString(), anyLong());
+        verify(bookRepository, never()).save(any(Book.class));
+    }
+
 }
