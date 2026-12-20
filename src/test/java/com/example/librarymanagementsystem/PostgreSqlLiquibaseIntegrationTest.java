@@ -16,6 +16,9 @@ import com.example.librarymanagementsystem.model.BorrowingRecord;
 import com.example.librarymanagementsystem.model.InventoryMovement;
 import com.example.librarymanagementsystem.model.AuditLog;
 import com.example.librarymanagementsystem.model.InventoryReconciliation;
+import com.example.librarymanagementsystem.repository.AcquisitionFundRepository;
+import com.example.librarymanagementsystem.service.AcquisitionService;
+import com.example.librarymanagementsystem.service.ReservationService;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BookReservationRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
@@ -104,6 +107,15 @@ class PostgreSqlLiquibaseIntegrationTest {
 
     @Autowired
     private InventoryReconciliationService inventoryReconciliationService;
+
+    @Autowired
+    private ReservationService reservationService;
+
+    @Autowired
+    private AcquisitionService acquisitionService;
+
+    @Autowired
+    private AcquisitionFundRepository acquisitionFundRepository;
 
     @Test
     void liquibaseCreatesAllApplicationTablesAndHibernateValidatesMappings() {
@@ -482,6 +494,52 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(successes).isEqualTo(1);
         assertThat(renewed.getRenewalCount()).isEqualTo(1);
         assertThat(renewed.getDueDate()).isAfter(originalDueDate);
+    }
+
+    @Test
+    void concurrentReservationsForSameMemberAndBookCreateOnlyOneActiveHold() throws Exception {
+        Book book = createBook("Concurrent Reservation", 1, 1);
+        Member member = createMember("concurrent.reservation");
+
+        long successes = runTwoConcurrently(() ->
+                reservationService.reserveBook(book.getId(), member.getId()));
+
+        List<BookReservation> reservations = reservationRepository
+                .findByBookIdOrderByCreatedAtAscIdAsc(book.getId());
+        assertThat(successes).isEqualTo(1);
+        assertThat(reservations).filteredOn(reservation ->
+                reservation.getStatus() == BookReservation.ReservationStatus.READY
+                        || reservation.getStatus() == BookReservation.ReservationStatus.WAITING)
+                .hasSize(1);
+        assertThat(bookRepository.findById(book.getId()).orElseThrow().getAvailableCopies()).isZero();
+    }
+
+    @Test
+    void concurrentReceivingOfSamePurchaseOrderLineCannotDoubleCountStockOrSpend() throws Exception {
+        Book book = createBook("Concurrent Purchase Receipt", 0, 0);
+        var supplier = acquisitionService.createSupplier(new AcquisitionService.SupplierRequest(
+                "Supplier-" + UUID.randomUUID(), "Contact", "supplier@example.test", "+254700000202", null));
+        var fund = acquisitionService.createFund(new AcquisitionService.FundRequest(
+                "F-" + UUID.randomUUID().toString().substring(0, 8),
+                "Concurrency Fund", new java.math.BigDecimal("100.00"), "KES"));
+        var order = acquisitionService.createOrder(new AcquisitionService.OrderRequest(
+                "PO-" + UUID.randomUUID().toString().substring(0, 8),
+                supplier.getId(), fund.getId(),
+                List.of(new AcquisitionService.OrderLineRequest(book.getId(), 1,
+                        new java.math.BigDecimal("5.00")))), "integration-admin");
+        Long lineId = order.getLines().get(0).getId();
+        acquisitionService.approveOrder(order.getId(), "integration-admin");
+
+        long successes = runTwoConcurrently(() ->
+                acquisitionService.receiveLine(order.getId(), lineId, 1, "integration-admin"));
+
+        Book reloadedBook = bookRepository.findById(book.getId()).orElseThrow();
+        var reloadedFund = acquisitionFundRepository.findById(fund.getId()).orElseThrow();
+        assertThat(successes).isEqualTo(1);
+        assertThat(reloadedBook.getTotalCopies()).isEqualTo(1);
+        assertThat(reloadedBook.getAvailableCopies()).isEqualTo(1);
+        assertThat(reloadedFund.getSpentAmount()).isEqualByComparingTo("5.00");
+        assertThat(reloadedFund.getCommittedAmount()).isEqualByComparingTo("0.00");
     }
 
     private Book createBook(String title, int totalCopies, int availableCopies) {
