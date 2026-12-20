@@ -68,6 +68,7 @@ class DigitalTitleServiceTest {
         request.setAuthor("Author");
         request.setDescription("Bibliographic metadata only.");
         request.setLanguage("en");
+        request.setRightsEvidenceUrl("https://rights.example.org/record/123");
         request.setFormat(format);
         request.setRightsStatus(rights);
         return request;

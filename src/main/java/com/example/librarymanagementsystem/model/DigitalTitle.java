@@ -50,7 +50,7 @@ public class DigitalTitle {
     @Column(name = "rights_status", nullable = false, length = 24)
     private RightsStatus rightsStatus;
 
-    @Column(name = "rights_evidence_url", length = 1000)
+    @Column(name = "rights_evidence_url", nullable = false, length = 1000)
     private String rightsEvidenceUrl;
 
     @Column(name = "external_url", length = 1000)

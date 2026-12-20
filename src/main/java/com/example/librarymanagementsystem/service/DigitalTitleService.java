@@ -52,6 +52,9 @@ public class DigitalTitleService {
     }
 
     private void apply(DigitalTitle title, DigitalTitleRequest request) {
+        if (request.getRightsEvidenceUrl() == null || request.getRightsEvidenceUrl().isBlank()) {
+            throw new IllegalArgumentException("Rights evidence URL is required before a digital title can be catalogued.");
+        }
         validateHttps(request.getRightsEvidenceUrl(), "Rights evidence URL");
         validateHttps(request.getExternalUrl(), "External URL");
         if (request.getFormat() == DigitalTitle.Format.EXTERNAL_LINK

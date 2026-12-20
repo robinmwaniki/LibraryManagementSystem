@@ -586,7 +586,7 @@ databaseChangeLog:
               - column: { name: language, type: VARCHAR(16) }
               - column: { name: format, type: VARCHAR(20), constraints: { nullable: false } }
               - column: { name: rights_status, type: VARCHAR(24), constraints: { nullable: false } }
-              - column: { name: rights_evidence_url, type: VARCHAR(1000) }
+              - column: { name: rights_evidence_url, type: VARCHAR(1000), constraints: { nullable: false } }
               - column: { name: external_url, type: VARCHAR(1000) }
               - column: { name: active, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
               - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }

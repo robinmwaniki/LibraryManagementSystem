@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.dto;
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -34,6 +35,7 @@ public class DigitalTitleRequest {
     @NotNull
     private DigitalTitle.RightsStatus rightsStatus;
 
+    @NotBlank
     @Size(max = 1000)
     private String rightsEvidenceUrl;
 
