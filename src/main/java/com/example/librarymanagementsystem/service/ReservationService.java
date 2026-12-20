@@ -11,6 +11,7 @@ import com.example.librarymanagementsystem.repository.BookReservationRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -34,6 +35,10 @@ public class ReservationService {
     private final MemberRepository memberRepository;
     private final BorrowingRepository borrowingRepository;
     private final LibrarySettingsService librarySettingsService;
+    private AuditService auditService;
+
+    @Autowired(required = false)
+    public void setAuditService(AuditService auditService) { this.auditService = auditService; }
 
     @Value("${library.reservations.expiry-days:3}")
     private int expiryDays;
@@ -143,7 +148,9 @@ public class ReservationService {
 
         // The inventory was decremented when the reservation became READY.
         reservation.setStatus(ReservationStatus.COLLECTED);
-        return reservationRepository.save(reservation);
+        BookReservation savedReservation = reservationRepository.save(reservation);
+        auditCollection(savedReservation, loan);
+        return savedReservation;
     }
 
     @Transactional(readOnly = true)
@@ -273,6 +280,15 @@ public class ReservationService {
     private Book lockBook(Long bookId) {
         return bookRepository.findByIdForUpdate(bookId)
                 .orElseThrow(() -> new ResourceNotFoundException("Book not found"));
+    }
+
+    private void auditCollection(BookReservation reservation, BorrowingRecord loan) {
+        if (auditService == null) return;
+        String summary = "reservationId=" + reservation.getId()
+                + ",bookId=" + reservation.getBook().getId()
+                + ",memberId=" + reservation.getMember().getId()
+                + ",dueDate=" + loan.getDueDate();
+        auditService.record("RESERVATION_COLLECTED", "BORROWING", loan.getId(), null, summary);
     }
 
     private int validatedExpiryDays() {
