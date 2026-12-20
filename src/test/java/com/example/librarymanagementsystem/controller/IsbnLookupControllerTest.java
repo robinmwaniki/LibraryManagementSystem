@@ -129,7 +129,8 @@ class IsbnLookupControllerTest {
         assertThat(result).containsEntry("title", "").containsEntry("publisher", "");
         server.verify();
     }
-\n    private IsbnLookupController controller(RestClient.Builder builder, boolean enabled) {
+
+    private IsbnLookupController controller(RestClient.Builder builder, boolean enabled) {
         return new IsbnLookupController(builder.baseUrl("https://openlibrary.org").build(), enabled);
     }
 }
