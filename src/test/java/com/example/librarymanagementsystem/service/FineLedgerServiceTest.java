@@ -102,4 +102,17 @@ class FineLedgerServiceTest {
         loan.setFine(fine);
         return loan;
     }
+
+    @Test
+    void calculatesMemberOutstandingBalanceUsingAggregatesWithoutLoadingLoanHistory() {
+        when(borrowingRepository.sumAssessedFinesByMemberId(5L)).thenReturn(100.0);
+        when(adjustmentRepository.sumByMemberId(5L)).thenReturn(new BigDecimal("15.00"));
+        when(paymentRepository.sumByMemberId(5L)).thenReturn(new BigDecimal("25.00"));
+
+        assertEquals(new BigDecimal("90.00"), fineLedgerService.outstandingForMember(5L));
+
+        verify(borrowingRepository).sumAssessedFinesByMemberId(5L);
+        verify(borrowingRepository, never()).findByMemberId(5L);
+    }
+
 }

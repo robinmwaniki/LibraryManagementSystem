@@ -17,6 +17,9 @@ import java.util.Optional;
 @Repository
 public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long> {
     List<BorrowingRecord> findByMemberId(Long memberId);
+
+    @Query("SELECT COALESCE(SUM(br.fine), 0) FROM BorrowingRecord br WHERE br.member.id = :memberId")
+    Double sumAssessedFinesByMemberId(@Param("memberId") Long memberId);
     List<BorrowingRecord> findByBookId(Long bookId);
 
     @Query("SELECT br.dueDate FROM BorrowingRecord br WHERE br.book.id = :bookId AND br.status = 'BORROWED' AND br.dueDate IS NOT NULL ORDER BY br.dueDate ASC")
