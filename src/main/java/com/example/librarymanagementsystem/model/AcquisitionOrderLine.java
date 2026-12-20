@@ -1,6 +1,7 @@
 package com.example.librarymanagementsystem.model;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -11,7 +12,7 @@ import java.math.BigDecimal;
 @Getter @Setter @NoArgsConstructor
 public class AcquisitionOrderLine {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
- @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="order_id",nullable=false) private AcquisitionOrder order;
+ @JsonIgnore @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="order_id",nullable=false) private AcquisitionOrder order;
  @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="book_id",nullable=false) private Book book;
  @Column(name="ordered_quantity",nullable=false) private int orderedQuantity;
  @Column(name="received_quantity",nullable=false) private int receivedQuantity;
