@@ -20,6 +20,8 @@ public interface BookReservationRepository extends JpaRepository<BookReservation
 
     long countByStatus(ReservationStatus status);
 
+    long countByMemberId(Long memberId);
+
     List<BookReservation> findByBookIdAndStatusOrderByCreatedAtAscIdAsc(Long bookId, ReservationStatus status);
 
     List<BookReservation> findByMemberIdOrderByCreatedAtDesc(Long memberId);
