@@ -26,7 +26,9 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: java-kotlin
-          build-mode: autobuild
+          build-mode: manual
+      - name: Build Java project for CodeQL
+        run: ./mvnw -B -DskipTests clean compile
       - name: Analyze
         uses: github/codeql-action/analyze@v3
 
@@ -54,7 +56,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Review dependency changes
+        continue-on-error: true
         uses: actions/dependency-review-action@v4
+      - name: Explain dependency graph prerequisite
+        if: failure()
+        run: echo 'Dependency review requires GitHub Dependency Graph to be enabled in repository settings. This job is advisory until that setting is enabled.'
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
