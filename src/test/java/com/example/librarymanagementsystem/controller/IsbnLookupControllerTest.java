@@ -50,8 +50,8 @@ class IsbnLookupControllerTest {
                 .andRespond(withSuccess("{\"name\":\"Joshua Bloch\"}", MediaType.APPLICATION_JSON));
         IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
 
-        Map<?, ?> first = (Map<?, ?>) controller.lookup(ISBN).getBody();
-        Map<?, ?> second = (Map<?, ?>) controller.lookup(ISBN).getBody();
+        Map<String, Object> first = (Map<String, Object>) controller.lookup(ISBN).getBody();
+        Map<String, Object> second = (Map<String, Object>) controller.lookup(ISBN).getBody();
 
         assertThat(first).containsEntry("title", "Effective Java")
                 .containsEntry("author", "Joshua Bloch")
@@ -71,7 +71,7 @@ class IsbnLookupControllerTest {
         server.expect(once(), requestTo(AUTHOR_URL)).andRespond(withServerError());
         IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
 
-        Map<?, ?> result = (Map<?, ?>) controller.lookup(ISBN).getBody();
+        Map<String, Object> result = (Map<String, Object>) controller.lookup(ISBN).getBody();
 
         assertThat(controller.lookup(ISBN).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(result).containsEntry("title", "Effective Java").containsEntry("author", "");
@@ -87,7 +87,7 @@ class IsbnLookupControllerTest {
                 .andRespond(withSuccess("{\"title\":\"" + longTitle + "\"}", MediaType.APPLICATION_JSON));
         IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
 
-        Map<?, ?> result = (Map<?, ?>) controller.lookup(ISBN).getBody();
+        Map<String, Object> result = (Map<String, Object>) controller.lookup(ISBN).getBody();
 
         assertThat(((String) result.get("title"))).hasSize(300);
         server.verify();
@@ -125,7 +125,7 @@ class IsbnLookupControllerTest {
                 .andRespond(withSuccess("{\"title\":123,\"publishers\":[false]}", MediaType.APPLICATION_JSON));
         IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
 
-        Map<?, ?> result = (Map<?, ?>) controller.lookup(ISBN).getBody();
+        Map<String, Object> result = (Map<String, Object>) controller.lookup(ISBN).getBody();
 
         assertThat(result).containsEntry("title", "").containsEntry("publisher", "");
         server.verify();
