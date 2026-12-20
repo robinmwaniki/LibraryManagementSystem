@@ -6,7 +6,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -122,7 +121,7 @@ class IsbnLookupControllerTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://openlibrary.org");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(once(), requestTo(BOOK_URL))
-                .andRespond(withSuccess("{\\"title\\":123,\\"publishers\\":[false]}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{\\\"title\\":123,\\\"publishers\\":[false]}", MediaType.APPLICATION_JSON));
         IsbnLookupController controller = new IsbnLookupController(builder.build(), true);
 
         Map<?, ?> result = (Map<?, ?>) controller.lookup(ISBN).getBody();
