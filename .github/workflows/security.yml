@@ -28,7 +28,7 @@ jobs:
           languages: java-kotlin
           build-mode: manual
       - name: Build Java project for CodeQL
-        run: ./mvnw -B -DskipTests clean compile
+        run: mvn -B -DskipTests clean compile
       - name: Analyze
         uses: github/codeql-action/analyze@v3
 
