@@ -206,11 +206,13 @@ class ReservationServiceTest {
         assertNull(result.getEstimatedAvailabilityAt());
     }
     private BookReservationRepository.QueuePositionProjection queuePosition(Long reservationId, int position) {
-        BookReservationRepository.QueuePositionProjection row =
-                mock(BookReservationRepository.QueuePositionProjection.class);
-        when(row.getReservationId()).thenReturn(reservationId);
-        when(row.getQueuePosition()).thenReturn(position);
-        return row;
+        return new QueuePositionRow(reservationId, position);
+    }
+
+    private record QueuePositionRow(Long reservationId, Integer queuePosition)
+            implements BookReservationRepository.QueuePositionProjection {
+        @Override public Long getReservationId() { return reservationId; }
+        @Override public Integer getQueuePosition() { return queuePosition; }
     }
 
     private Book book(Long id, int available) {
