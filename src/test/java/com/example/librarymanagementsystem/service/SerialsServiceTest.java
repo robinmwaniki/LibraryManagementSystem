@@ -1,0 +1,59 @@
+package com.example.librarymanagementsystem.service;
+
+import com.example.librarymanagementsystem.model.SerialIssue;
+import com.example.librarymanagementsystem.model.SerialSubscription;
+import com.example.librarymanagementsystem.repository.SerialIssueRepository;
+import com.example.librarymanagementsystem.repository.SerialSubscriptionRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import java.time.LocalDate;
+import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class SerialsServiceTest {
+ @Mock private SerialSubscriptionRepository subscriptions;
+ @Mock private SerialIssueRepository issues;
+ @InjectMocks private SerialsService service;
+
+ @Test void schedulesIssueAndRejectsDuplicateIssueNumber(){
+  SerialSubscription subscription=subscription();
+  when(subscriptions.findById(4L)).thenReturn(Optional.of(subscription));
+  when(issues.existsBySubscriptionIdAndIssueNumberIgnoreCase(4L,"Vol 12 No 3")).thenReturn(false);
+  when(issues.save(any(SerialIssue.class))).thenAnswer(invocation->invocation.getArgument(0));
+  SerialIssue saved=service.scheduleIssue(4L,new SerialsService.IssueRequest("Vol 12 No 3",LocalDate.of(2027,1,1)));
+  assertEquals(SerialIssue.Status.EXPECTED,saved.getStatus());
+  assertEquals("Vol 12 No 3",saved.getIssueNumber());
+  when(issues.existsBySubscriptionIdAndIssueNumberIgnoreCase(4L,"Vol 12 No 3")).thenReturn(true);
+  assertThrows(IllegalArgumentException.class,()->service.scheduleIssue(4L,new SerialsService.IssueRequest("Vol 12 No 3",LocalDate.of(2027,1,1))));
+ }
+
+ @Test void missingIssueCanBeClaimedAndThenReceived(){
+  SerialIssue issue=issue(SerialIssue.Status.MISSING);
+  when(issues.findByIdAndSubscriptionId(8L,4L)).thenReturn(Optional.of(issue));
+  when(issues.save(any(SerialIssue.class))).thenAnswer(invocation->invocation.getArgument(0));
+  SerialIssue claimed=service.claimMissingIssue(4L,8L,"CLAIM-001","Not received from supplier");
+  assertEquals(SerialIssue.Status.CLAIMED,claimed.getStatus());
+  assertEquals("CLAIM-001",claimed.getClaimReference());
+  SerialIssue received=service.receiveIssue(4L,8L,LocalDate.of(2027,1,8));
+  assertEquals(SerialIssue.Status.RECEIVED,received.getStatus());
+  assertEquals(LocalDate.of(2027,1,8),received.getReceivedDate());
+ }
+
+ @Test void cannotClaimAnIssueThatWasNotMarkedMissing(){
+  SerialIssue issue=issue(SerialIssue.Status.EXPECTED);
+  when(issues.findByIdAndSubscriptionId(9L,4L)).thenReturn(Optional.of(issue));
+  assertThrows(IllegalStateException.class,()->service.claimMissingIssue(4L,9L,"CLAIM-2",null));
+ }
+
+ private SerialSubscription subscription(){
+  SerialSubscription s=new SerialSubscription();s.setId(4L);s.setTitle("Library Review");s.setStartDate(LocalDate.of(2026,1,1));s.setFrequency(SerialSubscription.Frequency.MONTHLY);return s;
+ }
+ private SerialIssue issue(SerialIssue.Status status){
+  SerialIssue issue=new SerialIssue();issue.setId(8L);issue.setSubscription(subscription());issue.setIssueNumber("12-3");issue.setExpectedDate(LocalDate.of(2026,12,1));issue.setStatus(status);return issue;
+ }
+}
