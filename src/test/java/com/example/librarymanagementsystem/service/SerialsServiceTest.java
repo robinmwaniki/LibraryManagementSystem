@@ -46,7 +46,7 @@ class SerialsServiceTest {
 
  @Test void cannotClaimAnIssueThatWasNotMarkedMissing(){
   SerialIssue issue=issue(SerialIssue.Status.EXPECTED);
-  when(issues.findByIdAndSubscriptionId(4L,9L)).thenReturn(Optional.of(issue));
+  when(issues.findByIdAndSubscriptionId(9L,4L)).thenReturn(Optional.of(issue));
   assertThrows(IllegalStateException.class,()->service.claimMissingIssue(4L,9L,"CLAIM-2",null));
  }
 
