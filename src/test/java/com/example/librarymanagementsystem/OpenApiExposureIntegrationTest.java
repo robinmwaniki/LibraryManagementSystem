@@ -5,7 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(roles = "ADMIN")
 class OpenApiExposureIntegrationTest {
 
     @Autowired
@@ -25,16 +26,13 @@ class OpenApiExposureIntegrationTest {
 
     @Test
     void openApiDocumentIsDisabledByDefault() throws Exception {
-        mockMvc.perform(get("/v3/api-docs")
-                        .with(SecurityMockMvcRequestPostProcessors.httpBasic("test-admin", "test-password"))
-                        .accept(MediaType.APPLICATION_JSON))
+        mockMvc.perform(get("/v3/api-docs").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void swaggerUiIsDisabledByDefault() throws Exception {
-        mockMvc.perform(get("/swagger-ui/index.html")
-                        .with(SecurityMockMvcRequestPostProcessors.httpBasic("test-admin", "test-password")))
+        mockMvc.perform(get("/swagger-ui/index.html"))
                 .andExpect(status().isNotFound());
     }
 }
