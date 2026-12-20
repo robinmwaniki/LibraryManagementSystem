@@ -8,6 +8,8 @@ import com.example.librarymanagementsystem.service.MemberService;
 import com.example.librarymanagementsystem.service.ReservationService;
 import com.example.librarymanagementsystem.service.OverdueReminderService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,16 +20,20 @@ public class MemberPortalController {
  private final LibraryUserService users; private final MemberService memberService; private final BorrowingRepository borrowings;
  private final BorrowingService borrowingService; private final ReservationService reservations; private final FineLedgerService fines; private final OverdueReminderService reminders;
  @GetMapping({"","/dashboard"}) public String dashboard(Authentication auth, Model model) {
-  Member m=current(auth); var loans=borrowings.findByMemberId(m.getId()).stream().sorted(java.util.Comparator.comparing(x->x.getBorrowDate(),java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder()))).toList();
-  model.addAttribute("member",m); model.addAttribute("loans",loans);
-  model.addAttribute("activeLoans",loans.stream().filter(x->x.getStatus().name().equals("BORROWED")).toList());
-  model.addAttribute("reservations", reservations.getMemberReservations(m.getId(),
-          org.springframework.data.domain.PageRequest.of(0, 5)));
-  model.addAttribute("reservationCount", reservations.countMemberReservations(m.getId()));
+  Member m=current(auth);
+  var activeLoans=borrowingService.searchMemberHistory(m.getId(),
+          com.example.librarymanagementsystem.model.BorrowingRecord.BorrowStatus.BORROWED, null, null,
+          PageRequest.of(0, 5, Sort.by(Sort.Direction.ASC, "dueDate").and(Sort.by(Sort.Direction.DESC, "id"))));
+  model.addAttribute("member",m);
+  model.addAttribute("activeLoans",activeLoans);
+  model.addAttribute("activeLoanCount",borrowings.countActiveBorrowingsByMemberId(m.getId()));
+  model.addAttribute("reservations",reservations.getMemberReservations(m.getId(), PageRequest.of(0, 5)));\n  model.addAttribute("reservationCount",reservations.countMemberReservations(m.getId()));
   model.addAttribute("unreadNotificationCount",reminders.getMemberUnreadCount(m));
   model.addAttribute("outstandingBalance",fines.outstandingForMember(m.getId()));
-  model.addAttribute("finePayments",loans.stream().flatMap(loan->fines.paymentHistory(loan.getId()).stream()).toList());
-  model.addAttribute("fineAdjustments",loans.stream().flatMap(loan->fines.adjustmentHistory(loan.getId()).stream()).toList());
+  model.addAttribute("finePayments",fines.paymentHistoryForMember(m.getId(),
+          PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "paidAt").and(Sort.by(Sort.Direction.DESC, "id")))));
+  model.addAttribute("fineAdjustments",fines.adjustmentHistoryForMember(m.getId(),
+          PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "adjustedAt").and(Sort.by(Sort.Direction.DESC, "id")))));
   return "member/dashboard";
  }
  @GetMapping("/notifications")
@@ -46,21 +52,22 @@ public class MemberPortalController {
   catch (RuntimeException ex) { ra.addFlashAttribute("error", ex.getMessage()); }
   return "redirect:/member/notifications";
  }
- @GetMapping("/loans") public String loans(Authentication auth,Model model) {
-  Member m=current(auth); model.addAttribute("member",m);
-  model.addAttribute("loans",borrowings.findByMemberId(m.getId()).stream().sorted(java.util.Comparator.comparing(x->x.getBorrowDate(),java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder()))).toList());
+ @GetMapping("/loans") public String loans(Authentication auth, Model model,
+                            @RequestParam(defaultValue = "0") int page) {
+  Member m=current(auth);
+  model.addAttribute("member",m);
+  model.addAttribute("loans",borrowingService.searchMemberHistory(m.getId(), null, null, null,
+          PageRequest.of(Math.max(0, page), 20,
+                  Sort.by(Sort.Direction.DESC, "borrowDate").and(Sort.by(Sort.Direction.DESC, "id")))));
   model.addAttribute("outstandingBalance",fines.outstandingForMember(m.getId()));
-  model.addAttribute("finePayments",borrowings.findByMemberId(m.getId()).stream().flatMap(loan->fines.paymentHistory(loan.getId()).stream()).toList());
-  model.addAttribute("fineAdjustments",borrowings.findByMemberId(m.getId()).stream().flatMap(loan->fines.adjustmentHistory(loan.getId()).stream()).toList());
+  model.addAttribute("finePayments",fines.paymentHistoryForMember(m.getId(),
+          PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "paidAt").and(Sort.by(Sort.Direction.DESC, "id")))));
+  model.addAttribute("fineAdjustments",fines.adjustmentHistoryForMember(m.getId(),
+          PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "adjustedAt").and(Sort.by(Sort.Direction.DESC, "id")))));
   return "member/loans";
  }
- @GetMapping("/reservations") public String reservationList(Authentication auth, Model model,
-                                                              @RequestParam(defaultValue = "0") int page) {
-  Member m = current(auth);
-  model.addAttribute("member", m);
-  model.addAttribute("reservations", reservations.getMemberReservations(m.getId(),
-          org.springframework.data.domain.PageRequest.of(Math.max(0, page), 20)));
-  return "member/reservations";
+ @GetMapping("/reservations") public String reservationList(Authentication auth,Model model) {
+  Member m=current(auth); model.addAttribute("member",m); model.addAttribute("reservations",reservations.getMemberReservations(m.getId())); return "member/reservations";
  }
  @PostMapping("/reservations") public String reserve(@RequestParam Long bookId,Authentication auth,RedirectAttributes ra) {
   try { reservations.reserveBook(bookId,current(auth).getId()); ra.addFlashAttribute("success","Reservation request recorded."); }
