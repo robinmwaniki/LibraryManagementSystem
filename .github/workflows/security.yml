@@ -34,7 +34,18 @@ jobs:
           languages: java-kotlin
           build-mode: manual
       - name: Build Java project for CodeQL
-        run: mvn --batch-mode --no-transfer-progress -DskipTests clean compile
+        run: |
+          for attempt in 1 2 3 4 5; do
+            echo "CodeQL Maven build attempt ${attempt}/5"
+            if mvn -U --batch-mode --no-transfer-progress -DskipTests clean compile; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 5 ]; then
+              sleep $((attempt * 15))
+            fi
+          done
+          echo "CodeQL Maven build failed after five attempts."
+          exit 1
       - name: Analyze
         uses: github/codeql-action/analyze@v3
 
