@@ -39,10 +39,15 @@ public class IsbnLookupController {
             @Value("${library.isbn.lookup.base-url:https://openlibrary.org}") String baseUrl,
             @Value("${library.isbn.lookup.connect-timeout:3s}") Duration connectTimeout,
             @Value("${library.isbn.lookup.read-timeout:5s}") Duration readTimeout) {
+        this(createClient(builder, baseUrl, connectTimeout, readTimeout), enabled);
+    }
+
+    private static RestClient createClient(RestClient.Builder builder, String baseUrl,
+            Duration connectTimeout, Duration readTimeout) {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(readTimeout);
-        this(builder.baseUrl(baseUrl).requestFactory(requestFactory).build(), enabled);
+        return builder.baseUrl(baseUrl).requestFactory(requestFactory).build();
     }
 
     IsbnLookupController(RestClient client, boolean enabled) {
