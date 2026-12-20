@@ -48,6 +48,7 @@ class AcquisitionServiceTest {
   when(orderRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(order));
   when(lineRepository.findByIdAndOrderId(9L,7L)).thenReturn(Optional.of(line));
   when(fundRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(fund));
+  when(orderRepository.save(any(AcquisitionOrder.class))).thenAnswer(invocation->invocation.getArgument(0));
 
   AcquisitionOrder result=service.receiveLine(7L,9L,2,"librarian");
 
