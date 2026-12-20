@@ -434,50 +434,20 @@ databaseChangeLog:
               - column: { name: sms_last_attempt_at }
 
   - changeSet:
-      id: 019-create-serials-management
+      id: 017-create-marc21-records
       author: robinmwaniki
       changes:
         - createTable:
-            tableName: serial_subscriptions
+            tableName: marc_records
             columns:
-              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_serial_subscriptions, nullable: false } }
-              - column: { name: title, type: VARCHAR(200), constraints: { nullable: false } }
-              - column: { name: issn, type: VARCHAR(20) }
-              - column: { name: publisher, type: VARCHAR(180) }
-              - column: { name: subscription_reference, type: VARCHAR(100) }
-              - column: { name: start_date, type: DATE, constraints: { nullable: false } }
-              - column: { name: end_date, type: DATE }
-              - column: { name: frequency, type: VARCHAR(20), constraints: { nullable: false } }
-              - column: { name: active, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_marc_records, nullable: false } }
+              - column: { name: record_control_number, type: VARCHAR(24), constraints: { nullable: false, unique: true, uniqueConstraintName: uk_marc_records_control_number } }
+              - column: { name: leader, type: VARCHAR(24), constraints: { nullable: false } }
+              - column: { name: marc_xml, type: TEXT, constraints: { nullable: false } }
+              - column: { name: book_id, type: BIGINT, constraints: { nullable: true, foreignKeyName: fk_marc_records_book, references: books(id) } }
               - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
-        - sql:
-            sql: ALTER TABLE serial_subscriptions ADD CONSTRAINT ck_serial_subscription_dates CHECK (end_date IS NULL OR end_date >= start_date)
         - createIndex:
-            tableName: serial_subscriptions
-            indexName: idx_serial_subscriptions_active
+            tableName: marc_records
+            indexName: idx_marc_records_book
             columns:
-              - column: { name: active }
-        - createTable:
-            tableName: serial_issues
-            columns:
-              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_serial_issues, nullable: false } }
-              - column: { name: subscription_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_serial_issues_subscription, references: serial_subscriptions(id) } }
-              - column: { name: issue_number, type: VARCHAR(80), constraints: { nullable: false } }
-              - column: { name: expected_date, type: DATE, constraints: { nullable: false } }
-              - column: { name: received_date, type: DATE }
-              - column: { name: status, type: VARCHAR(16), defaultValue: EXPECTED, constraints: { nullable: false } }
-              - column: { name: claim_reference, type: VARCHAR(120) }
-              - column: { name: claim_note, type: VARCHAR(500) }
-              - column: { name: updated_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
-        - addUniqueConstraint:
-            tableName: serial_issues
-            columnNames: subscription_id, issue_number
-            constraintName: uk_serial_issue_subscription_number
-        - sql:
-            sql: ALTER TABLE serial_issues ADD CONSTRAINT ck_serial_issue_status CHECK (status IN ('EXPECTED','RECEIVED','MISSING','CLAIMED'))
-        - createIndex:
-            tableName: serial_issues
-            indexName: idx_serial_issues_expected_date
-            columns:
-              - column: { name: status }
-              - column: { name: expected_date }
+              - column: { name: book_id }
