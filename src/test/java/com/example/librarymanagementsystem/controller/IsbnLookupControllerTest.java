@@ -55,7 +55,7 @@ class IsbnLookupControllerTest {
 
         assertThat(first).containsEntry("title", "Effective Java")
                 .containsEntry("author", "Joshua Bloch")
-                .containsEntry("publicationYear", "2018");
+                .containsEntry("publicationYear", 2018);
         assertThat(second).isEqualTo(first);
         server.verify();
     }
