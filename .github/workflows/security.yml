@@ -22,13 +22,19 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Set up Java 21 and Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
           languages: java-kotlin
           build-mode: manual
       - name: Build Java project for CodeQL
-        run: mvn -B -DskipTests clean compile
+        run: mvn --batch-mode --no-transfer-progress -DskipTests clean compile
       - name: Analyze
         uses: github/codeql-action/analyze@v3
 
