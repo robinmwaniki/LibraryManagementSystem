@@ -453,6 +453,77 @@ databaseChangeLog:
               - column: { name: book_id }
 
   - changeSet:
+      id: 018-create-acquisitions-module
+      author: robinmwaniki
+      changes:
+        - createTable:
+            tableName: acquisition_suppliers
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_acquisition_suppliers, nullable: false } }
+              - column: { name: name, type: VARCHAR(180), constraints: { nullable: false, unique: true, uniqueConstraintName: uk_acquisition_suppliers_name } }
+              - column: { name: contact_name, type: VARCHAR(180) }
+              - column: { name: email, type: VARCHAR(180) }
+              - column: { name: phone, type: VARCHAR(40) }
+              - column: { name: address, type: VARCHAR(500) }
+              - column: { name: active, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - createTable:
+            tableName: acquisition_funds
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_acquisition_funds, nullable: false } }
+              - column: { name: code, type: VARCHAR(30), constraints: { nullable: false, unique: true, uniqueConstraintName: uk_acquisition_funds_code } }
+              - column: { name: name, type: VARCHAR(160), constraints: { nullable: false } }
+              - column: { name: allocated_amount, type: 'DECIMAL(14,2)', constraints: { nullable: false } }
+              - column: { name: committed_amount, type: 'DECIMAL(14,2)', defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: spent_amount, type: 'DECIMAL(14,2)', defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: currency, type: VARCHAR(3), defaultValue: KES, constraints: { nullable: false } }
+              - column: { name: active, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE acquisition_funds ADD CONSTRAINT ck_acquisition_fund_amounts CHECK (allocated_amount > 0 AND committed_amount >= 0 AND spent_amount >= 0 AND committed_amount + spent_amount <= allocated_amount)
+        - createTable:
+            tableName: acquisition_orders
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_acquisition_orders, nullable: false } }
+              - column: { name: order_number, type: VARCHAR(40), constraints: { nullable: false, unique: true, uniqueConstraintName: uk_acquisition_orders_number } }
+              - column: { name: supplier_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_acquisition_orders_supplier, references: acquisition_suppliers(id) } }
+              - column: { name: fund_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_acquisition_orders_fund, references: acquisition_funds(id) } }
+              - column: { name: status, type: VARCHAR(24), defaultValue: DRAFT, constraints: { nullable: false } }
+              - column: { name: created_by, type: VARCHAR(120), constraints: { nullable: false } }
+              - column: { name: approved_by, type: VARCHAR(120) }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: approved_at, type: TIMESTAMP }
+        - sql:
+            sql: ALTER TABLE acquisition_orders ADD CONSTRAINT ck_acquisition_order_status CHECK (status IN ('DRAFT','APPROVED','PARTIALLY_RECEIVED','RECEIVED','CANCELLED'))
+        - createIndex:
+            tableName: acquisition_orders
+            indexName: idx_acquisition_orders_status_created
+            columns:
+              - column: { name: status }
+              - column: { name: created_at }
+        - createTable:
+            tableName: acquisition_order_lines
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_acquisition_order_lines, nullable: false } }
+              - column: { name: order_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_acquisition_lines_order, references: acquisition_orders(id) } }
+              - column: { name: book_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_acquisition_lines_book, references: books(id) } }
+              - column: { name: ordered_quantity, type: INT, constraints: { nullable: false } }
+              - column: { name: received_quantity, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: unit_cost, type: 'DECIMAL(14,2)', constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE acquisition_order_lines ADD CONSTRAINT ck_acquisition_line_quantities CHECK (ordered_quantity > 0 AND received_quantity >= 0 AND received_quantity <= ordered_quantity AND unit_cost > 0)
+        - createIndex:
+            tableName: acquisition_order_lines
+            indexName: idx_acquisition_lines_order
+            columns:
+              - column: { name: order_id }
+        - createIndex:
+            tableName: acquisition_order_lines
+            indexName: idx_acquisition_lines_book
+            columns:
+              - column: { name: book_id }
+
+- changeSet:
       id: 019-create-serials-management
       author: robinmwaniki
       changes:
