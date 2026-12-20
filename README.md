@@ -101,6 +101,29 @@ mvn spring-boot:run
 
 Liquibase creates and versions the schema on startup. Hibernate runs in `validate` mode; do not use `ddl-auto=update` alongside Liquibase.
 
+## Development sample data
+
+Disposable sample records are available for local testing only. The seeder runs only when both the `dev` Spring profile and `library.sample-data.enabled=true` are active. The default profile and Render deployment do not enable it.
+
+Start the local application with the dev profile after configuring a local PostgreSQL database and the normal administrator credentials:
+
+PowerShell:
+```powershell
+$env:SPRING_PROFILES_ACTIVE="dev"
+mvn spring-boot:run
+```
+
+Linux / macOS:
+```bash
+SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
+```
+
+The seeder inserts ten example books with valid ISBNs, categories, shelf locations and copy counts. It also imports the ten fictitious member profiles returned by [JSONPlaceholder](https://jsonplaceholder.typicode.com/users). Existing books with the same ISBN and members with the same email are skipped; records are never overwritten or deleted. If JSONPlaceholder is unavailable, the book samples still load and member import is skipped.
+
+JSONPlaceholder profiles are mock data, not real people. Sample members are created as library member records only; no login accounts or passwords are provisioned. An administrator can create a member portal account through the normal account-management workflow when needed. Email and SMS reminders are disabled for these sample members.
+
+Do not activate the `dev` profile or enable sample data against a production database.
+
 ## Database migrations
 
 Changelogs are stored in `src/main/resources/db/changelog`. Add a new, uniquely identified changeset for every schema change and never edit a changeset that has already been applied to a shared database.
