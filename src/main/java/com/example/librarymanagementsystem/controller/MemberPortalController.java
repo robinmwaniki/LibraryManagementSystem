@@ -52,8 +52,13 @@ public class MemberPortalController {
   model.addAttribute("fineAdjustments",borrowings.findByMemberId(m.getId()).stream().flatMap(loan->fines.adjustmentHistory(loan.getId()).stream()).toList());
   return "member/loans";
  }
- @GetMapping("/reservations") public String reservationList(Authentication auth,Model model) {
-  Member m=current(auth); model.addAttribute("member",m); model.addAttribute("reservations",reservations.getMemberReservations(m.getId())); return "member/reservations";
+ @GetMapping("/reservations") public String reservationList(Authentication auth, Model model,
+                                                              @RequestParam(defaultValue = "0") int page) {
+  Member m = current(auth);
+  model.addAttribute("member", m);
+  model.addAttribute("reservations", reservations.getMemberReservations(m.getId(),
+          org.springframework.data.domain.PageRequest.of(Math.max(0, page), 20)));
+  return "member/reservations";
  }
  @PostMapping("/reservations") public String reserve(@RequestParam Long bookId,Authentication auth,RedirectAttributes ra) {
   try { reservations.reserveBook(bookId,current(auth).getId()); ra.addFlashAttribute("success","Reservation request recorded."); }
