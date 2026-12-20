@@ -63,7 +63,7 @@ public class SecurityConfig {
                     .requestMatchers("/login", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
                     .requestMatchers("/member/**").hasRole("MEMBER")
                     .requestMatchers("/audit/**", "/api/audit/**", "/settings/**", "/users/**", "/api/fines/**").hasRole("ADMIN")
-                    .requestMatchers("/members/**", "/borrowings/**", "/reservations/**", "/reports/**",
+                    .requestMatchers("/api/acquisitions/**", "/members/**", "/borrowings/**", "/reservations/**", "/reports/**",
                             "/inventory/**", "/notifications/**", "/api/members/**", "/api/borrowings/**",
                             "/api/reservations/**").hasAnyRole("ADMIN", "LIBRARIAN")
                     .requestMatchers(HttpMethod.POST, "/api/books/**").hasAnyRole("ADMIN", "LIBRARIAN")
