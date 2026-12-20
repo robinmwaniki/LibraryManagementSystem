@@ -523,7 +523,7 @@ databaseChangeLog:
             columns:
               - column: { name: book_id }
 
-- changeSet:
+  - changeSet:
       id: 019-create-serials-management
       author: robinmwaniki
       changes:
