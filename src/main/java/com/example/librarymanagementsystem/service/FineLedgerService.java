@@ -71,8 +71,8 @@ public class FineLedgerService {
 
     @Transactional(readOnly = true)
     public BigDecimal outstandingForMember(Long memberId) {
-        BigDecimal assessed = borrowingRepository.findByMemberId(memberId).stream()
-                .map(this::assessed).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Double assessedAmount = borrowingRepository.sumAssessedFinesByMemberId(memberId);
+        BigDecimal assessed = assessedAmount == null ? BigDecimal.ZERO : BigDecimal.valueOf(assessedAmount);
         BigDecimal adjustments = adjustmentRepository.sumByMemberId(memberId);
         BigDecimal payments = paymentRepository.sumByMemberId(memberId);
         return assessed.add(adjustments).subtract(payments).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
