@@ -52,8 +52,8 @@ class MarcXmlServiceTest {
         verify(repository).saveAll(argThat(records -> {
             MarcRecord record = records.iterator().next();
             return record.getMarcXml().contains("An Introduction")
-                    && count(record.getMarcXml(), "tag=\\"650\\"") == 2
-                    && record.getMarcXml().contains("code=\\"b\\"");
+                    && count(record.getMarcXml(), "tag=\"650\"") == 2
+                    && record.getMarcXml().contains("code=\"b\"");
         }));
     }
 
@@ -73,18 +73,18 @@ class MarcXmlServiceTest {
                 <collection xmlns="http://www.loc.gov/MARC21/slim">&xxe;</collection>
                 """;
         assertThrows(IllegalArgumentException.class, () -> service.importCollection(file(xxe)));
-        verify(repository, never()).saveAll(anyList());
+        verify(repository, never()).saveAll(any(Iterable.class));
     }
 
     @Test
     void exportWrapsStoredRecordsInMARC21Collection() {
         MarcRecord record = new MarcRecord();
-        record.setMarcXml("<record xmlns=\\"http://www.loc.gov/MARC21/slim\\"><leader>00000nam a2200000 i 4500</leader></record>");
+        record.setMarcXml("<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nam a2200000 i 4500</leader></record>");
         when(repository.findAllByOrderByRecordControlNumberAsc()).thenReturn(List.of(record));
 
         String exported = service.exportCollection();
 
-        assertTrue(exported.contains("<collection xmlns=\\"http://www.loc.gov/MARC21/slim\\">"));
+        assertTrue(exported.contains("<collection xmlns=\"http://www.loc.gov/MARC21/slim\">"));
         assertTrue(exported.contains("<leader>00000nam a2200000 i 4500</leader>"));
         assertTrue(exported.endsWith("</collection>"));
     }
