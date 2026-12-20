@@ -11,7 +11,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
@@ -23,12 +23,11 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Loads disposable sample catalogue/member records only when the explicit dev
- * profile and library.sample-data.enabled=true property are both active.
+ * Loads disposable sample catalogue/member records only when explicitly enabled.
+ * Outside the dev profile, a second production opt-in is required.
  * Existing records are never overwritten or deleted.
  */
 @Component
-@Profile("dev")
 @ConditionalOnProperty(prefix = "library.sample-data", name = "enabled", havingValue = "true")
 public class DevelopmentSampleDataSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DevelopmentSampleDataSeeder.class);
@@ -50,9 +49,12 @@ public class DevelopmentSampleDataSeeder implements ApplicationRunner {
     private final BookRepository books;
     private final MemberRepository members;
     private final RestClient jsonPlaceholder;
+    private final Environment environment;
 
-    public DevelopmentSampleDataSeeder(BookRepository books, MemberRepository members, RestClient.Builder builder) {
+    public DevelopmentSampleDataSeeder(BookRepository books, MemberRepository members,
+                                        RestClient.Builder builder, Environment environment) {
         this.books = books;
+        this.environment = environment;
         this.members = members;
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
@@ -63,6 +65,13 @@ public class DevelopmentSampleDataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        boolean developmentProfile = environment.matchesProfiles("dev");
+        boolean productionOptIn = environment.getProperty(
+                "library.sample-data.allow-production", Boolean.class, false);
+        if (!developmentProfile && !productionOptIn) {
+            log.warn("Sample data is enabled but production opt-in is absent; no records were inserted.");
+            return;
+        }
         seedBooks();
         seedMembers();
     }
