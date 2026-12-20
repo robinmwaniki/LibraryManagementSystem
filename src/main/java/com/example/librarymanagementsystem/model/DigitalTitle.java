@@ -1,5 +1,7 @@
 package com.example.librarymanagementsystem.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -20,9 +22,13 @@ public class DigitalTitle {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "book_id")
     private Book book;
+
+    @JsonProperty("bookId")
+    public Long getBookId() { return book == null ? null : book.getId(); }
 
     @Column(nullable = false, length = 255)
     private String title;
