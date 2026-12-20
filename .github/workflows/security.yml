@@ -56,11 +56,12 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Review dependency changes
+        id: dependency-review
         continue-on-error: true
         uses: actions/dependency-review-action@v4
-      - name: Explain dependency graph prerequisite
-        if: failure()
-        run: echo 'Dependency review requires GitHub Dependency Graph to be enabled in repository settings. This job is advisory until that setting is enabled.'
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
+      - name: Explain dependency graph prerequisite
+        if: steps.dependency-review.outcome == 'failure'
+        run: echo 'Dependency review requires GitHub Dependency Graph to be enabled in repository settings. This job is advisory until that setting is enabled.'
