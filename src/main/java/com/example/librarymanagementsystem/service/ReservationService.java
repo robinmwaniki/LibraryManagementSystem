@@ -16,6 +16,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -164,6 +166,21 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
+    public Page<BookReservation> getMemberReservations(Long memberId, Pageable pageable) {
+        Page<BookReservation> page = reservationRepository
+                .findByMemberIdOrderByCreatedAtDescIdDesc(memberId, pageable);
+        addQueueDetails(page.getContent());
+        return page;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BookReservation> getAllReservations(Pageable pageable) {
+        Page<BookReservation> page = reservationRepository.findAllByOrderByCreatedAtAscIdAsc(pageable);
+        addQueueDetails(page.getContent());
+        return page;
+    }
+
+    @Transactional(readOnly = true)
     public List<BookReservation> getBookQueue(Long bookId) {
         return addQueueDetails(reservationRepository.findByBookIdOrderByCreatedAtAscIdAsc(bookId));
     }
@@ -174,6 +191,15 @@ public class ReservationService {
      */
     private List<BookReservation> addQueueDetails(List<BookReservation> reservations) {
         Map<Long, List<LocalDateTime>> dueDatesByBook = new HashMap<>();
+        Map<Long, Integer> queuePositions = new HashMap<>();
+        List<Long> waitingIds = reservations.stream()
+                .filter(r -> r.getStatus() == ReservationStatus.WAITING)
+                .map(BookReservation::getId)
+                .toList();
+        if (!waitingIds.isEmpty()) {
+            reservationRepository.findWaitingQueuePositions(waitingIds)
+                    .forEach(row -> queuePositions.put(row.getReservationId(), row.getQueuePosition()));
+        }
         int loanPeriodDays = Math.max(1, librarySettingsService.getSettings().getLoanPeriodDays());
         LocalDateTime now = LocalDateTime.now();
         for (BookReservation reservation : reservations) {
@@ -182,10 +208,13 @@ public class ReservationService {
                 reservation.setEstimatedAvailabilityAt(null);
                 continue;
             }
-            long ahead = reservationRepository.countWaitingReservationsAhead(
-                    reservation.getBook().getId(), ReservationStatus.WAITING,
-                    reservation.getCreatedAt(), reservation.getId());
-            int position = Math.toIntExact(ahead + 1);
+            Integer positionValue = queuePositions.get(reservation.getId());
+            if (positionValue == null) {
+                reservation.setQueuePosition(null);
+                reservation.setEstimatedAvailabilityAt(null);
+                continue;
+            }
+            int position = positionValue;
             reservation.setQueuePosition(position);
             List<LocalDateTime> dueDates = dueDatesByBook.computeIfAbsent(
                     reservation.getBook().getId(), borrowingRepository::findOutstandingDueDatesForBook);
