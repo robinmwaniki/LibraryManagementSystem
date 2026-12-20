@@ -174,6 +174,11 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
+    public long countMemberReservations(Long memberId) {
+        return reservationRepository.countByMemberId(memberId);
+    }
+
+    @Transactional(readOnly = true)
     public Page<BookReservation> getAllReservations(Pageable pageable) {
         Page<BookReservation> page = reservationRepository.findAllByOrderByCreatedAtAscIdAsc(pageable);
         addQueueDetails(page.getContent());
