@@ -41,6 +41,15 @@ public class Member {
     @Column(name = "max_books_allowed")
     private Integer maxBooksAllowed = 5;
 
+    @Column(name = "email_reminders_enabled", nullable = false)
+    private boolean emailRemindersEnabled = true;
+
+    @Column(name = "in_app_notifications_enabled", nullable = false)
+    private boolean inAppNotificationsEnabled = true;
+
+    @Column(name = "sms_reminders_enabled", nullable = false)
+    private boolean smsRemindersEnabled = false;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

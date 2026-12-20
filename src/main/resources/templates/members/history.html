@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Member borrowing history | Library Management</title>
+<link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
+<link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div th:replace="~{fragments/shell :: navbar}"></div>
+<main class="container py-4 py-lg-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div><p class="small text-uppercase fw-semibold text-secondary mb-1">Member record</p>
+            <h1 class="h3 mb-1">Borrowing history</h1>
+            <p class="text-secondary mb-0" th:text="${member.firstName + ' ' + member.lastName}">Member name</p>
+        </div>
+        <a th:href="@{/members}" class="btn btn-outline-secondary">Back to members</a>
+    </div>
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-4"><section class="card h-100"><div class="card-body">
+            <div class="small text-secondary">Outstanding fine balance</div>
+            <div class="h3 mb-0"><span th:text="${librarySettings.currencyCode}">KES</span>
+                <span th:text="${#numbers.formatDecimal(outstandingBalance, 1, 2)}">0.00</span></div>
+        </div></section></div>
+        <div class="col-sm-6 col-lg-4"><section class="card h-100"><div class="card-body">
+            <div class="small text-secondary">Total borrowing records</div>
+            <div class="h3 mb-0" th:text="${history.totalElements}">0</div>
+        </div></section></div>
+    </div>
+    <section class="card mb-4"><div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-sm-6 col-lg-3"><label for="status" class="form-label">Loan status</label>
+                <select id="status" name="status" class="form-select">
+                    <option value="">All statuses</option>
+                    <option value="BORROWED" th:selected="${status == 'BORROWED'}">Active</option>
+                    <option value="RETURNED" th:selected="${status == 'RETURNED'}">Returned</option>
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-3"><label for="fromDate" class="form-label">Borrowed from</label>
+                <input id="fromDate" name="fromDate" type="date" class="form-control" th:value="${fromDate}"></div>
+            <div class="col-sm-6 col-lg-3"><label for="toDate" class="form-label">Borrowed to</label>
+                <input id="toDate" name="toDate" type="date" class="form-control" th:value="${toDate}"></div>
+            <div class="col-sm-6 col-lg-3 d-flex gap-2"><button class="btn btn-primary" type="submit">Apply</button>
+                <a th:href="@{/members/{id}/history(id=${member.id})}" class="btn btn-outline-secondary">Reset</a></div>
+        </form>
+    </div></section>
+    <section class="card"><div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h6 mb-0">All loans and returns</h2>
+            <span class="small text-secondary" th:text="${history.totalElements + ' records'}">0 records</span>
+        </div>
+        <div class="table-responsive" th:if="${history.hasContent()}">
+            <table class="table align-middle">
+                <thead><tr><th>Book</th><th>Borrowed</th><th>Due</th><th>Returned</th><th>Status</th><th>Renewals</th><th class="text-end">Fine</th></tr></thead>
+                <tbody><tr th:each="loan : ${history.content}">
+                    <td class="fw-semibold" th:text="${loan.book.title}">Book title</td>
+                    <td th:text="${#temporals.format(loan.borrowDate, 'dd MMM yyyy')}">Date</td>
+                    <td th:text="${loan.dueDate == null ? '—' : #temporals.format(loan.dueDate, 'dd MMM yyyy')}">Date</td>
+                    <td th:text="${loan.returnDate == null ? '—' : #temporals.format(loan.returnDate, 'dd MMM yyyy')}">Date</td>
+                    <td><span class="badge text-bg-light border" th:text="${loan.status}">BORROWED</span></td>
+                    <td th:text="${loan.renewalCount == null ? 0 : loan.renewalCount}">0</td>
+                    <td class="text-end text-nowrap"><span th:text="${librarySettings.currencyCode}">KES</span>
+                        <span th:text="${#numbers.formatDecimal(loan.fine == null ? 0 : loan.fine, 1, 2)}">0.00</span></td>
+                </tr></tbody>
+            </table>
+        </div>
+        <div th:if="${!history.hasContent()}" class="text-center py-5">
+            <h3 class="h6">No borrowing history found</h3>
+            <p class="text-secondary mb-0">No loans match the selected filters.</p>
+        </div>
+        <nav th:if="${history.totalPages > 1}" class="d-flex justify-content-between align-items-center mt-3">
+            <span class="small text-secondary" th:text="${'Page ' + (history.number + 1) + ' of ' + history.totalPages}">Page 1</span>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item" th:classappend="${history.first} ? 'disabled'">
+                    <a class="page-link" th:href="@{/members/{id}/history(id=${member.id},page=${history.number - 1},size=${pageSize},status=${status},fromDate=${fromDate},toDate=${toDate})}">Previous</a>
+                </li>
+                <li class="page-item" th:classappend="${history.last} ? 'disabled'">
+                    <a class="page-link" th:href="@{/members/{id}/history(id=${member.id},page=${history.number + 1},size=${pageSize},status=${status},fromDate=${fromDate},toDate=${toDate})}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </div></section>
+</main>
+<script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
+<div th:replace="~{fragments/shell :: footer}"></div>
+</body></html>

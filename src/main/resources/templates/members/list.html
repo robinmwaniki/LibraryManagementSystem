@@ -4,12 +4,7 @@
 <title>Members | Library Management</title>
 <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}"><link rel="stylesheet" th:href="@{/css/style.css}"></head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark"><div class="container"><a class="navbar-brand" th:href="@{/}">Library Management</a>
-<button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
-<div class="collapse navbar-collapse" id="nav"><ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" th:href="@{/}">Dashboard</a></li><li class="nav-item"><a class="nav-link" th:href="@{/books}">Books</a></li>
-<li class="nav-item"><a class="nav-link active" th:href="@{/members}">Members</a></li><li class="nav-item"><a class="nav-link" th:href="@{/borrowings}">Borrowings</a></li>
-<li class="nav-item"><a class="nav-link" th:href="@{/reports}">Reports</a></li></ul><form th:action="@{/logout}" method="post"><button class="btn btn-outline-light btn-sm" type="submit">Sign out</button></form></div></div></nav>
+<div th:replace="~{fragments/shell :: navbar}"></div>
 <main class="container py-4 py-lg-5">
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4"><div><p class="small text-uppercase fw-semibold text-secondary mb-1">Directory</p><h1 class="h3 mb-1">Members</h1><p class="text-secondary mb-0">Manage membership details and borrowing eligibility.</p></div><a th:href="@{/members/add}" class="btn btn-primary">Register member</a></div>
 <div th:if="${success}" class="alert alert-success" th:text="${success}"></div><div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
@@ -20,9 +15,10 @@
 <div class="col-md-2 d-flex gap-2"><button class="btn btn-dark" type="submit">Filter</button><a th:href="@{/members}" class="btn btn-outline-secondary">Reset</a></div></form></div></section>
 <section class="card"><div class="card-body">
 <div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h6 mb-0">Member records</h2><span class="small text-secondary" th:text="${members.totalElements + ' members · Page ' + (members.totalPages == 0 ? 0 : members.number + 1) + ' of ' + members.totalPages}">0 members</span></div>
-<div class="table-responsive" th:if="${members.hasContent()}"><table class="table align-middle"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Loan limit</th><th class="text-end">Actions</th></tr></thead>
+<div class="table-responsive" th:if="${members.hasContent()}"><table class="table align-middle"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Loan limit</th><th>Outstanding fines</th><th class="text-end">Actions</th></tr></thead>
 <tbody><tr th:each="member : ${members.content}"><td class="fw-semibold" th:text="${member.firstName + ' ' + member.lastName}">Name</td><td th:text="${member.email}">Email</td><td th:text="${member.phone}">Phone</td>
-<td><span class="badge text-bg-light border" th:text="${member.status}">ACTIVE</span></td><td th:text="${member.maxBooksAllowed}">5</td><td class="text-end text-nowrap">
+<td><span class="badge text-bg-light border" th:text="${member.status}">ACTIVE</span></td><td th:text="${member.maxBooksAllowed}">5</td><td class="text-nowrap"><span th:text="${librarySettings.currencyCode}">KES</span> <span th:text="${#numbers.formatDecimal(outstandingBalances[member.id], 1, 2)}">0.00</span></td><td class="text-end text-nowrap">
+<a class="btn btn-sm btn-outline-primary" th:href="@{/members/{id}/history(id=${member.id})}">History</a>
 <a class="btn btn-sm btn-outline-secondary" th:href="@{/members/edit/{id}(id=${member.id})}">Edit</a>
 <form class="d-inline" method="post" th:action="@{/members/delete/{id}(id=${member.id})}" onsubmit="return confirm('Delete this member?')"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form>
 </td></tr></tbody></table></div>
@@ -31,4 +27,5 @@
 <ul class="pagination pagination-sm mb-0"><li class="page-item" th:classappend="${members.first} ? 'disabled'"><a class="page-link" th:href="@{/members(page=${members.number - 1},size=${pageSize},search=${search},status=${selectedStatus})}">Previous</a></li>
 <li class="page-item" th:each="p : ${#numbers.sequence(0, members.totalPages - 1)}" th:classappend="${p == members.number} ? 'active'"><a class="page-link" th:href="@{/members(page=${p},size=${pageSize},search=${search},status=${selectedStatus})}" th:text="${p + 1}">1</a></li>
 <li class="page-item" th:classappend="${members.last} ? 'disabled'"><a class="page-link" th:href="@{/members(page=${members.number + 1},size=${pageSize},search=${search},status=${selectedStatus})}">Next</a></li></ul></nav>
-</div></section></main><script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script></body></html>
+</div></section></main><script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script><div th:replace="~{fragments/shell :: footer}"></div>
+</body></html>

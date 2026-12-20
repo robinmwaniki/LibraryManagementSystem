@@ -3,6 +3,8 @@ package com.example.librarymanagementsystem;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -10,10 +12,30 @@ import org.springframework.data.domain.Sort;
 import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.model.BookReservation;
 import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.BorrowingRecord;
+import com.example.librarymanagementsystem.model.InventoryMovement;
+import com.example.librarymanagementsystem.model.AuditLog;
+import com.example.librarymanagementsystem.model.InventoryReconciliation;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BookReservationRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
+import com.example.librarymanagementsystem.repository.BorrowingRepository;
+import com.example.librarymanagementsystem.repository.InventoryMovementRepository;
+import com.example.librarymanagementsystem.repository.AuditLogRepository;
+import com.example.librarymanagementsystem.repository.InventoryReconciliationRepository;
+import com.example.librarymanagementsystem.service.BorrowingService;
+import com.example.librarymanagementsystem.service.InventoryService;
+import com.example.librarymanagementsystem.service.InventoryReconciliationService;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -27,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The test is skipped automatically on machines without a Docker daemon.
  */
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest
 class PostgreSqlLiquibaseIntegrationTest {
 
     @Container
@@ -62,6 +84,27 @@ class PostgreSqlLiquibaseIntegrationTest {
     @Autowired
     private BookReservationRepository reservationRepository;
 
+    @Autowired
+    private BorrowingRepository borrowingRepository;
+
+    @Autowired
+    private BorrowingService borrowingService;
+
+    @Autowired
+    private InventoryService inventoryService;
+
+    @Autowired
+    private InventoryMovementRepository inventoryMovementRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
+
+    @Autowired
+    private InventoryReconciliationRepository inventoryReconciliationRepository;
+
+    @Autowired
+    private InventoryReconciliationService inventoryReconciliationService;
+
     @Test
     void liquibaseCreatesAllApplicationTablesAndHibernateValidatesMappings() {
         assertThat(tableExists("books")).isTrue();
@@ -69,11 +112,35 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("library_settings")).isTrue();
         assertThat(tableExists("borrowing_records")).isTrue();
         assertThat(tableExists("book_reservations")).isTrue();
+        assertThat(tableExists("fine_payments")).isTrue();
+        assertThat(tableExists("fine_adjustments")).isTrue();
+        assertThat(tableExists("audit_logs")).isTrue();
+        assertThat(tableExists("library_notifications")).isTrue();
+        assertThat(tableExists("inventory_movements")).isTrue();
+        assertThat(tableExists("library_users")).isTrue();
+        assertThat(tableExists("inventory_reconciliations")).isTrue();
+        assertThat(columnExists("library_users", "member_id")).isTrue();
+        assertThat(indexExists("idx_inventory_reconciliations_status_created")).isTrue();
+        assertThat(indexExists("idx_borrowings_borrow_date")).isTrue();
+        assertThat(indexExists("idx_borrowings_return_date")).isTrue();
+        assertThat(indexExists("idx_books_category")).isTrue();
+        assertThat(columnExists("members", "email_reminders_enabled")).isTrue();
+        assertThat(columnExists("members", "in_app_notifications_enabled")).isTrue();
+        assertThat(columnExists("members", "sms_reminders_enabled")).isTrue();
+        assertThat(columnExists("library_settings", "sms_notifications_enabled")).isTrue();
+        assertThat(columnExists("library_notifications", "sms_status")).isTrue();
+        assertThat(indexExists("idx_library_notifications_sms_retry")).isTrue();
+        assertThat(checkConstraintExists("ck_books_copy_counts")).isTrue();
         assertThat(tableExists("databasechangelog")).isTrue();
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(5);
+        assertThat(changesets).isEqualTo(16);
+
+        Integer defaultCurrency = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
+                Integer.class);
+        assertThat(defaultCurrency).isEqualTo(1);
 
         Integer defaultSettings = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND loan_period_days = 14",
@@ -133,6 +200,132 @@ class PostgreSqlLiquibaseIntegrationTest {
     }
 
 
+
+    @Test
+    void reportAggregatesAndPaginationAreExecutedByPostgreSql() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String category = "Analytics-" + suffix;
+        Book firstBook = createBook("Analytics Popular " + suffix, 3, 3);
+        firstBook.setCategory(category);
+        firstBook = bookRepository.saveAndFlush(firstBook);
+        String firstBookTitle = firstBook.getTitle();
+        Book secondBook = createBook("Analytics Other " + suffix, 2, 2);
+        secondBook.setCategory(category);
+        secondBook = bookRepository.saveAndFlush(secondBook);
+        Member member = createMember("analytics." + suffix);
+
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        BorrowingRecord first = analyticsLoan(firstBook, member, now.minusDays(70),
+                now.minusDays(60), now.minusDays(55), BorrowingRecord.BorrowStatus.RETURNED, 5.0);
+        BorrowingRecord second = analyticsLoan(firstBook, member, now.minusDays(40),
+                now.minusDays(30), now.minusDays(25), BorrowingRecord.BorrowStatus.RETURNED, 2.0);
+        BorrowingRecord third = analyticsLoan(secondBook, member, now.minusDays(10),
+                now.minusDays(2), null, BorrowingRecord.BorrowStatus.BORROWED, 0.0);
+        borrowingRepository.saveAllAndFlush(List.of(first, second, third));
+
+        java.time.LocalDateTime from = now.minusDays(90);
+        java.time.LocalDateTime until = now.plusDays(1);
+        Page<BorrowingRecord> firstPage = borrowingRepository.findReportBorrowingsPage(
+                from, until, category, null, PageRequest.of(0, 2));
+        Page<BorrowingRecord> secondPage = borrowingRepository.findReportBorrowingsPage(
+                from, until, category, null, PageRequest.of(1, 2));
+
+        assertThat(firstPage.getTotalElements()).isEqualTo(3);
+        assertThat(firstPage.getContent()).hasSize(2);
+        assertThat(secondPage.getContent()).hasSize(1);
+        assertThat(borrowingRepository.findPopularBookAggregates(from, until, category, null,
+                PageRequest.of(0, 5)))
+                .first().satisfies(row -> {
+                    assertThat(row.getLabel()).isEqualTo(firstBookTitle);
+                    assertThat(row.getTotal()).isEqualTo(2L);
+                });
+        assertThat(borrowingRepository.findActiveMemberAggregates(from, until, category, null,
+                PageRequest.of(0, 5))).first().satisfies(row -> {
+                    assertThat(row.getLabel()).contains(member.getFirstName(), member.getLastName());
+                    assertThat(row.getTotal()).isEqualTo(3L);
+                });
+        assertThat(borrowingRepository.findMonthlyBorrowingAggregates(from, until, category, null)
+                .stream().mapToLong(row -> row.getTotal()).sum()).isEqualTo(3L);
+        assertThat(borrowingRepository.findMonthlyReturnAggregates(from, until, category)
+                .stream().mapToLong(row -> row.getTotal()).sum()).isEqualTo(2L);
+        assertThat(borrowingRepository.findMonthlyOverdueAggregates(from, until, category)
+                .stream().mapToLong(row -> row.getTotal()).sum()).isEqualTo(1L);
+        assertThat(borrowingRepository.countReportOverdueLoans(from, until, category)).isEqualTo(1L);
+        assertThat(borrowingRepository.sumReportFines(from, until, category, null)).isEqualTo(7.0);
+    }
+
+    private BorrowingRecord analyticsLoan(Book book, Member member,
+            java.time.LocalDateTime borrowed, java.time.LocalDateTime due,
+            java.time.LocalDateTime returned, BorrowingRecord.BorrowStatus status, Double fine) {
+        BorrowingRecord record = new BorrowingRecord();
+        record.setBook(book);
+        record.setMember(member);
+        record.setBorrowDate(borrowed);
+        record.setDueDate(due);
+        record.setReturnDate(returned);
+        record.setStatus(status);
+        record.setFine(fine);
+        return record;
+    }
+
+
+    @Test
+    void auditSearchFiltersAreExecutedInPostgreSqlAndRemainReadOnly() {
+        String actor = "audit-search-" + UUID.randomUUID().toString().substring(0, 8);
+        AuditLog event = new AuditLog();
+        event.setActor(actor);
+        event.setAction("UPDATE");
+        event.setEntityType("BOOK");
+        event.setEntityId("audit-test-42");
+        event.setBeforeSummary("title=Old");
+        event.setAfterSummary("title=New");
+        event.setOccurredAt(java.time.LocalDateTime.now().minusDays(1));
+        auditLogRepository.save(event);
+
+        Page<AuditLog> matches = auditLogRepository.search(
+                java.time.LocalDateTime.now().minusDays(2),
+                java.time.LocalDateTime.now(),
+                actor, "UPDATE", "BOOK", "audit-test-42",
+                PageRequest.of(0, 10));
+
+        assertThat(matches.getTotalElements()).isEqualTo(1);
+        assertThat(matches.getContent()).extracting(AuditLog::getActor).containsExactly(actor);
+        Page<AuditLog> unfiltered = auditLogRepository.search(null, null, null, null, null, null, PageRequest.of(0, 10));
+        assertThat(unfiltered.getTotalElements()).isGreaterThanOrEqualTo(1);
+        assertThat(java.util.Arrays.stream(AuditLogRepository.class.getMethods())
+                .map(java.lang.reflect.Method::getName))
+                .noneMatch(name -> name.startsWith("delete") || name.startsWith("update"));
+    }
+
+
+    @Test
+    void approvedShelfReconciliationAdjustsAvailableAndTotalWithoutTouchingAllocatedCopies() {
+        Book book = createBook("Shelf Reconciliation Integration", 5, 3);
+        SecurityContextHolder.getContext().setAuthentication(
+                new TestingAuthenticationToken("reconciliation-admin", "test", "ROLE_ADMIN"));
+        try {
+            InventoryReconciliation draft = inventoryReconciliationService.createDraft(
+                    book.getId(), 1, "Cycle count identified two missing shelf copies", "reconciliation-admin");
+            assertThat(draft.getVariance()).isEqualTo(-2);
+            inventoryReconciliationService.submit(draft.getId(), "reconciliation-admin");
+            InventoryReconciliation approved = inventoryReconciliationService.approve(
+                    draft.getId(), "reconciliation-admin");
+
+            Book reloaded = bookRepository.findById(book.getId()).orElseThrow();
+            assertThat(approved.getStatus()).isEqualTo(InventoryReconciliation.Status.APPROVED);
+            assertThat(approved.getInventoryMovement()).isNotNull();
+            assertThat(reloaded.getTotalCopies()).isEqualTo(3);
+            assertThat(reloaded.getAvailableCopies()).isEqualTo(1);
+            assertThat(reloaded.getTotalCopies() - reloaded.getAvailableCopies()).isEqualTo(2);
+            assertThat(approved.getInventoryMovement().getReason()).isEqualTo(InventoryMovement.Reason.CORRECTION);
+            assertThat(approved.getInventoryMovement().getQuantityDelta()).isEqualTo(-2);
+            assertThat(inventoryReconciliationRepository.findById(draft.getId()).orElseThrow().getStatus())
+                    .isEqualTo(InventoryReconciliation.Status.APPROVED);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
     @Test
     void reservationQueuePersistsFifoOrderAndExpiredReadyReservations() {
         Book book = new Book();
@@ -182,6 +375,142 @@ class PostgreSqlLiquibaseIntegrationTest {
         List<BookReservation> expired = reservationRepository.findExpiredReadyReservationsForBook(
                 book.getId(), BookReservation.ReservationStatus.READY, now);
         assertThat(expired).extracting(BookReservation::getId).containsExactly(second.getId());
+    }
+
+
+    @Test
+    void concurrentInventoryAdjustmentsAreSerializedAndAudited() throws Exception {
+        Book book = createBook("Concurrent Inventory Adjustment", 3, 3);
+
+        long successes = runTwoConcurrently(() -> inventoryService.adjustStock(
+                book.getId(), 1, InventoryMovement.Reason.PURCHASE,
+                "integration-admin", "PO-CONCURRENT"));
+
+        Book reloaded = bookRepository.findById(book.getId()).orElseThrow();
+        assertThat(successes).isEqualTo(2);
+        assertThat(reloaded.getTotalCopies()).isEqualTo(5);
+        assertThat(reloaded.getAvailableCopies()).isEqualTo(5);
+        assertThat(inventoryMovementRepository.findByBookIdOrderByOccurredAtDescIdDesc(
+                book.getId(), PageRequest.of(0, 10)).getContent())
+                .extracting(InventoryMovement::getQuantityDelta)
+                .containsExactly(1, 1);
+    }
+
+    @Test
+    void concurrentBorrowRequestsCannotOverIssueTheLastCopy() throws Exception {
+        Book book = createBook("Concurrent Borrow", 1, 1);
+        Member member = createMember("concurrent.borrow");
+
+        long successes = runTwoConcurrently(() -> borrowingService.borrowBook(book.getId(), member.getId()));
+
+        assertThat(successes).isEqualTo(1);
+        Book reloaded = bookRepository.findById(book.getId()).orElseThrow();
+        assertThat(reloaded.getAvailableCopies()).isZero();
+        assertThat(borrowingRepository.findByBookId(book.getId()).stream()
+                .filter(record -> record.getStatus() == BorrowingRecord.BorrowStatus.BORROWED))
+                .hasSize(1);
+    }
+
+    @Test
+    void concurrentReturnsRestoreInventoryOnlyOnce() throws Exception {
+        Book book = createBook("Concurrent Return", 1, 1);
+        Member member = createMember("concurrent.return");
+        BorrowingRecord loan = borrowingService.borrowBook(book.getId(), member.getId());
+
+        long successes = runTwoConcurrently(() -> borrowingService.returnBook(loan.getId()));
+
+        assertThat(successes).isEqualTo(1);
+        assertThat(bookRepository.findById(book.getId()).orElseThrow().getAvailableCopies()).isEqualTo(1);
+        assertThat(borrowingRepository.findById(loan.getId()).orElseThrow().getStatus())
+                .isEqualTo(BorrowingRecord.BorrowStatus.RETURNED);
+    }
+
+    @Test
+    void concurrentRenewalsCannotExtendTheSameLoanTwice() throws Exception {
+        Book book = createBook("Concurrent Renewal", 1, 1);
+        Member member = createMember("concurrent.renewal");
+        BorrowingRecord loan = borrowingService.borrowBook(book.getId(), member.getId());
+        java.time.LocalDateTime originalDueDate = loan.getDueDate();
+
+        long successes = runTwoConcurrently(() -> borrowingService.renewBook(loan.getId()));
+
+        BorrowingRecord renewed = borrowingRepository.findById(loan.getId()).orElseThrow();
+        assertThat(successes).isEqualTo(1);
+        assertThat(renewed.getRenewalCount()).isEqualTo(1);
+        assertThat(renewed.getDueDate()).isAfter(originalDueDate);
+    }
+
+    private Book createBook(String title, int totalCopies, int availableCopies) {
+        Book book = new Book();
+        book.setTitle(title);
+        book.setAuthor("Concurrency Integration");
+        book.setIsbn(UUID.randomUUID().toString().replace("-", "").substring(0, 13));
+        book.setCategory("Concurrency");
+        book.setTotalCopies(totalCopies);
+        book.setAvailableCopies(availableCopies);
+        return bookRepository.saveAndFlush(book);
+    }
+
+    private Member createMember(String emailPrefix) {
+        Member member = new Member();
+        member.setFirstName("Concurrent");
+        member.setLastName("Integration");
+        member.setEmail(emailPrefix + "." + UUID.randomUUID() + "@example.test");
+        member.setPhone("+254700000001");
+        member.setStatus(Member.MembershipStatus.ACTIVE);
+        member.setMaxBooksAllowed(5);
+        return memberRepository.saveAndFlush(member);
+    }
+
+    private long runTwoConcurrently(Runnable operation) throws InterruptedException, ExecutionException, TimeoutException {
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Boolean> task = () -> {
+            ready.countDown();
+            if (!start.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Concurrent test start barrier timed out.");
+            }
+            try {
+                operation.run();
+                return true;
+            } catch (IllegalStateException expectedConflict) {
+                return false;
+            }
+        };
+        try {
+            Future<Boolean> first = executor.submit(task);
+            Future<Boolean> second = executor.submit(task);
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            return (first.get(30, TimeUnit.SECONDS) ? 1 : 0)
+                    + (second.get(30, TimeUnit.SECONDS) ? 1 : 0);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private boolean indexExists(String indexName) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?",
+                Integer.class, indexName);
+        return count != null && count == 1;
+    }
+
+    private boolean columnExists(String tableName, String columnName) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.columns "
+                        + "WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?",
+                Integer.class, tableName, columnName);
+        return count != null && count == 1;
+    }
+
+    private boolean checkConstraintExists(String constraintName) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.table_constraints "
+                        + "WHERE table_schema = current_schema() AND table_name = 'books' AND constraint_name = ?",
+                Integer.class, constraintName);
+        return count != null && count == 1;
     }
 
     private boolean tableExists(String tableName) {

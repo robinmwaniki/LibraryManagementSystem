@@ -87,52 +87,7 @@
 </head>
 <body>
 <!-- Navigation Bar - Same on all pages -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-    <div class="container">
-        <a class="navbar-brand" th:href="@{/}">
-            📚 Library Management
-        </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
-                data-bs-target="#navbarNav">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item">
-                    <a class="nav-link" th:href="@{/}">🏠 Home</a>
-                </li>
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-                        📖 Books
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" th:href="@{/books}">View All Books</a></li>
-                        <li><a class="dropdown-item" th:href="@{/books/add}">➕ Add New Book</a></li>
-                    </ul>
-                </li>
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-                        👥 Members
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" th:href="@{/members}">View All Members</a></li>
-                        <li><a class="dropdown-item" th:href="@{/members/add}">➕ Register Member</a></li>
-                    </ul>
-                </li>
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-                        📋 Borrowings
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" th:href="@{/borrowings}">View All Borrowings</a></li>
-                        <li><a class="dropdown-item" th:href="@{/borrowings/borrow}">📖 Borrow Book</a></li>
-                        <li><a class="dropdown-item" th:href="@{/borrowings/return}">↩️ Return Book</a></li>
-                    </ul>
-                </li>
-            </ul>
-        </div>
-    </div>
-</nav>
+<div th:replace="~{fragments/shell :: navbar}"></div>
 
 <!-- Main Content Area - This is where each page's content goes -->
 <div class="container mt-4">
@@ -140,11 +95,7 @@
 </div>
 
 <!-- Footer - Same on all pages -->
-<footer class="footer mt-5 py-3 bg-light">
-    <div class="container text-center">
-        <span class="text-muted">© 2026 Robin's Library Management System. All rights reserved.</span>
-    </div>
-</footer>
+<div th:replace="~{fragments/shell :: footer}"></div>
 
 <!-- Bootstrap JS - Same on all pages -->
 <script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>

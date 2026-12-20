@@ -1,42 +1,79 @@
 package com.example.librarymanagementsystem.config;
 
+import com.example.librarymanagementsystem.model.LibraryUser;
+import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.repository.LibraryUserRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.util.Assert;
 
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
     @Bean
-    PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+    PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+
+    @Bean
+    UserDetailsService userDetailsService(ObjectProvider<LibraryUserRepository> userRepositories,
+            PasswordEncoder encoder,
+            @Value("${library.security.admin.username:admin}") String bootstrapUsername,
+            @Value("${library.security.admin.password:}") String bootstrapPassword) {
+        LibraryUserRepository users = userRepositories.getIfAvailable();
+        if (users == null) {
+            Assert.hasText(bootstrapUsername, "Set LIBRARY_ADMIN_USERNAME for the test security slice.");
+            Assert.hasText(bootstrapPassword, "Set LIBRARY_ADMIN_PASSWORD for the test security slice.");
+            return new InMemoryUserDetailsManager(User.withUsername(bootstrapUsername)
+                    .password(encoder.encode(bootstrapPassword)).roles("ADMIN").build());
+        }
+        return username -> users.findByUsernameIgnoreCase(username)
+                .filter(LibraryUser::isEnabled)
+                .filter(account -> account.getRole() != LibraryUser.Role.MEMBER
+                        || (account.getMember() != null && account.getMember().getStatus() == Member.MembershipStatus.ACTIVE))
+                .map(account -> User.withUsername(account.getUsername())
+                        .password(account.getPassword()).roles(account.getRole().name()).build())
+                .orElseThrow(() -> new UsernameNotFoundException("Account is unavailable."));
     }
 
     @Bean
-    UserDetailsService userDetailsService(PasswordEncoder encoder,
-            @Value("${library.security.admin.username}") String username,
-            @Value("${library.security.admin.password}") String password) {
-        Assert.hasText(username, "Set LIBRARY_ADMIN_USERNAME before starting the application.");
-        Assert.hasText(password, "Set LIBRARY_ADMIN_PASSWORD before starting the application.");
-        return new InMemoryUserDetailsManager(User.withUsername(username)
-                .password(encoder.encode(password)).roles("ADMIN").build());
+    AuthenticationSuccessHandler authenticationSuccessHandler() {
+        return (request, response, authentication) -> {
+            boolean member = authentication.getAuthorities().stream()
+                    .anyMatch(authority -> authority.getAuthority().equals("ROLE_MEMBER"));
+            response.sendRedirect(request.getContextPath() + (member ? "/member/dashboard" : "/"));
+        };
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationSuccessHandler successHandler) throws Exception {
         http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/login", "/css/**", "/js/**", "/images/**",
-                            "/webjars/**", "/actuator/health").permitAll()
+                    .requestMatchers("/login", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
+                    .requestMatchers("/member/**").hasRole("MEMBER")
+                    .requestMatchers("/audit/**", "/api/audit/**", "/settings/**", "/users/**", "/api/fines/**").hasRole("ADMIN")
+                    .requestMatchers("/members/**", "/borrowings/**", "/reservations/**", "/reports/**",
+                            "/inventory/**", "/notifications/**", "/api/members/**", "/api/borrowings/**",
+                            "/api/reservations/**").hasAnyRole("ADMIN", "LIBRARIAN")
+                    .requestMatchers(HttpMethod.POST, "/api/books/**").hasAnyRole("ADMIN", "LIBRARIAN")
+                    .requestMatchers(HttpMethod.PUT, "/api/books/**").hasAnyRole("ADMIN", "LIBRARIAN")
+                    .requestMatchers(HttpMethod.DELETE, "/api/books/**").hasAnyRole("ADMIN", "LIBRARIAN")
+                    .requestMatchers("/books/add", "/books/edit/**", "/books/update/**", "/books/delete/**", "/books/import", "/books/import/**", "/books/*/inventory", "/books/*/inventory/**")
+                            .hasAnyRole("ADMIN", "LIBRARIAN")
+                    .requestMatchers("/", "/dashboard").hasAnyRole("ADMIN", "LIBRARIAN")
                     .anyRequest().authenticated())
-                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true).permitAll())
+                .formLogin(form -> form.loginPage("/login").successHandler(successHandler).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout")
                         .invalidateHttpSession(true).clearAuthentication(true))
                 .httpBasic(Customizer.withDefaults());

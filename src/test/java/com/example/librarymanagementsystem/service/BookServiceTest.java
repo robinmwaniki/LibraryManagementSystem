@@ -4,6 +4,7 @@ import com.example.librarymanagementsystem.dto.BookDTO;
 import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,10 +26,14 @@ import static org.mockito.Mockito.*;
 class BookServiceTest {
     @Mock private BookRepository bookRepository;
     @Mock private BorrowingRepository borrowingRepository;
+    @Mock private AuditService auditService;
     @InjectMocks private BookService bookService;
 
+    @BeforeEach
+    void injectAuditService() { bookService.setAuditService(auditService); }
+
     @Test
-    void updateBookPreservesCopiesCurrentlyBorrowed() {
+    void updateBookChangesCatalogueMetadataWithoutChangingStock() {
         Book existing = new Book();
         existing.setId(7L);
         existing.setIsbn("9780000000001");
@@ -46,18 +51,18 @@ class BookServiceTest {
         dto.setTitle("Updated title");
         dto.setAuthor("Updated author");
         dto.setCategory("Technology");
-        dto.setTotalCopies(12);
+        dto.setTotalCopies(10);
 
         Book updated = bookService.updateBook(7L, dto);
 
-        assertEquals(3, 12 - updated.getAvailableCopies());
-        assertEquals(9, updated.getAvailableCopies());
-        assertEquals(12, updated.getTotalCopies());
+        assertEquals(7, updated.getAvailableCopies());
+        assertEquals(10, updated.getTotalCopies());
         assertEquals("9780000000002", updated.getIsbn());
+        verify(auditService).record(eq("UPDATE"), eq("BOOK"), eq(7L), anyString(), anyString());
     }
 
     @Test
-    void updateBookRejectsTotalBelowBorrowedQuantity() {
+    void updateBookRejectsStockChangesOutsideInventoryLedger() {
         Book existing = new Book();
         existing.setId(7L);
         existing.setIsbn("9780000000001");
@@ -71,9 +76,10 @@ class BookServiceTest {
         dto.setTitle("Updated title");
         dto.setAuthor("Updated author");
         dto.setCategory("Technology");
-        dto.setTotalCopies(2);
+        dto.setTotalCopies(12);
 
-        assertThrows(IllegalArgumentException.class, () -> bookService.updateBook(7L, dto));
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> bookService.updateBook(7L, dto));
+        assertTrue(error.getMessage().contains("inventory adjustment"));
         verify(bookRepository, never()).save(any(Book.class));
     }
 
