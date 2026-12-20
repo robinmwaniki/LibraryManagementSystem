@@ -11,6 +11,19 @@ import java.util.List;
 public interface FinePaymentRepository extends JpaRepository<FinePayment, Long> {
     List<FinePayment> findByBorrowingIdOrderByPaidAtAscIdAsc(Long borrowingId);
 
+    @Query(value = """
+        SELECT p FROM FinePayment p
+        JOIN FETCH p.borrowing b
+        JOIN FETCH b.book
+        WHERE b.member.id = :memberId
+        """,
+        countQuery = """
+        SELECT COUNT(p) FROM FinePayment p
+        JOIN p.borrowing b
+        WHERE b.member.id = :memberId
+        """)
+    Page<FinePayment> findMemberHistory(@Param("memberId") Long memberId, Pageable pageable);
+
     @Query("""
         SELECT p FROM FinePayment p
         JOIN FETCH p.borrowing b
