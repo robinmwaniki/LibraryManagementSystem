@@ -172,4 +172,5 @@ class BookServiceTest {
         verify(bookRepository, never()).existsByIsbnAndIdNot(anyString(), anyLong());
         verify(bookRepository, never()).save(any(Book.class));
     }
-\n}
+
+}
