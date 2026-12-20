@@ -53,6 +53,15 @@
                     </tbody>
                 </table>
             </div>
+            <nav th:if="${reservations.totalPages > 1}" aria-label="Reservation pages"
+                 class="d-flex justify-content-between align-items-center mt-3">
+                <a class="btn btn-sm btn-outline-secondary" th:if="${reservations.hasPrevious()}"
+                   th:href="@{/reservations(page=${reservations.number - 1})}">Previous</a>
+                <span class="small text-secondary"
+                      th:text="'Page '+${reservations.number + 1}+' of '+${reservations.totalPages}">Page 1</span>
+                <a class="btn btn-sm btn-outline-secondary" th:if="${reservations.hasNext()}"
+                   th:href="@{/reservations(page=${reservations.number + 1})}">Next</a>
+            </nav>
             <div th:if="${reservations.isEmpty()}" class="text-center py-5">
                 <h2 class="h6">No reservations yet</h2>
                 <p class="text-secondary mb-0">Reservations will appear here when a member requests an unavailable title.</p>
