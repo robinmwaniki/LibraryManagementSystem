@@ -25,7 +25,6 @@ public class MarcRecord {
     @Column(nullable = false, length = 24)
     private String leader;
 
-    @Lob
     @Column(name = "marc_xml", nullable = false, columnDefinition = "TEXT")
     private String marcXml;
 
