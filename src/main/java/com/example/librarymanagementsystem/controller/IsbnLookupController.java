@@ -88,107 +88,12 @@ public class IsbnLookupController {
 
     private Optional<Map<String, Object>> fetchBook(String isbn) {
         try {
-            Map<String, Object> book = client.get().uri("/isbn/{isbn}.json", isbn)
-                    .retrieve().body(Map.class);
-            if (book != null && !book.isEmpty()) {
-                return Optional.of(normalizeOpenLibraryBook(isbn, book));
-            }
-        } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == 404) return fetchGoogleBook(isbn);
-            // A failed primary provider must not prevent the secondary provider from responding.
+            Optional<Map<String, Object>> primary = new OpenLibraryIsbnProvider(client).lookup(isbn);
+            if (primary.isPresent()) return primary;
         } catch (RuntimeException ignored) {
-            // Try the independent secondary provider below.
+            // A failed primary provider must not prevent the secondary from responding.
         }
-        return fetchGoogleBook(isbn);
-    }
-
-    private Map<String, Object> normalizeOpenLibraryBook(String isbn, Map<String, Object> book) {
-        String author = lookupFirstAuthor(book);
-        String publisher = firstString(book.get("publishers"), PUBLISHER_LIMIT);
-        String title = bounded(book.get("title"), TITLE_LIMIT);
-        String date = bounded(book.get("publish_date"), 64);
-        Matcher yearMatcher = YEAR.matcher(date);
-        Object year = yearMatcher.find() ? Integer.valueOf(yearMatcher.group(1)) : "";
-        return Map.of("isbn", isbn, "title", title, "author", author,
-                "publisher", publisher, "publicationYear", year, "metadataSource", "Open Library");
-    }
-
-    private Optional<Map<String, Object>> fetchGoogleBook(String isbn) {
-        Map<String, Object> response = googleBooksClient.get()
-                .uri(uriBuilder -> uriBuilder.path("/volumes")
-                        .queryParam("q", "isbn:" + isbn)
-                        .queryParam("maxResults", 1)
-                        .build())
-                .retrieve().body(Map.class);
-        if (response == null || !(response.get("items") instanceof List<?> items) || items.isEmpty()
-                || !(items.get(0) instanceof Map<?, ?> item)
-                || !(item.get("volumeInfo") instanceof Map<?, ?> info)) {
-            return Optional.empty();
-        }
-
-        String title = bounded(info.get("title"), TITLE_LIMIT);
-        String author = firstString(info.get("authors"), AUTHOR_LIMIT);
-        String publisher = bounded(info.get("publisher"), PUBLISHER_LIMIT);
-        String publishedDate = bounded(info.get("publishedDate"), 64);
-        Matcher yearMatcher = YEAR.matcher(publishedDate);
-        Object year = yearMatcher.find() ? Integer.valueOf(yearMatcher.group(1)) : "";
-        String previewLink = safeGoogleBooksPreviewLink(info.get("previewLink"));
-        String accessViewStatus = safeGoogleBooksAccessStatus(info.get("accessViewStatus"));
-        return Optional.of(Map.of("isbn", isbn, "title", title, "author", author,
-                "publisher", publisher, "publicationYear", year, "metadataSource", "Google Books",
-                "previewLink", previewLink, "accessViewStatus", accessViewStatus));
-    }
-
-    private String safeGoogleBooksPreviewLink(Object value) {
-        if (!(value instanceof String link) || link.length() > 2_048) return "";
-        try {
-            URI uri = URI.create(link);
-            String host = uri.getHost();
-            if ("https".equalsIgnoreCase(uri.getScheme())
-                    && host != null && (host.equalsIgnoreCase("books.google.com")
-                    || host.equalsIgnoreCase("www.google.com"))) {
-                return uri.toASCIIString();
-            }
-        } catch (IllegalArgumentException ignored) {
-            // Provider-supplied links are untrusted input.
-        }
-        return "";
-    }
-
-    private String safeGoogleBooksAccessStatus(Object value) {
-        if (!(value instanceof String status)) return "UNKNOWN";
-        return switch (status) {
-            case "FULL_PUBLIC_DOMAIN", "FULL_PURCHASED", "SAMPLE", "NONE", "NO_EBOOK" -> status;
-            default -> "UNKNOWN";
-        };
-    }
-
-    private String lookupFirstAuthor(Map<String, Object> book) {
-        Object authorsValue = book.get("authors");
-        if (!(authorsValue instanceof List<?> authors) || authors.isEmpty()
-                || !(authors.get(0) instanceof Map<?, ?> first)
-                || !(first.get("key") instanceof String key)
-                || !key.matches("/authors/[A-Za-z0-9]+")) return "";
-        try {
-            Map<String, Object> authorData = client.get().uri(key + ".json")
-                    .retrieve().body(Map.class);
-            return authorData == null ? "" : bounded(authorData.get("name"), AUTHOR_LIMIT);
-        } catch (RuntimeException ignored) {
-            return "";
-        }
-    }
-
-    private String firstString(Object value, int maxLength) {
-        if (value instanceof List<?> values && !values.isEmpty()) {
-            return bounded(values.get(0), maxLength);
-        }
-        return "";
-    }
-
-    private String bounded(Object value, int maxLength) {
-        if (!(value instanceof String text)) return "";
-        String normalized = text.trim();
-        return normalized.length() <= maxLength ? normalized : normalized.substring(0, maxLength);
+        return new GoogleBooksIsbnProvider(googleBooksClient).lookup(isbn);
     }
 
     private ResponseEntity<Map<String, String>> providerUnavailable() {
