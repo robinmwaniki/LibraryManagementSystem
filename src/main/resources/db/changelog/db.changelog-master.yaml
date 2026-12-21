@@ -609,3 +609,22 @@ databaseChangeLog:
             indexName: idx_digital_titles_book
             columns:
               - column: { name: book_id }
+
+  - changeSet:
+      id: 021-digital-reading-progress
+      author: robinmwaniki
+      changes:
+        - createTable:
+            tableName: digital_reading_progress
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_digital_reading_progress, nullable: false } }
+              - column: { name: member_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_digital_progress_member, references: members(id) } }
+              - column: { name: digital_title_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_digital_progress_title, references: digital_titles(id) } }
+              - column: { name: page_number, type: INT, defaultValueNumeric: 1, constraints: { nullable: false } }
+              - column: { name: updated_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: digital_reading_progress
+            columnNames: member_id, digital_title_id
+            constraintName: uk_digital_progress_member_title
+        - sql:
+            sql: ALTER TABLE digital_reading_progress ADD CONSTRAINT ck_digital_progress_page CHECK (page_number >= 1)
