@@ -1,0 +1,69 @@
+package com.example.librarymanagementsystem.service;
+
+import com.example.librarymanagementsystem.model.DigitalReadingProgress;
+import com.example.librarymanagementsystem.model.DigitalTitle;
+import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.repository.DigitalReadingProgressRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+class DigitalReadingProgressServiceTest {
+    private final LibraryUserService users = mock(LibraryUserService.class);
+    private final DigitalTitleService titles = mock(DigitalTitleService.class);
+    private final DigitalReadingProgressRepository progress = mock(DigitalReadingProgressRepository.class);
+    private final DigitalReadingProgressService service = new DigitalReadingProgressService(users, titles, progress);
+    private final Member member = new Member();
+    private final DigitalTitle title = new DigitalTitle();
+
+    @BeforeEach
+    void setup() {
+        member.setId(7L);
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(12L)).thenReturn(title);
+    }
+
+    @Test
+    void defaultsToFirstPageAndSavesForAuthenticatedMember() {
+        assertEquals(1, service.getPage("reader", 12L));
+        when(progress.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        assertEquals(4, service.savePage("reader", 12L, 4));
+        var captor = org.mockito.ArgumentCaptor.forClass(DigitalReadingProgress.class);
+        verify(progress).save(captor.capture());
+        assertSame(member, captor.getValue().getMember());
+        assertSame(title, captor.getValue().getDigitalTitle());
+        verify(progress, times(2)).findByMemberIdAndDigitalTitleId(7L, 12L);
+    }
+
+    @Test
+    void updatesExistingProgress() {
+        var existing = new DigitalReadingProgress();
+        existing.setPageNumber(3);
+        when(progress.findByMemberIdAndDigitalTitleId(7L, 12L)).thenReturn(Optional.of(existing));
+        when(progress.save(existing)).thenReturn(existing);
+        assertEquals(3, service.getPage("reader", 12L));
+        assertEquals(9, service.savePage("reader", 12L, 9));
+        assertEquals(9, existing.getPageNumber());
+    }
+
+    @Test
+    void rejectsInvalidPagesAndRestrictedTitles() {
+        assertThrows(IllegalArgumentException.class, () -> service.savePage("reader", 12L, 0));
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
+        assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 2));
+        verifyNoInteractions(progress);
+    }
+
+    @Test
+    void rejectsUnavailableMember() {
+        when(users.requireActiveMemberForUsername("reader")).thenThrow(new IllegalStateException());
+        assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
+        verifyNoInteractions(titles, progress);
+    }
+}
