@@ -50,6 +50,30 @@ class SerialsServiceTest {
   assertThrows(IllegalStateException.class,()->service.claimMissingIssue(4L,9L,"CLAIM-2",null));
  }
 
+
+ @Test void rejectsInvalidSubscriptionDatesAndIssnBeforeSaving(){
+  LocalDate start=LocalDate.of(2026,1,1);
+  assertThrows(IllegalArgumentException.class,()->service.createSubscription(
+   new SerialsService.SubscriptionRequest("Journal","1234-5678","Publisher",null,start,start.minusDays(1),SerialSubscription.Frequency.MONTHLY)));
+  assertThrows(IllegalArgumentException.class,()->service.createSubscription(
+   new SerialsService.SubscriptionRequest("Journal","12-INVALID","Publisher",null,start,null,SerialSubscription.Frequency.MONTHLY)));
+  verifyNoInteractions(subscriptions);
+ }
+
+ @Test void rejectsSchedulingForInactiveSubscriptionAndMissingExpectedDate(){
+  SerialSubscription inactive=subscription();inactive.setActive(false);
+  when(subscriptions.findById(4L)).thenReturn(Optional.of(inactive));
+  assertThrows(IllegalStateException.class,()->service.scheduleIssue(4L,
+   new SerialsService.IssueRequest("Vol 12 No 4",LocalDate.of(2027,2,1))));
+  verifyNoInteractions(issues);
+
+  SerialSubscription active=subscription();
+  when(subscriptions.findById(5L)).thenReturn(Optional.of(active));
+  assertThrows(IllegalArgumentException.class,()->service.scheduleIssue(5L,
+   new SerialsService.IssueRequest("Vol 12 No 4",null)));
+  verify(issues,never()).save(any(SerialIssue.class));
+ }
+
  private SerialSubscription subscription(){
   SerialSubscription s=new SerialSubscription();s.setId(4L);s.setTitle("Library Review");s.setStartDate(LocalDate.of(2026,1,1));s.setFrequency(SerialSubscription.Frequency.MONTHLY);return s;
  }
