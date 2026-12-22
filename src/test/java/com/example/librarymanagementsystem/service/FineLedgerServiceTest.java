@@ -115,4 +115,28 @@ class FineLedgerServiceTest {
         verify(borrowingRepository, never()).findByMemberId(5L);
     }
 
+    @Test
+    void rejectsZeroAndNegativePaymentsWithoutRecordingReceipts() {
+        when(borrowingRepository.findByIdForUpdate(12L)).thenReturn(Optional.of(loan(12L, 100.0)));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                fineLedgerService.recordPayment(12L, BigDecimal.ZERO, null, "admin"));
+        assertThrows(IllegalArgumentException.class, () ->
+                fineLedgerService.recordPayment(12L, new BigDecimal("-1.00"), null, "admin"));
+
+        verify(paymentRepository, never()).save(any());
+        verifyNoInteractions(adjustmentRepository, auditService);
+    }
+
+    @Test
+    void rejectsZeroAdjustmentWithoutSaving() {
+        when(borrowingRepository.findByIdForUpdate(12L)).thenReturn(Optional.of(loan(12L, 100.0)));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                fineLedgerService.adjustFine(12L, BigDecimal.ZERO, "Correction", "admin"));
+
+        verify(adjustmentRepository, never()).save(any());
+        verifyNoInteractions(paymentRepository, auditService);
+    }
+
 }
