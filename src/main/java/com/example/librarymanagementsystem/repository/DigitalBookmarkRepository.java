@@ -1,0 +1,11 @@
+package com.example.librarymanagementsystem.repository;
+
+import com.example.librarymanagementsystem.model.DigitalBookmark;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+import java.util.Optional;
+
+public interface DigitalBookmarkRepository extends JpaRepository<DigitalBookmark, Long> {
+    List<DigitalBookmark> findAllByMemberIdAndDigitalTitleIdOrderByPageNumberAsc(Long memberId, Long titleId);
+    Optional<DigitalBookmark> findByIdAndMemberId(Long id, Long memberId);
+}
