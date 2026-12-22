@@ -628,3 +628,25 @@ databaseChangeLog:
             constraintName: uk_digital_progress_member_title
         - sql:
             sql: ALTER TABLE digital_reading_progress ADD CONSTRAINT ck_digital_progress_page CHECK (page_number >= 1)
+
+  - changeSet:
+      id: 022-digital-bookmarks
+      author: robinmwaniki
+      changes:
+        - createTable:
+            tableName: digital_bookmarks
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_digital_bookmarks, nullable: false } }
+              - column: { name: member_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_digital_bookmark_member, references: members(id) } }
+              - column: { name: digital_title_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_digital_bookmark_title, references: digital_titles(id) } }
+              - column: { name: page_number, type: INT, constraints: { nullable: false } }
+              - column: { name: label, type: VARCHAR(120) }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE digital_bookmarks ADD CONSTRAINT ck_digital_bookmark_page CHECK (page_number >= 1)
+        - createIndex:
+            tableName: digital_bookmarks
+            indexName: idx_digital_bookmarks_member_title
+            columns:
+              - column: { name: member_id }
+              - column: { name: digital_title_id }
