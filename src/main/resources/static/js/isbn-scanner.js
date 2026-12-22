@@ -61,8 +61,13 @@
                         const field = document.getElementById(id);
                         if (field && value != null && value !== '' && !field.value.trim()) field.value = value;
                     }
-                    say(book.title ? 'Book details found. Review the populated fields before saving.'
-                        : 'ISBN found, but some details are missing. Complete the form manually.');
+                    const source = typeof book.metadataSource === 'string' && book.metadataSource.trim()
+                        ? book.metadataSource.trim() : 'metadata provider';
+                    const summary = book.title
+                        ? 'Book details found. Review the populated fields before saving.'
+                        : 'ISBN found, but some details are missing. Complete the form manually.';
+                    say(summary + ' Metadata source: ' + source
+                        + '. Preview availability does not grant full-text distribution rights.');
                 })
                 .catch(error => say(error.message));
         }
