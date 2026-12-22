@@ -176,4 +176,46 @@ class BorrowingServiceTest {
         assertThrows(IllegalStateException.class, () -> borrowingService.renewBook(9L));
         verify(borrowingRepository, times(1)).save(record);
     }
+
+    @Test
+    void borrowBookRejectsMemberAtBorrowingLimitWithoutChangingStock() {
+        Book book = new Book();
+        book.setId(1L);
+        book.setTotalCopies(3);
+        book.setAvailableCopies(2);
+        Member member = new Member();
+        member.setId(2L);
+        member.setStatus(Member.MembershipStatus.ACTIVE);
+        member.setMaxBooksAllowed(2);
+
+        when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
+        when(memberRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(member));
+        when(borrowingRepository.countActiveBorrowingsByMemberId(2L)).thenReturn(2L);
+
+        assertThrows(IllegalStateException.class, () -> borrowingService.borrowBook(1L, 2L));
+
+        assertEquals(2, book.getAvailableCopies());
+        verify(bookRepository, never()).save(any(Book.class));
+        verify(borrowingRepository, never()).save(any(BorrowingRecord.class));
+        verifyNoInteractions(librarySettingsService);
+    }
+
+    @Test
+    void renewBookRejectsOverdueLoanWithoutExtendingDueDate() {
+        BorrowingRecord record = new BorrowingRecord();
+        record.setId(10L);
+        record.setStatus(BorrowingRecord.BorrowStatus.BORROWED);
+        LocalDateTime overdueDueDate = LocalDateTime.now().minusDays(1);
+        record.setDueDate(overdueDueDate);
+        record.setRenewalCount(0);
+        when(borrowingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(record));
+
+        assertThrows(IllegalStateException.class, () -> borrowingService.renewBook(10L));
+
+        assertEquals(overdueDueDate, record.getDueDate());
+        assertEquals(0, record.getRenewalCount());
+        verify(borrowingRepository, never()).save(any(BorrowingRecord.class));
+        verifyNoInteractions(librarySettingsService);
+    }
+
 }
