@@ -70,6 +70,34 @@ class AcquisitionServiceTest {
   verifyNoInteractions(inventoryService);
  }
 
+
+ @Test
+ void fullyReceivingAnOrderMovesItToReceivedAndSettlesCommittedBudget(){
+  AcquisitionOrder order=order();order.setStatus(AcquisitionOrder.Status.APPROVED);
+  AcquisitionOrderLine line=line(order,2,"5.00");line.setId(9L);line.setReceivedQuantity(0);
+  order.getLines().add(line);
+  AcquisitionFund fund=fund("100.00","10.00");
+  when(orderRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(order));
+  when(lineRepository.findByIdAndOrderId(9L,7L)).thenReturn(Optional.of(line));
+  when(fundRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(fund));
+  when(lineRepository.save(any(AcquisitionOrderLine.class))).thenAnswer(invocation->invocation.getArgument(0));
+  when(orderRepository.save(any(AcquisitionOrder.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  AcquisitionOrder result=service.receiveLine(7L,9L,2,"librarian");
+
+  assertEquals(2,line.getReceivedQuantity());
+  assertEquals(AcquisitionOrder.Status.RECEIVED,result.getStatus());
+  assertEquals(new BigDecimal("0.00"),fund.getCommittedAmount());
+  assertEquals(new BigDecimal("10.00"),fund.getSpentAmount());
+  verify(inventoryService).adjustStock(3L,2,InventoryMovement.Reason.PURCHASE,"librarian","PO:PO-2026-001");
+ }
+
+ @Test
+ void zeroQuantityReceiptIsRejectedBeforeLockingOrder(){
+  assertThrows(IllegalArgumentException.class,()->service.receiveLine(7L,9L,0,"librarian"));
+  verifyNoInteractions(orderRepository,lineRepository,fundRepository,inventoryService);
+ }
+
  private AcquisitionOrder order(){
   AcquisitionFund fund=fund("100.00","0.00");fund.setId(2L);
   AcquisitionOrder order=new AcquisitionOrder();order.setId(7L);order.setOrderNumber("PO-2026-001");order.setFund(fund);return order;
