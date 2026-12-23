@@ -29,6 +29,14 @@ class WebControllerTest {
     @Mock private AuditLogRepository auditLogRepository;
 
     @Test
+    void publicHomeReturnsLandingPageWithoutQueryingPrivateLibraryData() {
+        WebController controller = new WebController(bookRepository, memberRepository, borrowingRepository,
+                reservationRepository, auditLogRepository);
+        assertEquals("landing", controller.home());
+        verifyNoInteractions(bookRepository, memberRepository, borrowingRepository, reservationRepository, auditLogRepository);
+    }
+
+    @Test
     void dashboardProvidesOperationalMetricsAndRecentActivity() {
         when(bookRepository.count()).thenReturn(12L);
         when(bookRepository.sumTotalCopies()).thenReturn(30L);
@@ -45,7 +53,7 @@ class WebControllerTest {
         WebController controller = new WebController(bookRepository, memberRepository, borrowingRepository,
                 reservationRepository, auditLogRepository);
 
-        assertEquals("index", controller.home(model));
+        assertEquals("index", controller.dashboard(model));
         @SuppressWarnings("unchecked")
         var stats = (java.util.Map<String, Object>) model.getAttribute("stats");
         assertEquals(3L, stats.get("waitingReservations"));
