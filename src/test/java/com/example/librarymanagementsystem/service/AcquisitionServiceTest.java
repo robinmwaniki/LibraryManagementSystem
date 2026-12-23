@@ -98,6 +98,28 @@ class AcquisitionServiceTest {
   verifyNoInteractions(orderRepository,lineRepository,fundRepository,inventoryService);
  }
 
+ @Test
+ void completedOrderCannotReceiveAdditionalStock(){
+  AcquisitionOrder order=order();order.setStatus(AcquisitionOrder.Status.RECEIVED);
+  when(orderRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(order));
+
+  assertThrows(IllegalStateException.class,()->service.receiveLine(7L,9L,1,"librarian"));
+
+  verifyNoInteractions(lineRepository,fundRepository,inventoryService);
+ }
+
+ @Test
+ void lineNotBelongingToOrderCannotChangeStockOrBudget(){
+  AcquisitionOrder order=order();order.setStatus(AcquisitionOrder.Status.APPROVED);
+  when(orderRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(order));
+  when(lineRepository.findByIdAndOrderId(99L,7L)).thenReturn(Optional.empty());
+
+  assertThrows(com.example.librarymanagementsystem.exception.ResourceNotFoundException.class,
+          ()->service.receiveLine(7L,99L,1,"librarian"));
+
+  verifyNoInteractions(fundRepository,inventoryService);
+ }
+
  private AcquisitionOrder order(){
   AcquisitionFund fund=fund("100.00","0.00");fund.setId(2L);
   AcquisitionOrder order=new AcquisitionOrder();order.setId(7L);order.setOrderNumber("PO-2026-001");order.setFund(fund);return order;
