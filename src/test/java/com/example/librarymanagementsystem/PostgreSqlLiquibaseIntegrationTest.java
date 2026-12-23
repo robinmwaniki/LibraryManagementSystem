@@ -134,6 +134,11 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("serial_subscriptions")).isTrue();
         assertThat(tableExists("serial_issues")).isTrue();
         assertThat(tableExists("digital_titles")).isTrue();
+        assertThat(tableExists("digital_reading_progress")).isTrue();
+        assertThat(tableExists("digital_bookmarks")).isTrue();
+        assertThat(columnExists("digital_bookmarks", "page_number")).isTrue();
+        assertThat(indexExists("idx_digital_bookmarks_member_title")).isTrue();
+        assertThat(columnExists("digital_reading_progress", "page_number")).isTrue();
         assertThat(columnExists("library_users", "member_id")).isTrue();
         assertThat(indexExists("idx_inventory_reconciliations_status_created")).isTrue();
         assertThat(indexExists("idx_borrowings_borrow_date")).isTrue();
@@ -151,7 +156,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(20);
+        assertThat(changesets).isEqualTo(22);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
