@@ -1,6 +1,17 @@
 package com.example.librarymanagementsystem;
 
 import org.junit.jupiter.api.Test;
+import liquibase.Contexts;
+import liquibase.LabelExpression;
+import liquibase.Liquibase;
+import liquibase.database.Database;
+import liquibase.database.DatabaseFactory;
+import liquibase.database.jvm.JdbcConnection;
+import liquibase.resource.ClassLoaderResourceAccessor;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -116,6 +127,113 @@ class PostgreSqlLiquibaseIntegrationTest {
 
     @Autowired
     private AcquisitionFundRepository acquisitionFundRepository;
+
+
+    @Test
+    void liquibaseUpgradesAnExistingPostgreSqlDatabaseWithoutLosingExistingSettings() throws Exception {
+        String databaseName = "library_upgrade_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String adminUrl = POSTGRES.getJdbcUrl().replace(
+                "/" + POSTGRES.getDatabaseName(), "/postgres");
+        String upgradeUrl = POSTGRES.getJdbcUrl().replace(
+                "/" + POSTGRES.getDatabaseName(), "/" + databaseName);
+
+        try (Connection adminConnection = DriverManager.getConnection(
+                adminUrl, POSTGRES.getUsername(), POSTGRES.getPassword());
+                Statement statement = adminConnection.createStatement()) {
+            statement.execute("CREATE DATABASE " + databaseName);
+        }
+
+        try {
+            try (Connection connection = DriverManager.getConnection(
+                    upgradeUrl, POSTGRES.getUsername(), POSTGRES.getPassword())) {
+                Database database = DatabaseFactory.getInstance()
+                        .findCorrectDatabaseImplementation(new JdbcConnection(connection));
+                database.setDefaultSchemaName("public");
+                Liquibase liquibase = new Liquibase(
+                        "db/changelog/db.changelog-master.yaml",
+                        new ClassLoaderResourceAccessor(
+                                Thread.currentThread().getContextClassLoader()),
+                        database);
+
+                // Changesets 001-021 represent the previously released schema.
+                liquibase.update(21, new Contexts(), new LabelExpression());
+
+                int appliedBeforeUpgrade;
+                int settingsBeforeUpgrade;
+                try (Statement query = connection.createStatement()) {
+                    try (ResultSet result = query.executeQuery(
+                            "SELECT COUNT(*) FROM databasechangelog")) {
+                        result.next();
+                        appliedBeforeUpgrade = result.getInt(1);
+                    }
+                    try (ResultSet result = query.executeQuery(
+                            "SELECT COUNT(*) FROM library_settings WHERE id = 1")) {
+                        result.next();
+                        settingsBeforeUpgrade = result.getInt(1);
+                    }
+                }
+
+                assertThat(appliedBeforeUpgrade).isEqualTo(21);
+                assertThat(settingsBeforeUpgrade).isEqualTo(1);
+                assertThat(tableExists(connection, "digital_bookmarks")).isFalse();
+
+                // Apply the pending changeset to the existing database.
+                liquibase.update(new Contexts(), new LabelExpression());
+
+                int appliedAfterUpgrade;
+                int settingsAfterUpgrade;
+                try (Statement query = connection.createStatement()) {
+                    try (ResultSet result = query.executeQuery(
+                            "SELECT COUNT(*) FROM databasechangelog")) {
+                        result.next();
+                        appliedAfterUpgrade = result.getInt(1);
+                    }
+                    try (ResultSet result = query.executeQuery(
+                            "SELECT COUNT(*) FROM library_settings WHERE id = 1")) {
+                        result.next();
+                        settingsAfterUpgrade = result.getInt(1);
+                    }
+                }
+
+                assertThat(appliedAfterUpgrade).isEqualTo(22);
+                assertThat(settingsAfterUpgrade).isEqualTo(settingsBeforeUpgrade);
+                assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
+                assertThat(columnExists(connection, "digital_bookmarks", "page_number")).isTrue();
+            }
+        } finally {
+            try (Connection adminConnection = DriverManager.getConnection(
+                    adminUrl, POSTGRES.getUsername(), POSTGRES.getPassword());
+                    Statement statement = adminConnection.createStatement()) {
+                statement.execute("DROP DATABASE IF EXISTS " + databaseName + " WITH (FORCE)");
+            }
+        }
+    }
+
+    private boolean tableExists(Connection connection, String tableName) throws Exception {
+        try (var statement = connection.prepareStatement(
+                "SELECT COUNT(*) FROM information_schema.tables "
+                        + "WHERE table_schema = 'public' AND table_name = ?")) {
+            statement.setString(1, tableName);
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getInt(1) == 1;
+            }
+        }
+    }
+
+    private boolean columnExists(Connection connection, String tableName, String columnName)
+            throws Exception {
+        try (var statement = connection.prepareStatement(
+                "SELECT COUNT(*) FROM information_schema.columns "
+                        + "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?")) {
+            statement.setString(1, tableName);
+            statement.setString(2, columnName);
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getInt(1) == 1;
+            }
+        }
+    }
 
     @Test
     void liquibaseCreatesAllApplicationTablesAndHibernateValidatesMappings() {
