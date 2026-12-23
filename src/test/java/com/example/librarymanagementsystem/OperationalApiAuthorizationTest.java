@@ -72,6 +72,27 @@ class OperationalApiAuthorizationTest {
         mockMvc.perform(get("/api/books/marcxml/export")
                         .with(memberAuth).accept(MediaType.APPLICATION_XML))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/borrowings").with(memberAuth)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/borrowings/overdue").with(memberAuth)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/borrowings/member/" + member.getId()).with(memberAuth)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/borrowings/member/" + member.getId() + "/active").with(memberAuth)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/borrowings/1").with(memberAuth)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/borrowings/borrow").param("bookId", "1")
+                        .param("memberId", member.getId().toString()).with(memberAuth)
+                        .with(SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -94,6 +115,17 @@ class OperationalApiAuthorizationTest {
 
         mockMvc.perform(get("/api/books/marcxml/export")
                         .accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/borrowings").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/borrowings/overdue").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/borrowings/member/1").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/borrowings/member/1/active").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/borrowings/1").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized());
     }
 }
