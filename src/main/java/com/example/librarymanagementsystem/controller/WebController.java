@@ -27,7 +27,12 @@ public class WebController {
     private final AuditLogRepository auditLogRepository;
 
     @GetMapping("/")
-    public String home(Model model) {
+    public String home() {
+        return "landing";
+    }
+
+    @GetMapping("/dashboard")
+    public String dashboard(Model model) {
         model.addAttribute("pageTitle", "Library Dashboard");
         model.addAttribute("stats", Map.of(
                 "bookTitles", bookRepository.count(),
