@@ -25,6 +25,7 @@ class EmailNotificationProviderTest {
         provider = new EmailNotificationProvider(senderProvider);
         ReflectionTestUtils.setField(provider, "configuredFrom", "library@example.org");
         ReflectionTestUtils.setField(provider, "mailUsername", "smtp-user@example.org");
+        ReflectionTestUtils.setField(provider, "mailHost", "smtp.example.org");
     }
 
     @Test
@@ -65,6 +66,19 @@ class EmailNotificationProviderTest {
                 () -> provider.send(member, "Subject", "Body"));
 
         assertEquals("Member email address is missing.", error.getMessage());
+        verifyNoInteractions(senderProvider, sender);
+    }
+
+    @Test
+    void reportsMissingSmtpHostBeforeResolvingMailSender() {
+        ReflectionTestUtils.setField(provider, "mailHost", " ");
+        Member member = new Member();
+        member.setEmail("reader@example.org");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> provider.send(member, "Subject", "Body"));
+
+        assertTrue(error.getMessage().contains("set MAIL_HOST"));
         verifyNoInteractions(senderProvider, sender);
     }
 
