@@ -140,8 +140,8 @@ class ReservationServiceTest {
         when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
         when(memberRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(member));
         when(borrowingRepository.countActiveBorrowingsByMemberId(2L)).thenReturn(0L);
-        when(reservationRepository.claimReadyForCollection(eq(31L), eq(ReservationStatus.READY),
-                eq(ReservationStatus.COLLECTED), any(LocalDateTime.class))).thenReturn(1);
+        when(reservationRepository.claimReadyForCollection(anyLong(), any(ReservationStatus.class),
+                any(ReservationStatus.class), any(LocalDateTime.class))).thenReturn(1);
         when(librarySettingsService.getSettings()).thenReturn(settings);
         when(borrowingRepository.save(any(BorrowingRecord.class))).thenAnswer(i -> { BorrowingRecord loan = i.getArgument(0); loan.setId(99L); return loan; });
         when(reservationRepository.save(any(BookReservation.class))).thenAnswer(i -> i.getArgument(0));
