@@ -4,6 +4,7 @@ import com.example.librarymanagementsystem.service.BorrowingService;
 import com.example.librarymanagementsystem.service.FineLedgerService;
 import com.example.librarymanagementsystem.service.LibrarySettingsService;
 import com.example.librarymanagementsystem.service.MemberService;
+import com.example.librarymanagementsystem.model.Member;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -45,7 +46,7 @@ class MemberWebControllerTest {
     @Test
     void memberListClampsPageSizeToMinimumAndIgnoresInvalidStatus() {
         MemberService members = mock(MemberService.class);
-        when(members.searchMembers(isNull(), isNull(), any(Pageable.class)))
+        when(members.searchMembers(nullable(String.class), nullable(Member.MembershipStatus.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         MemberWebController controller = new MemberWebController(
