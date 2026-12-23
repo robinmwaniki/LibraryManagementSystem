@@ -192,6 +192,34 @@ class IsbnLookupControllerTest {
         googleServer.verify();
     }
 
+
+    @Test
+    void successfulGoogleBooksFallbackIsCachedAndDoesNotRepeatEitherProvider() {
+        RestClient.Builder openBuilder = RestClient.builder().baseUrl("https://openlibrary.org");
+        MockRestServiceServer openServer = MockRestServiceServer.bindTo(openBuilder).build();
+        openServer.expect(once(), requestTo(BOOK_URL))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        RestClient.Builder googleBuilder = RestClient.builder().baseUrl("https://www.googleapis.com/books/v1");
+        MockRestServiceServer googleServer = MockRestServiceServer.bindTo(googleBuilder).build();
+        googleServer.expect(once(), requestTo(GOOGLE_URL)).andRespond(withSuccess("""
+                {"totalItems":1,"items":[{"volumeInfo":{"title":"Fallback cached title",
+                 "authors":["A. Author"],"publisher":"Example Press","publishedDate":"2024"}}]}
+                """, MediaType.APPLICATION_JSON));
+
+        IsbnLookupController controller = new IsbnLookupController(
+                openBuilder.build(), googleBuilder.build(), true);
+
+        Map<String, Object> first = (Map<String, Object>) controller.lookup(ISBN).getBody();
+        Map<String, Object> second = (Map<String, Object>) controller.lookup(ISBN).getBody();
+
+        assertThat(first).containsEntry("title", "Fallback cached title")
+                .containsEntry("metadataSource", "Google Books");
+        assertThat(second).isEqualTo(first);
+        openServer.verify();
+        googleServer.verify();
+    }
+
     private IsbnLookupController controller(RestClient.Builder builder, boolean enabled) {
         return new IsbnLookupController(builder.baseUrl("https://openlibrary.org").build(), enabled);
     }
