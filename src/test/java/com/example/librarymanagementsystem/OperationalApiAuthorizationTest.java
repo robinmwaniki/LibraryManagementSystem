@@ -61,6 +61,10 @@ class OperationalApiAuthorizationTest {
                         .with(memberAuth).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
 
+        mockMvc.perform(get("/api/acquisitions/orders")
+                        .with(memberAuth).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(get("/api/fines/1/balance")
                         .with(memberAuth).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
@@ -77,6 +81,10 @@ class OperationalApiAuthorizationTest {
                 .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/api/serials/subscriptions/1/issues")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/acquisitions/orders")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized());
 
