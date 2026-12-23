@@ -69,4 +69,23 @@ class OperationalApiAuthorizationTest {
                         .with(memberAuth).accept(MediaType.APPLICATION_XML))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void anonymousVisitorsCannotAccessStaffOperationalApis() throws Exception {
+        mockMvc.perform(get("/api/reservations/member/1")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/serials/subscriptions/1/issues")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/fines/1/balance")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/books/marcxml/export")
+                        .accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isUnauthorized());
+    }
 }
