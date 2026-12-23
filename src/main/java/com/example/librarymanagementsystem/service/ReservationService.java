@@ -139,6 +139,18 @@ public class ReservationService {
             throw new IllegalStateException("Member has reached the maximum borrowing limit.");
         }
 
+        // Claim the READY -> COLLECTED transition with a conditional database
+        // update. This compare-and-set prevents duplicate loans under concurrent
+        // collection requests, independently of the preceding entity reads.
+        int claimed = reservationRepository.claimReadyForCollection(
+                reservationId,
+                ReservationStatus.READY,
+                ReservationStatus.COLLECTED,
+                now);
+        if (claimed != 1) {
+            throw new IllegalStateException("This reservation has already been collected or is no longer available.");
+        }
+
         int loanPeriodDays = librarySettingsService.getSettings().getLoanPeriodDays();
         BorrowingRecord loan = new BorrowingRecord();
         loan.setBook(reservation.getBook());
