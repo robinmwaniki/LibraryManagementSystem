@@ -14,6 +14,7 @@ public class EmailNotificationProvider implements NotificationChannelProvider {
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
     @Value("${library.notifications.from:}") private String configuredFrom;
     @Value("${spring.mail.username:}") private String mailUsername;
+    @Value("${spring.mail.host:}") private String mailHost;
 
     @Override public Channel channel() { return Channel.EMAIL; }
 
@@ -21,6 +22,9 @@ public class EmailNotificationProvider implements NotificationChannelProvider {
     public void send(Member recipient, String subject, String body) {
         if (recipient.getEmail() == null || recipient.getEmail().isBlank()) {
             throw new IllegalStateException("Member email address is missing.");
+        }
+        if (mailHost == null || mailHost.isBlank()) {
+            throw new IllegalStateException("SMTP is not configured; set MAIL_HOST and mail credentials.");
         }
         JavaMailSender sender = mailSenderProvider.getIfAvailable();
         if (sender == null) {
