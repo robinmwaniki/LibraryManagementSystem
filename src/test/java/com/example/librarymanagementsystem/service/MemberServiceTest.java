@@ -124,6 +124,46 @@ class MemberServiceTest {
         assertEquals(11, result.getTotalElements());
         assertEquals(3, result.getTotalPages());
     }
+
+    @Test
+    void updateNotificationPreferencesLocksMemberPersistsFlagsAndAuditsOnlyPreferenceValues() {
+        Member member = new Member();
+        member.setId(42L);
+        member.setFirstName("Private");
+        member.setLastName("Member");
+        member.setEmail("private@example.test");
+        member.setPhone("+254700000001");
+        member.setAddress("Private address");
+        member.setEmailRemindersEnabled(true);
+        member.setInAppNotificationsEnabled(false);
+        member.setSmsRemindersEnabled(false);
+        when(memberRepository.findByIdForUpdate(42L)).thenReturn(java.util.Optional.of(member));
+        when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Member updated = memberService.updateNotificationPreferences(42L, false, true, true);
+
+        assertFalse(updated.isEmailRemindersEnabled());
+        assertTrue(updated.isInAppNotificationsEnabled());
+        assertTrue(updated.isSmsRemindersEnabled());
+        verify(memberRepository).findByIdForUpdate(42L);
+        verify(memberRepository).save(member);
+        verify(auditService).record(eq("NOTIFICATION_PREFERENCES"), eq("MEMBER"), eq(42L),
+                eq("email=true,inApp=false,sms=false"), eq("email=false,inApp=true,sms=true"));
+        verify(auditService, never()).record(anyString(), anyString(), any(), contains("private"),
+                anyString());
+    }
+
+    @Test
+    void updateNotificationPreferencesRejectsUnknownMemberBeforeSaving() {
+        when(memberRepository.findByIdForUpdate(404L)).thenReturn(java.util.Optional.empty());
+
+        assertThrows(com.example.librarymanagementsystem.exception.ResourceNotFoundException.class,
+                () -> memberService.updateNotificationPreferences(404L, true, true, false));
+
+        verify(memberRepository, never()).save(any(Member.class));
+        verifyNoInteractions(auditService);
+    }
+
     private MemberDTO validMemberRequest() {
         MemberDTO request = new MemberDTO();
         request.setFirstName("Robin");
