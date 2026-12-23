@@ -28,7 +28,7 @@
 <tr th:each="book : ${recentBooks}"><td class="fw-semibold" th:text="${book.title}">Title</td><td th:text="${book.author}">Author</td><td th:text="${book.category}">Category</td><td th:text="${book.availableCopies + ' / ' + book.totalCopies}">2 / 5</td></tr>
 </tbody></table></div><div th:if="${#lists.isEmpty(recentBooks)}" class="text-secondary py-4 text-center">No books have been added yet.</div>
 </div></section></div>
-<div class="col-lg-4"><section class="card h-100"><div class="card-body"><h2 class="h6 mb-3">Quick actions</h2>
+<div class="col-lg-4"><section class="card h-100 staff-panel"><div class="card-body"><h2 class="h6 mb-3">Quick actions</h2>
 <div class="d-grid gap-2"><a class="btn btn-outline-secondary text-start" th:href="@{/books/add}">Add a new book</a><a class="btn btn-outline-secondary text-start" th:href="@{/members/add}">Register a member</a><a class="btn btn-outline-secondary text-start" th:href="@{/borrowings/borrow}">Record a borrowing</a><a class="btn btn-outline-secondary text-start" th:href="@{/borrowings/return}">Process a return</a><a class="btn btn-outline-secondary text-start" th:href="@{/reports}">Review library reports</a></div>
 </div></section></div>
 </div>
