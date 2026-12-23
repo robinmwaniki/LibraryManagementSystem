@@ -6,6 +6,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -44,6 +45,46 @@ class DigitalTitleAuthorizationTest {
     void authenticatedMemberCanBrowseDigitalTitleMetadata() throws Exception {
         mockMvc.perform(get("/api/digital-titles"))
                 .andExpect(status().isOk());
+    }
+
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotReadMemberScopedDigitalProgress() throws Exception {
+        mockMvc.perform(get("/api/digital-titles/1/progress"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotWriteMemberScopedDigitalProgress() throws Exception {
+        mockMvc.perform(put("/api/digital-titles/1/progress").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageNumber\":3}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotReadMemberScopedDigitalBookmarks() throws Exception {
+        mockMvc.perform(get("/api/digital-titles/1/bookmarks"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotCreateMemberScopedDigitalBookmarks() throws Exception {
+        mockMvc.perform(post("/api/digital-titles/1/bookmarks").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageNumber\":3,\"label\":\"Chapter 1\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotDeleteMemberScopedDigitalBookmarks() throws Exception {
+        mockMvc.perform(delete("/api/digital-titles/1/bookmarks/1").with(csrf()))
+                .andExpect(status().isForbidden());
     }
 
     @Test
