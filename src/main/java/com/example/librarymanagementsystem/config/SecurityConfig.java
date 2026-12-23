@@ -53,14 +53,14 @@ public class SecurityConfig {
         return (request, response, authentication) -> {
             boolean member = authentication.getAuthorities().stream()
                     .anyMatch(authority -> authority.getAuthority().equals("ROLE_MEMBER"));
-            response.sendRedirect(request.getContextPath() + (member ? "/member/dashboard" : "/"));
+            response.sendRedirect(request.getContextPath() + (member ? "/member/dashboard" : "/dashboard"));
         };
     }
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationSuccessHandler successHandler) throws Exception {
         http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/login", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
+                    .requestMatchers("/", "/login", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
                     .requestMatchers("/member/**").hasRole("MEMBER")
                     .requestMatchers("/audit/**", "/api/audit/**", "/settings/**", "/users/**", "/api/fines/**").hasRole("ADMIN")
                     .requestMatchers("/api/acquisitions/**", "/members/**", "/borrowings/**", "/reservations/**", "/reports/**",
@@ -71,7 +71,7 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.DELETE, "/api/books/**").hasAnyRole("ADMIN", "LIBRARIAN")
                     .requestMatchers("/books/add", "/books/edit/**", "/books/update/**", "/books/delete/**", "/books/import", "/books/import/**", "/books/*/inventory", "/books/*/inventory/**")
                             .hasAnyRole("ADMIN", "LIBRARIAN")
-                    .requestMatchers("/", "/dashboard").hasAnyRole("ADMIN", "LIBRARIAN")
+                    .requestMatchers("/dashboard").hasAnyRole("ADMIN", "LIBRARIAN")
                     .anyRequest().authenticated())
                 .formLogin(form -> form.loginPage("/login").successHandler(successHandler).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout")
