@@ -62,21 +62,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  dependency-review:
-    name: Review dependency changes
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Review dependency changes
-        uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
-          comment-summary-in-pr: on-failure
+  # Dependency Review requires GitHub's Dependency Graph feature to be enabled.
+  # Trivy below still provides a blocking filesystem dependency vulnerability scan.
 
   trivy-scan:
     name: Filesystem vulnerability, misconfiguration and secret scan
