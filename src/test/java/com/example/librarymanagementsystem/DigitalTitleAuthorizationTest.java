@@ -46,6 +46,46 @@ class DigitalTitleAuthorizationTest {
                 .andExpect(status().isOk());
     }
 
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotReadMemberScopedDigitalProgress() throws Exception {
+        mockMvc.perform(get("/api/digital-titles/1/progress"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotWriteMemberScopedDigitalProgress() throws Exception {
+        mockMvc.perform(put("/api/digital-titles/1/progress")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\\"pageNumber\\":3}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotReadMemberScopedDigitalBookmarks() throws Exception {
+        mockMvc.perform(get("/api/digital-titles/1/bookmarks"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotCreateMemberScopedDigitalBookmarks() throws Exception {
+        mockMvc.perform(post("/api/digital-titles/1/bookmarks")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\\"pageNumber\\":3,\\"label\\":\\"Chapter 1\\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void librarianCannotDeleteMemberScopedDigitalBookmarks() throws Exception {
+        mockMvc.perform(delete("/api/digital-titles/1/bookmarks/1"))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     void memberCannotCreateDigitalTitle() throws Exception {
         mockMvc.perform(post("/api/digital-titles")
