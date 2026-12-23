@@ -80,4 +80,46 @@ class SerialsServiceTest {
  private SerialIssue issue(SerialIssue.Status status){
   SerialIssue issue=new SerialIssue();issue.setId(8L);issue.setSubscription(subscription());issue.setIssueNumber("12-3");issue.setExpectedDate(LocalDate.of(2026,12,1));issue.setStatus(status);return issue;
  }
+
+ @Test void marksExpectedIssueMissingAndRejectsRepeatedMissingTransition(){
+  SerialIssue issue=issue(SerialIssue.Status.EXPECTED);
+  when(issues.findByIdAndSubscriptionId(8L,4L)).thenReturn(Optional.of(issue));
+  when(issues.save(any(SerialIssue.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  SerialIssue missing=service.markMissing(4L,8L,"  Supplier did not deliver  ");
+  assertEquals(SerialIssue.Status.MISSING,missing.getStatus());
+  assertEquals("Supplier did not deliver",missing.getClaimNote());
+
+  assertThrows(IllegalStateException.class,()->service.markMissing(4L,8L,"Duplicate report"));
+  verify(issues,times(1)).save(issue);
+ }
+
+ @Test void rejectsReceivingAnAlreadyReceivedIssueWithoutSaving(){
+  SerialIssue issue=issue(SerialIssue.Status.RECEIVED);
+  when(issues.findByIdAndSubscriptionId(4L,4L)).thenReturn(Optional.of(issue));
+
+  assertThrows(IllegalStateException.class,()->service.receiveIssue(4L,4L,LocalDate.of(2027,1,8)));
+  verify(issues,never()).save(any(SerialIssue.class));
+ }
+
+ @Test void issueLookupIsScopedToTheRequestedSubscription(){
+  when(issues.findByIdAndSubscriptionId(8L,99L)).thenReturn(Optional.empty());
+
+  assertThrows(com.example.librarymanagementsystem.exception.ResourceNotFoundException.class,
+   ()->service.receiveIssue(99L,8L,LocalDate.of(2027,1,8)));
+  verify(issues,never()).save(any(SerialIssue.class));
+ }
+
+ @Test void rejectsBlankOrOversizedIssueNumbersBeforeCheckingDuplicates(){
+  SerialSubscription subscription=subscription();
+  when(subscriptions.findById(4L)).thenReturn(Optional.of(subscription));
+
+  assertThrows(IllegalArgumentException.class,()->service.scheduleIssue(4L,
+   new SerialsService.IssueRequest("   ",LocalDate.of(2027,1,1))));
+  assertThrows(IllegalArgumentException.class,()->service.scheduleIssue(4L,
+   new SerialsService.IssueRequest("X".repeat(81),LocalDate.of(2027,1,1))));
+  verify(issues,never()).existsBySubscriptionIdAndIssueNumberIgnoreCase(anyLong(),anyString());
+  verify(issues,never()).save(any(SerialIssue.class));
+ }
+
 }
