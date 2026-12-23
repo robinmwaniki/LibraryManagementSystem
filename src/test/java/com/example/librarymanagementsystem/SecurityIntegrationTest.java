@@ -3,6 +3,8 @@ package com.example.librarymanagementsystem;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.example.librarymanagementsystem.model.LibraryUser;
+import com.example.librarymanagementsystem.model.DigitalTitle;
+import com.example.librarymanagementsystem.model.DigitalBookmark;
 import com.example.librarymanagementsystem.service.LibraryUserService;
 import com.example.librarymanagementsystem.repository.MemberRepository;
 import com.example.librarymanagementsystem.repository.BookRepository;
@@ -13,6 +15,8 @@ import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.model.BorrowingRecord;
 import com.example.librarymanagementsystem.model.LibraryNotification;
 import com.example.librarymanagementsystem.repository.LibraryNotificationRepository;
+import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
+import com.example.librarymanagementsystem.repository.DigitalBookmarkRepository;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -42,6 +46,8 @@ class SecurityIntegrationTest {
     @Autowired private BorrowingService borrowingService;
     @Autowired private ReservationService reservationService;
     @Autowired private LibraryNotificationRepository libraryNotificationRepository;
+    @Autowired private DigitalTitleRepository digitalTitleRepository;
+    @Autowired private DigitalBookmarkRepository digitalBookmarkRepository;
 
     @Test
     void protectedBookApiRejectsAnonymousRequestsWithUnauthorizedStatus() throws Exception {
@@ -287,6 +293,101 @@ class SecurityIntegrationTest {
                         .content(request))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value("Rights-cleared catalogue test"));
+    }
+
+
+    @Test
+    void digitalProgressAndBookmarksAreIsolatedBetweenMembers() throws Exception {
+        String suffix = java.util.UUID.randomUUID().toString().substring(0, 8);
+        Member first = new Member();
+        first.setFirstName("Digital");
+        first.setLastName("Owner One");
+        first.setEmail("digital.owner.one." + suffix + "@example.test");
+        first.setPhone("+254700000211");
+        first = memberRepository.saveAndFlush(first);
+
+        Member second = new Member();
+        second.setFirstName("Digital");
+        second.setLastName("Owner Two");
+        second.setEmail("digital.owner.two." + suffix + "@example.test");
+        second.setPhone("+254700000212");
+        second = memberRepository.saveAndFlush(second);
+
+        String firstUsername = "digital-owner-one-" + suffix;
+        String secondUsername = "digital-owner-two-" + suffix;
+        SecurityContextHolder.getContext().setAuthentication(
+                new TestingAuthenticationToken("test-admin", "test-password", "ROLE_ADMIN"));
+        try {
+            libraryUserService.createMemberAccount(first.getId(), firstUsername,
+                    "digital-owner-one-password", "test-admin");
+            libraryUserService.createMemberAccount(second.getId(), secondUsername,
+                    "digital-owner-two-password", "test-admin");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        DigitalTitle title = new DigitalTitle();
+        title.setTitle("Member ownership regression title " + suffix);
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsEvidenceUrl("https://rights.example.org/ownership/" + suffix);
+        title = digitalTitleRepository.saveAndFlush(title);
+
+        var firstAuth = SecurityMockMvcRequestPostProcessors.httpBasic(
+                firstUsername, "digital-owner-one-password");
+        var secondAuth = SecurityMockMvcRequestPostProcessors.httpBasic(
+                secondUsername, "digital-owner-two-password");
+        String progressUrl = "/api/digital-titles/" + title.getId() + "/progress";
+        String bookmarksUrl = "/api/digital-titles/" + title.getId() + "/bookmarks";
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put(progressUrl).with(firstAuth)
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"pageNumber\":6}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageNumber").value(6));
+        mockMvc.perform(get(progressUrl).with(secondAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageNumber").value(1));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put(progressUrl).with(secondAuth)
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"pageNumber\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageNumber").value(2));
+        mockMvc.perform(get(progressUrl).with(firstAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageNumber").value(6));
+
+        DigitalBookmark firstBookmark = new DigitalBookmark();
+        firstBookmark.setMember(first);
+        firstBookmark.setDigitalTitle(title);
+        firstBookmark.setPageNumber(6);
+        firstBookmark.setLabel("Private first-member bookmark");
+        firstBookmark = digitalBookmarkRepository.saveAndFlush(firstBookmark);
+
+        mockMvc.perform(get(bookmarksUrl).with(firstAuth))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Private first-member bookmark")));
+        mockMvc.perform(get(bookmarksUrl).with(secondAuth))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Private first-member bookmark"))));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete(bookmarksUrl + "/" + firstBookmark.getId()).with(secondAuth)
+                        .with(SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isBadRequest());
+        org.assertj.core.api.Assertions.assertThat(
+                digitalBookmarkRepository.findById(firstBookmark.getId())).isPresent();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete(bookmarksUrl + "/" + firstBookmark.getId()).with(firstAuth)
+                        .with(SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isOk());
+        org.assertj.core.api.Assertions.assertThat(
+                digitalBookmarkRepository.findById(firstBookmark.getId())).isEmpty();
     }
 
 }
