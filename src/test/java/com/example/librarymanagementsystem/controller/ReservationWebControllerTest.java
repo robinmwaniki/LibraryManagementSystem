@@ -44,8 +44,8 @@ class ReservationWebControllerTest {
                 .collectReservation(42L, attributes);
 
         assertThat(view).isEqualTo("redirect:/reservations");
-        assertThat(attributes.getFlashAttributes())
-                .containsEntry("success", "Reservation collected and loan created.");
+        assertThat(attributes.getFlashAttributes().get("success"))
+                .isEqualTo("Reservation collected and loan created.");
         verify(reservationService).collectReservation(42L);
     }
 
@@ -59,8 +59,8 @@ class ReservationWebControllerTest {
                 .collectReservation(42L, attributes);
 
         assertThat(view).isEqualTo("redirect:/reservations");
-        assertThat(attributes.getFlashAttributes())
-                .containsEntry("error", "Reservation has expired.");
+        assertThat(attributes.getFlashAttributes().get("error"))
+                .isEqualTo("Reservation has expired.");
         verify(reservationService).collectReservation(42L);
     }
 
@@ -72,8 +72,8 @@ class ReservationWebControllerTest {
                 .cancelReservation(42L, 7L, attributes);
 
         assertThat(view).isEqualTo("redirect:/reservations");
-        assertThat(attributes.getFlashAttributes())
-                .containsEntry("success", "Reservation cancelled and queue updated.");
+        assertThat(attributes.getFlashAttributes().get("success"))
+                .isEqualTo("Reservation cancelled and queue updated.");
         verify(reservationService).cancelReservation(42L, 7L);
     }
 
@@ -87,8 +87,8 @@ class ReservationWebControllerTest {
                 .cancelReservation(42L, 7L, attributes);
 
         assertThat(view).isEqualTo("redirect:/reservations");
-        assertThat(attributes.getFlashAttributes())
-                .containsEntry("error", "Reservation does not belong to this member.");
+        assertThat(attributes.getFlashAttributes().get("error"))
+                .isEqualTo("Reservation does not belong to this member.");
         verify(reservationService).cancelReservation(42L, 7L);
     }
 }
