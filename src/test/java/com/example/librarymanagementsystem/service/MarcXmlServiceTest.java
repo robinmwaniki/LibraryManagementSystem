@@ -77,6 +77,54 @@ class MarcXmlServiceTest {
     }
 
     @Test
+    void rejectsEmptyAndOversizedUploadsBeforeQueryingTheCatalogue() {
+        MockMultipartFile empty = new MockMultipartFile("file", "empty.xml", "application/xml", new byte[0]);
+        MockMultipartFile oversized = new MockMultipartFile("file", "large.xml", "application/xml",
+                new byte[10 * 1024 * 1024 + 1]);
+
+        assertThrows(IllegalArgumentException.class, () -> service.importCollection(empty));
+        assertThrows(IllegalArgumentException.class, () -> service.importCollection(oversized));
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void rejectsMalformedXmlAndUnexpectedCollectionNamespaceWithoutSaving() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.importCollection(file("<collection><record></collection>")));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.importCollection(file("<collection xmlns=\"urn:unexpected\"/>")));
+
+        verify(repository, never()).saveAll(any(Iterable.class));
+        verify(repository, never()).findByRecordControlNumberIn(anySet());
+    }
+
+    @Test
+    void rejectsRecordsWithInvalidLeaderOrMalformedFieldMetadata() {
+        String invalidLeader = XML.replace("00000nam a2200000 i 4500", "short");
+        String invalidIndicators = XML.replace("ind1=\"1\" ind2=\"0\"", "ind1=\"12\" ind2=\"0\"");
+        String invalidSubfieldCode = XML.replace("code=\"a\"", "code=\"ab\"");
+
+        assertThrows(IllegalArgumentException.class, () -> service.importCollection(file(invalidLeader)));
+        assertThrows(IllegalArgumentException.class, () -> service.importCollection(file(invalidIndicators)));
+        assertThrows(IllegalArgumentException.class, () -> service.importCollection(file(invalidSubfieldCode)));
+
+        verify(repository, never()).saveAll(any(Iterable.class));
+        verify(repository, never()).findByRecordControlNumberIn(anySet());
+    }
+
+    @Test
+    void rejectsControlNumbersAlreadyPresentInCatalogueWithoutSaving() {
+        MarcRecord existing = new MarcRecord();
+        existing.setRecordControlNumber("rec-100");
+        when(repository.findByRecordControlNumberIn(anySet())).thenReturn(List.of(existing));
+
+        assertThrows(IllegalArgumentException.class, () -> service.importCollection(file(XML)));
+
+        verify(repository).findByRecordControlNumberIn(argThat(numbers -> numbers.contains("rec-100")));
+        verify(repository, never()).saveAll(any(Iterable.class));
+    }
+
+    @Test
     void exportWrapsStoredRecordsInMARC21Collection() {
         MarcRecord record = new MarcRecord();
         record.setMarcXml("<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nam a2200000 i 4500</leader></record>");
