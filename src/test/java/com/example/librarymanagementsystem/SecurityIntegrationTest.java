@@ -105,6 +105,44 @@ class SecurityIntegrationTest {
     }
 
     @Test
+    void dashboardIsAvailableToStaffButNeverToMembersOrAnonymousVisitors() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/dashboard")
+                        .with(SecurityMockMvcRequestPostProcessors.httpBasic("test-admin", "test-password")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("index"));
+
+        String librarianUsername = "dashboard-librarian-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        libraryUserService.create(librarianUsername, "dashboard-librarian-password", LibraryUser.Role.LIBRARIAN);
+        mockMvc.perform(get("/dashboard").with(SecurityMockMvcRequestPostProcessors.httpBasic(
+                        librarianUsername, "dashboard-librarian-password")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("index"));
+
+        String suffix = java.util.UUID.randomUUID().toString().substring(0, 8);
+        Member member = new Member();
+        member.setFirstName("Dashboard");
+        member.setLastName("Member");
+        member.setEmail("dashboard.member." + suffix + "@example.test");
+        member.setPhone("+254700000321");
+        member = memberRepository.saveAndFlush(member);
+        String memberUsername = "dashboard-member-" + suffix;
+        SecurityContextHolder.getContext().setAuthentication(
+                new TestingAuthenticationToken("test-admin", "test-password", "ROLE_ADMIN"));
+        try {
+            libraryUserService.createMemberAccount(member.getId(), memberUsername,
+                    "dashboard-member-password-123", "test-admin");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        mockMvc.perform(get("/dashboard").with(SecurityMockMvcRequestPostProcessors.httpBasic(
+                        memberUsername, "dashboard-member-password-123")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void administratorCanOpenStaffAccountAdministration() throws Exception {
         mockMvc.perform(get("/users")
                         .with(SecurityMockMvcRequestPostProcessors.httpBasic("test-admin", "test-password")))
