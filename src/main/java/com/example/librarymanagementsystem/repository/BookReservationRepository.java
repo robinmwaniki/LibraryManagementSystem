@@ -5,6 +5,7 @@ import com.example.librarymanagementsystem.model.BookReservation.ReservationStat
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
@@ -67,6 +68,24 @@ public interface BookReservationRepository extends JpaRepository<BookReservation
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM BookReservation r WHERE r.id = :id")
     Optional<BookReservation> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Atomically claims a ready reservation for collection. The conditional update
+     * is the final concurrency guard: only one transaction can transition READY
+     * to COLLECTED, even if an earlier read or lock was stale.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE BookReservation r
+            SET r.status = :collectedStatus
+            WHERE r.id = :id
+              AND r.status = :readyStatus
+              AND r.expiresAt > :now
+            """)
+    int claimReadyForCollection(@Param("id") Long id,
+                                @Param("readyStatus") ReservationStatus readyStatus,
+                                @Param("collectedStatus") ReservationStatus collectedStatus,
+                                @Param("now") LocalDateTime now);
 
     @Query("SELECT r FROM BookReservation r WHERE r.status = :status AND r.expiresAt <= :now")
     List<BookReservation> findExpiredReadyReservations(@Param("status") ReservationStatus status,

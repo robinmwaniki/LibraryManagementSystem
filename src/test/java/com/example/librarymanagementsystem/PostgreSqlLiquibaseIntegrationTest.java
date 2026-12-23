@@ -520,6 +520,29 @@ class PostgreSqlLiquibaseIntegrationTest {
     }
 
     @Test
+    void concurrentCollectionOfSameReadyReservationCreatesOnlyOneLoan() throws Exception {
+        Book book = createBook("Concurrent Reservation Collection", 1, 1);
+        Member member = createMember("concurrent.reservation.collection");
+        BookReservation reservation = reservationService.reserveBook(book.getId(), member.getId());
+
+        assertThat(reservation.getStatus()).isEqualTo(BookReservation.ReservationStatus.READY);
+
+        long successes = runTwoConcurrently(() ->
+                reservationService.collectReservation(reservation.getId()));
+
+        BookReservation reloadedReservation = reservationRepository.findById(reservation.getId()).orElseThrow();
+        List<BorrowingRecord> loans = borrowingRepository.findByBookId(book.getId()).stream()
+                .filter(record -> record.getMember().getId().equals(member.getId())
+                        && record.getStatus() == BorrowingRecord.BorrowStatus.BORROWED)
+                .toList();
+
+        assertThat(successes).isEqualTo(1);
+        assertThat(reloadedReservation.getStatus()).isEqualTo(BookReservation.ReservationStatus.COLLECTED);
+        assertThat(loans).hasSize(1);
+        assertThat(bookRepository.findById(book.getId()).orElseThrow().getAvailableCopies()).isZero();
+    }
+
+    @Test
     void concurrentReceivingOfSamePurchaseOrderLineCannotDoubleCountStockOrSpend() throws Exception {
         Book book = createBook("Concurrent Purchase Receipt", 0, 0);
         var supplier = acquisitionService.createSupplier(new AcquisitionService.SupplierRequest(
