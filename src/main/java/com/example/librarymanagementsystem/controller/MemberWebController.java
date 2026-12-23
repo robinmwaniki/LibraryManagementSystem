@@ -36,6 +36,7 @@ public class MemberWebController {
                               @RequestParam(defaultValue = "0") int page,
                               @RequestParam(defaultValue = "10") int size,
                               Model model) {
+        search = search == null || search.isBlank() ? null : search.trim();
         Member.MembershipStatus selectedStatus = null;
         if (status != null && !status.isBlank()) {
             try {
