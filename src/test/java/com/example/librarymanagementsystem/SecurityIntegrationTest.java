@@ -428,4 +428,21 @@ class SecurityIntegrationTest {
                 digitalBookmarkRepository.findById(firstBookmark.getId())).isEmpty();
     }
 
+
+    @Test
+    void publicLandingAndLoginRemainAvailableToAnonymousVisitors() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("landing"));
+
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("login"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "data-password-toggle=\\"password\\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "type=\\"button\\"")));
+    }
+
+
 }
