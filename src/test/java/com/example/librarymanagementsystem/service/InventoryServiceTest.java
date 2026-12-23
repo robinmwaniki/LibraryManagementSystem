@@ -98,6 +98,33 @@ class InventoryServiceTest {
         verifyNoInteractions(bookRepository, movementRepository);
     }
 
+    @Test
+    void rejectsStockOverflowWithoutPersistingInventoryOrMovement() {
+        Book book = book(Integer.MAX_VALUE, Integer.MAX_VALUE);
+        when(bookRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(book));
+
+        assertThrows(IllegalArgumentException.class, () -> inventoryService.adjustStock(
+                4L, 1, InventoryMovement.Reason.PURCHASE, "librarian", "PO-OVERFLOW"));
+
+        assertEquals(Integer.MAX_VALUE, book.getTotalCopies());
+        assertEquals(Integer.MAX_VALUE, book.getAvailableCopies());
+        verify(bookRepository, never()).save(any(Book.class));
+        verifyNoInteractions(movementRepository, auditService);
+    }
+
+    @Test
+    void missingBookDoesNotCreateInventoryMovementOrAuditEvent() {
+        when(bookRepository.findByIdForUpdate(404L)).thenReturn(Optional.empty());
+
+        assertThrows(com.example.librarymanagementsystem.exception.ResourceNotFoundException.class,
+                () -> inventoryService.adjustStock(
+                        404L, 1, InventoryMovement.Reason.PURCHASE, "librarian", null));
+
+        verify(bookRepository).findByIdForUpdate(404L);
+        verify(bookRepository, never()).save(any(Book.class));
+        verifyNoInteractions(movementRepository, auditService);
+    }
+
     private Book book(int total, int available) {
         Book book = new Book();
         book.setId(4L);
