@@ -73,15 +73,10 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Review dependency changes
-        id: dependency-review
-        continue-on-error: true
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
-      - name: Explain dependency graph prerequisite
-        if: steps.dependency-review.outcome == 'failure'
-        run: echo 'Dependency review requires GitHub Dependency Graph to be enabled in repository settings. This job is advisory until that setting is enabled.'
 
   trivy-scan:
     name: Filesystem vulnerability, misconfiguration and secret scan
@@ -102,8 +97,8 @@ jobs:
           scanners: vuln,misconfig,secret
           format: sarif
           output: trivy-results.sarif
-          severity: CRITICAL,HIGH,MEDIUM
-          exit-code: "0"
+          severity: CRITICAL,HIGH
+          exit-code: "1"
       - name: Upload Trivy findings
         if: always() && hashFiles('trivy-results.sarif') != ''
         uses: github/codeql-action/upload-sarif@v3
