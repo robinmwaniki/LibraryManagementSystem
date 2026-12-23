@@ -85,6 +85,15 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
+          exit-code: "0"
+      - name: Enforce HIGH and CRITICAL findings
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          format: table
+          severity: CRITICAL,HIGH
           exit-code: "1"
       - name: Upload Trivy findings
         if: always() && hashFiles('trivy-results.sarif') != ''
