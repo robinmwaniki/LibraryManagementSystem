@@ -62,6 +62,44 @@ class DigitalTitleServiceTest {
         verify(digitalTitles, never()).save(any());
     }
 
+
+    @Test
+    void rejectsRightsEvidenceUrlContainingEmbeddedCredentials() {
+        DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        request.setRightsEvidenceUrl("https://user:secret@example.org/rights");
+        assertThrows(IllegalArgumentException.class, () -> service.create(request));
+        verify(digitalTitles, never()).save(any());
+    }
+
+    @Test
+    void rejectsHttpsUrlWithoutHost() {
+        DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        request.setRightsEvidenceUrl("https:////");
+        assertThrows(IllegalArgumentException.class, () -> service.create(request));
+        verify(digitalTitles, never()).save(any());
+    }
+
+    @Test
+    void linkOnlyRightsCannotBeUsedForPdf() {
+        DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.LINK_ONLY);
+        assertThrows(IllegalArgumentException.class, () -> service.create(request));
+        verify(digitalTitles, never()).save(any());
+    }
+
+    @Test
+    void externalLinkRequiresLinkOnlyRightsAndValidHttpsTarget() {
+        DigitalTitleRequest request = request(DigitalTitle.Format.EXTERNAL_LINK, DigitalTitle.RightsStatus.LINK_ONLY);
+        request.setExternalUrl("https://reader.example.org/title/123");
+        when(digitalTitles.save(any(DigitalTitle.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        DigitalTitle created = service.create(request);
+
+        assertEquals(DigitalTitle.Format.EXTERNAL_LINK, created.getFormat());
+        assertEquals(DigitalTitle.RightsStatus.LINK_ONLY, created.getRightsStatus());
+        assertEquals("https://reader.example.org/title/123", created.getExternalUrl());
+        verify(digitalTitles).save(any(DigitalTitle.class));
+    }
+
     private DigitalTitleRequest request(DigitalTitle.Format format, DigitalTitle.RightsStatus rights) {
         DigitalTitleRequest request = new DigitalTitleRequest();
         request.setTitle(" Open Library Example ");
