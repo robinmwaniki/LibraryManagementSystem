@@ -2,19 +2,41 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101d2c">
 <title>Sign in | Library Management</title>
 <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
 <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
-<body class="bg-light">
-<main class="container min-vh-100 d-flex align-items-center justify-content-center py-5">
-<div class="card border-0 shadow-sm" style="width:100%;max-width:420px"><div class="card-body p-4 p-md-5">
-<div class="fw-semibold text-primary mb-2">LIBRARY MANAGEMENT</div>
-<h1 class="h3 mb-2">Welcome back</h1><p class="text-secondary mb-4">Sign in to manage your library.</p>
-<div th:if="${param.error}" class="alert alert-danger" role="alert">Invalid username or password.</div>
-<div th:if="${param.logout}" class="alert alert-success" role="alert">You have signed out.</div>
-<form th:action="@{/login}" method="post">
-<div class="mb-3"><label for="username" class="form-label">Username</label><input id="username" name="username" class="form-control" autocomplete="username" required autofocus></div>
-<div class="mb-4"><label for="password" class="form-label">Password</label><input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required></div>
-<button type="submit" class="btn btn-primary w-100">Sign in</button>
-</form></div></div></main></body></html>
+<body class="auth-page">
+<main class="auth-layout">
+    <section class="auth-showcase" aria-label="Library introduction">
+        <a class="auth-brand" th:href="@{/}"><span class="brand-mark">L</span><span>Library<span class="brand-light">Space</span></span></a>
+        <div class="auth-showcase-copy">
+            <span class="eyebrow">YOUR KNOWLEDGE, CONNECTED</span>
+            <h1>Every great idea begins with a <em>page.</em></h1>
+            <p>Discover, organise and access the resources that move your learning forward.</p>
+        </div>
+        <div class="auth-showcase-foot"><span>Discover more. Learn every day.</span><span>01 / 03</span></div>
+    </section>
+    <section class="auth-panel">
+        <div class="auth-panel-top"><a class="back-link" th:href="@{/}">← Back to home</a><span class="auth-top-note">Member & staff access</span></div>
+        <div class="auth-form-wrap">
+            <div class="auth-kicker">WELCOME BACK</div>
+            <h2>Sign in to your account</h2>
+            <p class="auth-subtitle">Enter your credentials to continue to your library workspace.</p>
+            <div th:if="${param.error}" class="alert alert-danger" role="alert">Invalid username or password.</div>
+            <div th:if="${param.logout}" class="alert alert-success" role="alert">You have signed out.</div>
+            <form th:action="@{/login}" method="post">
+                <div class="mb-3"><label for="username" class="form-label">Username</label><input id="username" name="username" class="form-control auth-input" autocomplete="username" placeholder="Enter your username" required autofocus></div>
+                <div class="mb-4"><div class="d-flex justify-content-between align-items-center"><label for="password" class="form-label">Password</label></div>
+                    <div class="password-field"><input id="password" name="password" type="password" class="form-control auth-input" autocomplete="current-password" placeholder="Enter your password" required><button class="password-toggle" type="button" data-password-toggle="password" aria-label="Show password" aria-pressed="false"><span class="password-toggle-label">Show</span></button></div>
+                </div>
+                <button type="submit" class="btn btn-primary auth-submit w-100">Sign in <span aria-hidden="true">→</span></button>
+            </form>
+            <p class="auth-help">Need access? Contact your library administrator.</p>
+        </div>
+        <div class="auth-panel-foot">Secure library access <span>·</span> © 2026 LibrarySpace</div>
+    </section>
+</main>
+<script th:src="@{/js/password-toggle.js}"></script>
+</body></html>
