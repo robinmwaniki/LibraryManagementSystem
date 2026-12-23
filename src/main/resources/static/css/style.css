@@ -209,3 +209,25 @@ body:has(.app-navbar) main { flex:1 0 auto; width:100%; }
 .member-dashboard .list-group-item { background:transparent; }
 @media(max-width:767.98px) { .member-welcome { align-items:flex-start; flex-direction:column; padding:1.5rem 1.25rem; } .member-welcome .btn { width:100%; } .member-dashboard .card .card-body { padding:1.05rem; } .member-dashboard > .row.g-3 > [class*="col-"] > .card { min-height:0; } }
 @media(prefers-reduced-motion:reduce) { .member-dashboard *, .member-dashboard *::before, .member-dashboard *::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }
+
+
+/* Member self-service pages */
+.member-self-service { padding-bottom:4rem!important; }
+.member-page-heading { position:relative; overflow:hidden; padding:1.8rem 2rem; border:1px solid #e5ebef; border-radius:17px; background:radial-gradient(ellipse at 90% 10%,rgba(215,183,123,.15),transparent 35%),linear-gradient(120deg,#fff 0%,#f7f9fb 100%); box-shadow:0 8px 24px rgba(24,43,58,.045); }
+.member-page-heading h1 { margin:0 0 .45rem; color:#20384a; font-family:Georgia,'Times New Roman',serif; font-size:clamp(1.8rem,4vw,2.25rem); font-weight:500; }
+.member-page-heading > p:last-child { color:#667789; max-width:650px; }
+.member-data-card { overflow:hidden; border:1px solid #e7edf1!important; border-radius:15px!important; box-shadow:0 8px 24px rgba(24,43,58,.045)!important; }
+.member-data-card > .card-body { padding:1.35rem; }
+.member-self-service .table { min-width:640px; }
+.member-self-service .table thead th { color:#657789; font-size:.72rem; font-weight:750; letter-spacing:.06em; }
+.member-self-service .table tbody td { vertical-align:middle; }
+.member-self-service .table-responsive { border-radius:10px; }
+.member-self-service .list-group-item { background:transparent; border-color:#edf0f3; }
+.member-self-service article.border-bottom { border-color:#edf0f3!important; }
+.member-self-service .btn { min-height:36px; }
+@media(max-width:767.98px) {
+ .member-page-heading { padding:1.45rem 1.2rem; }
+ .member-data-card > .card-body { padding:1rem; }
+ .member-self-service .table { min-width:600px; }
+}
+@media(prefers-reduced-motion:reduce) { .member-self-service *,.member-self-service *::before,.member-self-service *::after { transition:none!important; animation:none!important; } }
