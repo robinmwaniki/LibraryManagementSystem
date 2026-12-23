@@ -439,9 +439,9 @@ class SecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("login"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "data-password-toggle=\\"password\\"")))
+                        "data-password-toggle=\"password\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "type=\\"button\\"")));
+                        "type=\"button\"")));
     }
 
 
