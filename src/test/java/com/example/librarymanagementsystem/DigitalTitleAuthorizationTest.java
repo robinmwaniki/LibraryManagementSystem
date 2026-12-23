@@ -60,7 +60,7 @@ class DigitalTitleAuthorizationTest {
     void librarianCannotWriteMemberScopedDigitalProgress() throws Exception {
         mockMvc.perform(put("/api/digital-titles/1/progress").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"pageNumber\\":3}"))
+                        .content("{\"pageNumber\":3}"))
                 .andExpect(status().isForbidden());
     }
 
@@ -76,7 +76,7 @@ class DigitalTitleAuthorizationTest {
     void librarianCannotCreateMemberScopedDigitalBookmarks() throws Exception {
         mockMvc.perform(post("/api/digital-titles/1/bookmarks").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"pageNumber\\":3,\\"label\\":\\"Chapter 1\\"}"))
+                        .content("{\"pageNumber\":3,\"label\":\"Chapter 1\"}"))
                 .andExpect(status().isForbidden());
     }
 
