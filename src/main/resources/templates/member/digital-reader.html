@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="_csrf" th:content="${_csrf.token}"><meta name="_csrf_header" th:content="${_csrf.headerName}">
+<title th:text="${title.title + ' | Reader'}">Digital reader</title>
+<link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}"><link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body class="member-page">
+<div th:replace="~{fragments/shell :: member-navbar}"></div>
+<main class="container py-4 py-lg-5 member-self-service">
+<a class="small text-decoration-none" th:href="@{/member/digital-library}">← Back to digital library</a>
+<header class="member-page-heading mt-3 mb-4"><p class="member-eyebrow mb-2">DIGITAL READER</p><h1 class="h2" th:text="${title.title}">Title</h1><p class="mb-0 text-secondary" th:text="${title.author}">Author</p></header>
+<div class="alert alert-info" th:if="${epubAvailable}">This title is an EPUB. The protected file is stored, but the in-browser EPUB reader is not enabled yet. It will not be exposed through a public download URL.</div>
+<div class="alert alert-warning" th:unless="${canRead or epubAvailable}">Online reading is not enabled for this title. The library must verify public-domain or open-access distribution rights and upload the approved file before full-text access is available.</div>
+<div th:if="${canRead}">
+<div class="card mb-3"><div class="card-body d-flex flex-wrap justify-content-between align-items-end gap-3">
+<div><label for="pageNumber" class="form-label">Current page</label><input class="form-control" style="max-width:150px" type="number" min="1" max="100000" id="pageNumber" th:value="${savedPage}"></div>
+<div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-primary" id="saveProgress" type="button">Save progress</button><button class="btn btn-primary" id="addBookmark" type="button">Add bookmark</button></div>
+</div></div>
+<div class="ratio" style="--bs-aspect-ratio: 75%;"><iframe class="w-100 h-100 border rounded" style="min-height:70vh" th:src="@{/api/digital-titles/{id}/content(id=${title.id})}" title="PDF document reader"></iframe></div>
+<section class="card mt-3"><div class="card-body"><h2 class="h5">Your bookmarks</h2><p class="small text-secondary">Bookmarks are private to your member account.</p><div id="bookmarkStatus" class="small mb-2" role="status" aria-live="polite"></div><ul id="bookmarkList" class="list-group list-group-flush"><li class="list-group-item text-secondary">Loading bookmarks…</li></ul></div></section>
+</div>
+</main>
+<div th:replace="~{fragments/shell :: footer}"></div>
+<script th:if="${canRead}" th:inline="javascript">
+(() => {
+ const titleId = /*[[${title.id}]]*/ 0;
+ const csrf = document.querySelector('meta[name="_csrf"]')?.content;
+ const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+ const status = document.getElementById('bookmarkStatus');
+ const pageInput = document.getElementById('pageNumber');
+ const headers = {'Content-Type':'application/json'};
+ if (csrf && csrfHeader) headers[csrfHeader] = csrf;
+ const endpoint = '/api/digital-titles/' + titleId;
+ const showStatus = (message, isError=false) => { status.textContent = message; status.className = isError ? 'small mb-2 text-danger' : 'small mb-2 text-success'; };
+ async function request(path, options={}) {
+   const response = await fetch(endpoint + path, {credentials:'same-origin', ...options, headers:{...headers, ...(options.headers || {})}});
+   if (!response.ok) throw new Error(response.status === 403 ? 'Your session cannot perform this action.' : 'The request could not be completed.');
+   if (response.status === 204) return null;
+   return response.json();
+ }
+ async function loadBookmarks() {
+   const list = document.getElementById('bookmarkList');
+   try {
+     const bookmarks = await request('/bookmarks', {headers:{}});
+     list.replaceChildren();
+     if (!bookmarks.length) { const empty=document.createElement('li'); empty.className='list-group-item text-secondary'; empty.textContent='No bookmarks yet.'; list.append(empty); return; }
+     bookmarks.forEach(bookmark => {
+       const item=document.createElement('li'); item.className='list-group-item d-flex justify-content-between align-items-center gap-2';
+       const label=document.createElement('span'); label.textContent='Page '+bookmark.pageNumber+(bookmark.label ? ' — '+bookmark.label : '');
+       const remove=document.createElement('button'); remove.type='button'; remove.className='btn btn-sm btn-outline-danger'; remove.textContent='Remove';
+       remove.addEventListener('click', async () => { try { await request('/bookmarks/'+bookmark.id,{method:'DELETE',headers:{}}); await loadBookmarks(); showStatus('Bookmark removed.'); } catch(e) { showStatus(e.message,true); } });
+       item.append(label,remove); list.append(item);
+     });
+   } catch (error) { list.textContent='Bookmarks are temporarily unavailable.'; showStatus(error.message,true); }
+ }
+ document.getElementById('saveProgress').addEventListener('click', async () => {
+   const pageNumber=Number(pageInput.value);
+   if (!Number.isInteger(pageNumber) || pageNumber < 1) { showStatus('Enter a valid page number.',true); return; }
+   try { await request('/progress',{method:'PUT',body:JSON.stringify({pageNumber})}); showStatus('Reading progress saved.'); }
+   catch(e) { showStatus(e.message,true); }
+ });
+ document.getElementById('addBookmark').addEventListener('click', async () => {
+   const pageNumber=Number(pageInput.value);
+   if (!Number.isInteger(pageNumber) || pageNumber < 1) { showStatus('Enter a valid page number.',true); return; }
+   try { await request('/bookmarks',{method:'POST',body:JSON.stringify({pageNumber,label:''})}); await loadBookmarks(); showStatus('Bookmark saved.'); }
+   catch(e) { showStatus(e.message,true); }
+ });
+ loadBookmarks();
+})();
+</script>
+</body></html>
