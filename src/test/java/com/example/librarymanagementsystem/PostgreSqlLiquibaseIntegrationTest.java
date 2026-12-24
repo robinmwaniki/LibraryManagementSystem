@@ -155,7 +155,7 @@ class PostgreSqlLiquibaseIntegrationTest {
                                 Thread.currentThread().getContextClassLoader()),
                         database);
 
-                // Changesets 001-021 represent the previously released schema.
+                // Changesets 001-022 represent the previously released schema.
                 liquibase.update(21, new Contexts(), new LabelExpression());
 
                 int appliedBeforeUpgrade;
@@ -176,6 +176,7 @@ class PostgreSqlLiquibaseIntegrationTest {
                 assertThat(appliedBeforeUpgrade).isEqualTo(21);
                 assertThat(settingsBeforeUpgrade).isEqualTo(1);
                 assertThat(tableExists(connection, "digital_bookmarks")).isFalse();
+                assertThat(columnExists(connection, "digital_titles", "storage_key")).isFalse();
 
                 // Apply the pending changeset to the existing database.
                 liquibase.update(new Contexts(), new LabelExpression());
@@ -195,10 +196,11 @@ class PostgreSqlLiquibaseIntegrationTest {
                     }
                 }
 
-                assertThat(appliedAfterUpgrade).isEqualTo(22);
+                assertThat(appliedAfterUpgrade).isEqualTo(23);
                 assertThat(settingsAfterUpgrade).isEqualTo(settingsBeforeUpgrade);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
                 assertThat(columnExists(connection, "digital_bookmarks", "page_number")).isTrue();
+                assertThat(columnExists(connection, "digital_titles", "storage_key")).isTrue();
             }
         } finally {
             try (Connection adminConnection = DriverManager.getConnection(
