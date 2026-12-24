@@ -7,11 +7,13 @@ import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +21,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -164,7 +167,31 @@ public class BorrowingService {
     @Transactional(readOnly = true)
     public Page<BorrowingRecord> searchBorrowings(BorrowingRecord.BorrowStatus status, boolean overdueOnly,
             Long memberId, LocalDateTime fromDate, LocalDateTime toDateExclusive, Pageable pageable) {
-        return borrowingRepository.searchBorrowings(status, overdueOnly, memberId, fromDate, toDateExclusive, pageable);
+        Specification<BorrowingRecord> specification = (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(criteriaBuilder.equal(root.get("status"), status));
+            }
+            if (overdueOnly) {
+                predicates.add(criteriaBuilder.equal(
+                        root.get("status"), BorrowingRecord.BorrowStatus.BORROWED));
+                predicates.add(criteriaBuilder.lessThan(
+                        root.<LocalDateTime>get("dueDate"), LocalDateTime.now()));
+            }
+            if (memberId != null) {
+                predicates.add(criteriaBuilder.equal(root.get("member").get("id"), memberId));
+            }
+            if (fromDate != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(
+                        root.<LocalDateTime>get("borrowDate"), fromDate));
+            }
+            if (toDateExclusive != null) {
+                predicates.add(criteriaBuilder.lessThan(
+                        root.<LocalDateTime>get("borrowDate"), toDateExclusive));
+            }
+            return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
+        };
+        return borrowingRepository.findAll(specification, pageable);
     }
 
     @Transactional(readOnly = true)

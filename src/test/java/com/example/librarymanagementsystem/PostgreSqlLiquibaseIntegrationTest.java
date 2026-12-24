@@ -341,6 +341,44 @@ class PostgreSqlLiquibaseIntegrationTest {
 
 
     @Test
+    void borrowingSearchHandlesOptionalFiltersInPostgreSqlWithoutUnboundNullParameters() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Book book = createBook("Borrowing filter " + suffix, 3, 3);
+        Member member = createMember("borrowing-filter." + suffix);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now().withNano(0);
+
+        BorrowingRecord overdue = analyticsLoan(
+                book, member, now.minusDays(5), now.minusDays(1), null,
+                BorrowingRecord.BorrowStatus.BORROWED, 0.0);
+        BorrowingRecord current = analyticsLoan(
+                book, member, now.minusDays(20), now.plusDays(5), null,
+                BorrowingRecord.BorrowStatus.BORROWED, 0.0);
+        BorrowingRecord returned = analyticsLoan(
+                book, member, now.minusDays(2), now.minusDays(1), now.minusDays(1),
+                BorrowingRecord.BorrowStatus.RETURNED, 0.0);
+        borrowingRepository.saveAllAndFlush(List.of(overdue, current, returned));
+
+        Page<BorrowingRecord> unfiltered = borrowingService.searchBorrowings(
+                null, false, null, null, null, PageRequest.of(0, 10, Sort.by("id")));
+        assertThat(unfiltered.getTotalElements()).isGreaterThanOrEqualTo(3);
+
+        Page<BorrowingRecord> memberLoans = borrowingService.searchBorrowings(
+                null, false, member.getId(), null, null, PageRequest.of(0, 10, Sort.by("id")));
+        assertThat(memberLoans.getTotalElements()).isEqualTo(3);
+
+        Page<BorrowingRecord> overdueLoans = borrowingService.searchBorrowings(
+                null, true, member.getId(), null, null, PageRequest.of(0, 10, Sort.by("id")));
+        assertThat(overdueLoans.getContent()).extracting(BorrowingRecord::getId)
+                .containsExactly(overdue.getId());
+
+        Page<BorrowingRecord> returnedInRange = borrowingService.searchBorrowings(
+                BorrowingRecord.BorrowStatus.RETURNED, false, member.getId(),
+                now.minusDays(3), now.minusDays(1), PageRequest.of(0, 10, Sort.by("id")));
+        assertThat(returnedInRange.getContent()).extracting(BorrowingRecord::getId)
+                .containsExactly(returned.getId());
+    }
+
+    @Test
     void reportAggregatesAndPaginationAreExecutedByPostgreSql() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String category = "Analytics-" + suffix;
