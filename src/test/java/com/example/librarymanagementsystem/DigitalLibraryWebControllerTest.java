@@ -1,0 +1,87 @@
+package com.example.librarymanagementsystem;
+
+import com.example.librarymanagementsystem.model.DigitalTitle;
+import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.service.DigitalReadingProgressService;
+import com.example.librarymanagementsystem.service.DigitalTitleService;
+import com.example.librarymanagementsystem.service.LibraryUserService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.domain.Page;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class DigitalLibraryWebControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private DigitalTitleService titles;
+
+    @MockBean
+    private DigitalReadingProgressService progress;
+
+    @MockBean
+    private LibraryUserService users;
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void staffCannotOpenMemberDigitalLibrary() throws Exception {
+        mockMvc.perform(get("/member/digital-library"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void memberCanOpenDigitalCatalogue() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(titles.search(anyString(), any())).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/member/digital-library"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/digital-library"));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void memberCanOpenReaderForVerifiedPublicDomainPdf() throws Exception {
+        Member member = new Member();
+        DigitalTitle title = new DigitalTitle();
+        title.setId(12L);
+        title.setTitle("Public-domain test title");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsEvidenceUrl("https://example.org/rights");
+        title.setActive(true);
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(member);
+        when(titles.getActive(12L)).thenReturn(title);
+        when(progress.getPage(anyString(), any(Long.class))).thenReturn(1);
+
+        mockMvc.perform(get("/member/digital-library/12/reader").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/digital-reader"));
+    }
+
+    @Test
+    void anonymousVisitorCannotOpenMemberDigitalLibrary() throws Exception {
+        mockMvc.perform(get("/member/digital-library"))
+                .andExpect(status().is3xxRedirection());
+    }
+}
