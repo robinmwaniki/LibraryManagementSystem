@@ -2,7 +2,7 @@
 
 ## Private digital content
 
-The application uses an S3-compatible object-storage adapter. AWS S3, Cloudflare R2 and private MinIO deployments can be used without changing application code.
+The application uses an S3-compatible object-storage adapter. Neon Object Storage, AWS S3, Cloudflare R2 and private MinIO deployments can be used without changing application code.
 
 The storage adapter is disabled by default. Until all storage settings are present, file upload and reading fail closed; the application does not fall back to its ephemeral filesystem or expose an object URL.
 
@@ -18,7 +18,9 @@ Configure these Render environment variables only after creating a **private** b
 | `LIBRARY_DIGITAL_STORAGE_SECRET_KEY` | Secret for that key |
 | `LIBRARY_DIGITAL_STORAGE_PATH_STYLE` | Usually `true` for R2 and MinIO |
 
-For Cloudflare R2, the endpoint format is `https://<account-id>.r2.cloudflarestorage.com`. Create an R2 API token scoped only to the chosen bucket with object read, write and delete permissions. Do not enable public bucket access, public custom domains, or public object ACLs. The application streams content through its authenticated endpoint; it does not return bucket URLs or signed public links.
+For Neon Object Storage, use the branch's S3 endpoint and region returned by Neon, set path-style access to `true`, and create a private bucket. The configured Render service uses the Neon `library-management-system` project's `main` branch and private `library-digital-content` bucket. Its dedicated credential is limited to storage read/write and expires on 24 March 2027.
+
+For Cloudflare R2, the endpoint format is `https://<account-id>.r2.cloudflarestorage.com`. Create an R2 API token scoped only to the chosen bucket with object read, write and delete permissions. Do not enable public bucket access, public custom domains, or public object ACLs. The application streams content through its authenticated endpoint; it does not return bucket URLs or signed public links. The Render service's storage environment variables have been saved without triggering a deploy; they take effect on the next application deployment.
 
 For AWS S3, keep Block Public Access enabled and use a dedicated IAM user/role restricted to the one bucket and the required object operations. Enable bucket versioning if recovery from accidental replacement is required. Never reuse an administrator/root key.
 
