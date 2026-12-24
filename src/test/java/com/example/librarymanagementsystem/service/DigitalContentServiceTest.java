@@ -66,7 +66,6 @@ class DigitalContentServiceTest {
     void rejectsPdfWithSpoofedExtensionAndMimeType() {
         when(titles.findById(12L)).thenReturn(Optional.of(
                 title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF)));
-        when(storageProvider.getIfAvailable()).thenReturn(storage);
         MockMultipartFile file = new MockMultipartFile("file", "fake.pdf", "application/pdf",
                 "not a pdf".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
