@@ -1,0 +1,59 @@
+package com.example.librarymanagementsystem.controller;
+
+import com.example.librarymanagementsystem.model.DigitalTitle;
+import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.service.DigitalReadingProgressService;
+import com.example.librarymanagementsystem.service.DigitalTitleService;
+import com.example.librarymanagementsystem.service.LibraryUserService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+@Controller
+@RequestMapping("/member/digital-library")
+@PreAuthorize("hasRole('MEMBER')")
+@RequiredArgsConstructor
+public class DigitalLibraryWebController {
+    private final DigitalTitleService titles;
+    private final DigitalReadingProgressService progress;
+    private final LibraryUserService users;
+
+    @GetMapping
+    public String catalogue(@RequestParam(defaultValue = "") String search,
+                            @RequestParam(defaultValue = "0") int page,
+                            Authentication authentication,
+                            Model model) {
+        Member member = users.requireActiveMemberForUsername(authentication.getName());
+        model.addAttribute("member", member);
+        model.addAttribute("search", search);
+        model.addAttribute("titles", titles.search(search,
+                PageRequest.of(Math.max(0, page), 12, Sort.by(Sort.Direction.ASC, "title"))));
+        return "member/digital-library";
+    }
+
+    @GetMapping("/{id}/reader")
+    public String reader(@PathVariable Long id, Authentication authentication, Model model) {
+        Member member = users.requireActiveMemberForUsername(authentication.getName());
+        DigitalTitle title = titles.getActive(id);
+        boolean rightsAllowReading = title.getRightsEvidenceUrl() != null
+                && !title.getRightsEvidenceUrl().isBlank()
+                && (title.getRightsStatus() == DigitalTitle.RightsStatus.PUBLIC_DOMAIN
+                    || title.getRightsStatus() == DigitalTitle.RightsStatus.OPEN_ACCESS);
+        boolean pdfAvailable = rightsAllowReading && title.getFormat() == DigitalTitle.Format.PDF;
+        boolean epubAvailable = rightsAllowReading && title.getFormat() == DigitalTitle.Format.EPUB;
+        model.addAttribute("member", member);
+        model.addAttribute("title", title);
+        model.addAttribute("canRead", pdfAvailable);
+        model.addAttribute("epubAvailable", epubAvailable);
+        model.addAttribute("savedPage", pdfAvailable ? progress.getPage(authentication.getName(), id) : 1);
+        return "member/digital-reader";
+    }
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital library</title>
+<link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
+<link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body class="member-page">
+<div th:replace="~{fragments/shell :: member-navbar}"></div>
+<main class="container py-4 py-lg-5 member-self-service">
+<header class="member-page-heading mb-4">
+<p class="member-eyebrow mb-2">READ ANYWHERE</p>
+<h1>Digital library</h1>
+<p class="mb-0">Discover digital titles made available by the library. Full-text access is limited to verified public-domain and open-access works.</p>
+</header>
+<form class="card mb-4" method="get" th:action="@{/member/digital-library}">
+<div class="card-body row g-2 align-items-end">
+<div class="col-md-9"><label for="search" class="form-label">Search digital titles</label><input id="search" class="form-control" name="search" type="search" maxlength="120" placeholder="Search title or author" th:value="${search}"></div>
+<div class="col-md-3 d-flex gap-2"><button class="btn btn-primary flex-grow-1" type="submit">Search</button><a class="btn btn-outline-secondary" th:href="@{/member/digital-library}">Reset</a></div>
+</div></form>
+<div class="row g-3" th:if="${titles.hasContent()}">
+<div class="col-md-6 col-xl-4" th:each="item : ${titles.content}">
+<article class="card h-100 member-data-card"><div class="card-body d-flex flex-column">
+<div class="d-flex justify-content-between align-items-start gap-2 mb-2"><span class="badge text-bg-light border" th:text="${item.format}">PDF</span><span class="badge text-bg-success" th:if="${item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS'}" th:text="${item.rightsStatus == null ? 'Rights review' : item.rightsStatus}">Open access</span><span class="badge text-bg-secondary" th:unless="${item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS'}">Metadata only</span></div>
+<h2 class="h5" th:text="${item.title}">Title</h2><p class="text-secondary small mb-2" th:text="${item.author}">Author</p>
+<p class="small flex-grow-1" th:text="${item.description} ?: 'No description has been added yet.'">Description</p>
+<p class="small text-secondary mb-3" th:text="${item.language} ?: 'Language not specified'">Language</p>
+<a class="btn btn-primary" th:if="${item.rightsEvidenceUrl != null and !item.rightsEvidenceUrl.isBlank() and (item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS') and item.format.name() == 'PDF'}" th:href="@{/member/digital-library/{id}/reader(id=${item.id})}">Read PDF</a>
+<a class="btn btn-outline-secondary" th:unless="${item.rightsEvidenceUrl != null and !item.rightsEvidenceUrl.isBlank() and (item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS') and item.format.name() == 'PDF'}" th:href="@{/member/digital-library/{id}/reader(id=${item.id})}">View availability</a>
+</div></article></div></div>
+<div class="card" th:unless="${titles.hasContent()}"><div class="card-body text-center py-5"><h2 class="h5">No digital titles found</h2><p class="text-secondary mb-0">Try another title or author search. New titles appear here after the library verifies their digital rights.</p></div></div>
+<nav th:if="${titles.totalPages > 1}" class="d-flex justify-content-between align-items-center mt-4" aria-label="Digital title pages">
+<a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasPrevious()}" th:href="@{/member/digital-library(search=${search},page=${titles.number - 1})}">Previous</a><span class="small text-secondary" th:text="'Page '+${titles.number + 1}+' of '+${titles.totalPages}">Page</span><a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasNext()}" th:href="@{/member/digital-library(search=${search},page=${titles.number + 1})}">Next</a>
+</nav>
+</main>
+<div th:replace="~{fragments/shell :: footer}"></div>
+</body></html>
