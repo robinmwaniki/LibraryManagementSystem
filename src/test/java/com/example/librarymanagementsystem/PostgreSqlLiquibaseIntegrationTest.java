@@ -156,7 +156,7 @@ class PostgreSqlLiquibaseIntegrationTest {
                         database);
 
                 // Changesets 001-022 represent the previously released schema.
-                liquibase.update(21, new Contexts(), new LabelExpression());
+                liquibase.update(22, new Contexts(), new LabelExpression());
 
                 int appliedBeforeUpgrade;
                 int settingsBeforeUpgrade;
@@ -173,9 +173,10 @@ class PostgreSqlLiquibaseIntegrationTest {
                     }
                 }
 
-                assertThat(appliedBeforeUpgrade).isEqualTo(21);
+                assertThat(appliedBeforeUpgrade).isEqualTo(22);
                 assertThat(settingsBeforeUpgrade).isEqualTo(1);
-                assertThat(tableExists(connection, "digital_bookmarks")).isFalse();
+                assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
+                assertThat(columnExists(connection, "digital_titles", "storage_key")).isFalse();
                 assertThat(columnExists(connection, "digital_titles", "storage_key")).isFalse();
 
                 // Apply the pending changeset to the existing database.
