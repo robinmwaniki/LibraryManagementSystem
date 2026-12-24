@@ -56,6 +56,18 @@ public class DigitalTitle {
     @Column(name = "external_url", length = 1000)
     private String externalUrl;
 
+    @JsonIgnore
+    @Column(name = "storage_key", length = 512)
+    private String storageKey;
+
+    @JsonIgnore
+    @Column(name = "stored_content_type", length = 100)
+    private String storedContentType;
+
+    @JsonIgnore
+    @Column(name = "stored_content_length")
+    private Long storedContentLength;
+
     @Column(nullable = false)
     private boolean active = true;
 

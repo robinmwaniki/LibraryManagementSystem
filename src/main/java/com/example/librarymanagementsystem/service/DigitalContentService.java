@@ -1,0 +1,128 @@
+package com.example.librarymanagementsystem.service;
+
+import com.example.librarymanagementsystem.model.DigitalTitle;
+import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.io.ByteArrayInputStream;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class DigitalContentService {
+    private static final long MAX_BYTES = 25L * 1024 * 1024;
+    private final DigitalTitleRepository titles;
+    private final ObjectProvider<DigitalContentStorage> storageProvider;
+    private final AuditService audit;
+
+    public void upload(Long titleId, MultipartFile file) {
+        DigitalTitle title = activeTitle(titleId);
+        requireDistributableRights(title);
+        if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK) {
+            throw new IllegalArgumentException("External-link titles cannot accept uploaded content.");
+        }
+        if (file == null || file.isEmpty() || file.getSize() > MAX_BYTES) {
+            throw new IllegalArgumentException("Choose a non-empty PDF or EPUB file up to 25 MB.");
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("The uploaded file could not be read.", ex);
+        }
+        if (bytes.length == 0 || bytes.length > MAX_BYTES) {
+            throw new IllegalArgumentException("The uploaded file must be between 1 byte and 25 MB.");
+        }
+        String contentType = validateContent(title.getFormat(), bytes);
+        String extension = title.getFormat() == DigitalTitle.Format.PDF ? ".pdf" : ".epub";
+        String key = "digital-titles/" + titleId + "/" + UUID.randomUUID() + extension;
+        DigitalContentStorage storage = requireStorage();
+        storage.put(key, bytes, contentType);
+        try {
+            title.setStorageKey(key);
+            title.setStoredContentType(contentType);
+            title.setStoredContentLength((long) bytes.length);
+            titles.save(title);
+            audit.record("DIGITAL_CONTENT_UPLOADED", "DIGITAL_TITLE", titleId, null,
+                    "format=" + title.getFormat() + ",bytes=" + bytes.length + ",rights=" + title.getRightsStatus());
+        } catch (RuntimeException ex) {
+            try { storage.delete(key); } catch (RuntimeException ignored) { /* retain original failure */ }
+            throw ex;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Content openForMember(Long titleId) {
+        DigitalTitle title = activeTitle(titleId);
+        requireDistributableRights(title);
+        if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK
+                || title.getStorageKey() == null || title.getStoredContentType() == null
+                || title.getStoredContentLength() == null) {
+            throw new IllegalStateException("Digital content is not available for this title.");
+        }
+        InputStream stream = requireStorage().open(title.getStorageKey());
+        return new Content(stream, title.getStoredContentType(), title.getStoredContentLength(),
+                title.getFormat() == DigitalTitle.Format.PDF ? "application/pdf" : "application/epub+zip",
+                title.getId(), title.getFormat());
+    }
+
+    private DigitalTitle activeTitle(Long id) {
+        return titles.findById(id).filter(DigitalTitle::isActive)
+                .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
+    }
+
+    private void requireDistributableRights(DigitalTitle title) {
+        if (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
+                && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS) {
+            throw new IllegalStateException("A verified public-domain or open-access title is required for file access.");
+        }
+        if (title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()) {
+            throw new IllegalStateException("Rights evidence is required before file access.");
+        }
+    }
+
+    private String validateContent(DigitalTitle.Format format, byte[] bytes) {
+        if (format == DigitalTitle.Format.PDF) {
+            if (bytes.length < 5 || bytes[0] != '%' || bytes[1] != 'P' || bytes[2] != 'D'
+                    || bytes[3] != 'F' || bytes[4] != '-') {
+                throw new IllegalArgumentException("The uploaded file is not a valid PDF.");
+            }
+            return "application/pdf";
+        }
+        if (format == DigitalTitle.Format.EPUB) {
+            try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+                ZipEntry first = zip.getNextEntry();
+                if (first == null || !"mimetype".equals(first.getName())
+                        || first.getMethod() != ZipEntry.STORED || first.getSize() != 20
+                        || !"application/epub+zip".equals(new String(zip.readNBytes(32),
+                                java.nio.charset.StandardCharsets.US_ASCII))) {
+                    throw new IllegalArgumentException("The uploaded archive is not a valid EPUB file.");
+                }
+                return "application/epub+zip";
+            } catch (IOException ex) {
+                throw new IllegalArgumentException("The uploaded archive is not a valid EPUB file.", ex);
+            }
+        }
+        throw new IllegalArgumentException("Only PDF and EPUB content can be uploaded.");
+    }
+
+    private DigitalContentStorage requireStorage() {
+        DigitalContentStorage storage = storageProvider.getIfAvailable();
+        if (storage == null) {
+            throw new IllegalStateException("Private digital storage is not configured. Content upload and reading are disabled.");
+        }
+        return storage;
+    }
+
+    public record Content(InputStream stream, String contentType, long contentLength,
+                          String responseType, Long titleId, DigitalTitle.Format format) {}
+}

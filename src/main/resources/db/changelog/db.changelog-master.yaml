@@ -650,3 +650,22 @@ databaseChangeLog:
             columns:
               - column: { name: member_id }
               - column: { name: digital_title_id }
+
+  - changeSet:
+      id: 023-add-private-digital-content-storage
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: digital_titles
+            columns:
+              - column: { name: storage_key, type: VARCHAR(512) }
+              - column: { name: stored_content_type, type: VARCHAR(100) }
+              - column: { name: stored_content_length, type: BIGINT }
+        - sql:
+            sql: ALTER TABLE digital_titles ADD CONSTRAINT ck_digital_content_metadata CHECK ((storage_key IS NULL AND stored_content_type IS NULL AND stored_content_length IS NULL) OR (storage_key IS NOT NULL AND stored_content_type IN ('application/pdf','application/epub+zip') AND stored_content_length > 0))
+        - createIndex:
+            tableName: digital_titles
+            indexName: idx_digital_titles_storage_key
+            unique: true
+            columns:
+              - column: { name: storage_key }
