@@ -11,6 +11,9 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.io.ByteArrayInputStream;
 
 @Service
 @RequiredArgsConstructor
@@ -36,18 +39,19 @@ public class DigitalContentService {
         } catch (IOException ex) {
             throw new IllegalArgumentException("The uploaded file could not be read.", ex);
         }
+        if (bytes.length == 0 || bytes.length > MAX_BYTES) {
+            throw new IllegalArgumentException("The uploaded file must be between 1 byte and 25 MB.");
+        }
         String contentType = validateContent(title.getFormat(), bytes);
         String extension = title.getFormat() == DigitalTitle.Format.PDF ? ".pdf" : ".epub";
         String key = "digital-titles/" + titleId + "/" + UUID.randomUUID() + extension;
         DigitalContentStorage storage = requireStorage();
         storage.put(key, bytes, contentType);
         try {
-            String oldKey = title.getStorageKey();
             title.setStorageKey(key);
             title.setStoredContentType(contentType);
             title.setStoredContentLength((long) bytes.length);
             titles.save(title);
-            if (oldKey != null && !oldKey.equals(key)) storage.delete(oldKey);
             audit.record("DIGITAL_CONTENT_UPLOADED", "DIGITAL_TITLE", titleId, null,
                     "format=" + title.getFormat() + ",bytes=" + bytes.length + ",rights=" + title.getRightsStatus());
         } catch (RuntimeException ex) {
@@ -95,11 +99,18 @@ public class DigitalContentService {
             return "application/pdf";
         }
         if (format == DigitalTitle.Format.EPUB) {
-            if (bytes.length < 4 || bytes[0] != 'P' || bytes[1] != 'K'
-                    || bytes[2] != 3 || bytes[3] != 4) {
-                throw new IllegalArgumentException("The uploaded file is not a valid EPUB archive.");
+            try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+                ZipEntry first = zip.getNextEntry();
+                if (first == null || !"mimetype".equals(first.getName())
+                        || first.getMethod() != ZipEntry.STORED || first.getSize() != 20
+                        || !"application/epub+zip".equals(new String(zip.readNBytes(32),
+                                java.nio.charset.StandardCharsets.US_ASCII))) {
+                    throw new IllegalArgumentException("The uploaded archive is not a valid EPUB file.");
+                }
+                return "application/epub+zip";
+            } catch (IOException ex) {
+                throw new IllegalArgumentException("The uploaded archive is not a valid EPUB file.", ex);
             }
-            return "application/epub+zip";
         }
         throw new IllegalArgumentException("Only PDF and EPUB content can be uploaded.");
     }
