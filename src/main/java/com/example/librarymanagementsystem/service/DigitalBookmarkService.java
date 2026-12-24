@@ -44,10 +44,14 @@ public class DigitalBookmarkService {
 
     private DigitalTitle requireEligibleTitle(Long titleId) {
         DigitalTitle title = titles.getActive(titleId);
-        if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK ||
-                (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN &&
-                 title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)) {
-            throw new IllegalStateException("Bookmarks are unavailable for this title.");
+        if (title.getFormat() != DigitalTitle.Format.PDF
+                || (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
+                    && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)
+                || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()
+                || title.getStorageKey() == null || title.getStorageKey().isBlank()
+                || !"application/pdf".equals(title.getStoredContentType())
+                || title.getStoredContentLength() == null || title.getStoredContentLength() <= 0) {
+            throw new IllegalStateException("Bookmarks are unavailable until an authorized PDF is stored.");
         }
         return title;
     }
