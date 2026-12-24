@@ -5,6 +5,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,7 +16,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long> {
+public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long>, JpaSpecificationExecutor<BorrowingRecord> {
     List<BorrowingRecord> findByMemberId(Long memberId);
 
     @Query("SELECT COALESCE(SUM(br.fine), 0) FROM BorrowingRecord br WHERE br.member.id = :memberId")
@@ -33,30 +34,6 @@ public interface BorrowingRepository extends JpaRepository<BorrowingRecord, Long
 
     @Query("SELECT br FROM BorrowingRecord br WHERE br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP")
     List<BorrowingRecord> findOverdueBorrowings();
-
-    @Query(value = """
-        SELECT br FROM BorrowingRecord br
-        WHERE (CAST(:status AS string) IS NULL OR br.status = :status)
-          AND (:overdueOnly = false OR (br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP))
-          AND (CAST(:memberId AS long) IS NULL OR br.member.id = :memberId)
-          AND (CAST(:fromDate AS timestamp) IS NULL OR br.borrowDate >= :fromDate)
-          AND (CAST(:toDateExclusive AS timestamp) IS NULL OR br.borrowDate < :toDateExclusive)
-        """,
-        countQuery = """
-        SELECT COUNT(br) FROM BorrowingRecord br
-        WHERE (CAST(:status AS string) IS NULL OR br.status = :status)
-          AND (:overdueOnly = false OR (br.status = 'BORROWED' AND br.dueDate < CURRENT_TIMESTAMP))
-          AND (CAST(:memberId AS long) IS NULL OR br.member.id = :memberId)
-          AND (CAST(:fromDate AS timestamp) IS NULL OR br.borrowDate >= :fromDate)
-          AND (CAST(:toDateExclusive AS timestamp) IS NULL OR br.borrowDate < :toDateExclusive)
-        """)
-    Page<BorrowingRecord> searchBorrowings(
-            @Param("status") BorrowingRecord.BorrowStatus status,
-            @Param("overdueOnly") boolean overdueOnly,
-            @Param("memberId") Long memberId,
-            @Param("fromDate") LocalDateTime fromDate,
-            @Param("toDateExclusive") LocalDateTime toDateExclusive,
-            Pageable pageable);
 
     @Query(value = """
         SELECT br FROM BorrowingRecord br JOIN FETCH br.book
