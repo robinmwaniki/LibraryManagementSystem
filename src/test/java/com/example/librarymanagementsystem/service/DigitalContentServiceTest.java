@@ -91,7 +91,7 @@ class DigitalContentServiceTest {
     }
 
     @Test
-    void streamsOnlyActivePublicDomainOrOpenAccessContent() {
+    void streamsOnlyActivePublicDomainOrOpenAccessContent() throws Exception {
         DigitalTitle title = title(DigitalTitle.RightsStatus.OPEN_ACCESS, DigitalTitle.Format.PDF);
         title.setStorageKey("digital-titles/12/content.pdf");
         title.setStoredContentType("application/pdf");
