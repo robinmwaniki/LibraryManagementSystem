@@ -177,7 +177,6 @@ class PostgreSqlLiquibaseIntegrationTest {
                 assertThat(settingsBeforeUpgrade).isEqualTo(1);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
                 assertThat(columnExists(connection, "digital_titles", "storage_key")).isFalse();
-                assertThat(columnExists(connection, "digital_titles", "storage_key")).isFalse();
 
                 // Apply the pending changeset to the existing database.
                 liquibase.update(new Contexts(), new LabelExpression());
@@ -277,7 +276,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(22);
+        assertThat(changesets).isEqualTo(23);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
