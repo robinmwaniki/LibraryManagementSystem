@@ -24,6 +24,10 @@ class DigitalReadingProgressServiceTest {
         member.setId(7L);
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsEvidenceUrl("https://example.org/rights");
+        title.setStorageKey("digital-titles/12/test.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
         when(titles.getActive(12L)).thenReturn(title);
     }
@@ -65,5 +69,15 @@ class DigitalReadingProgressServiceTest {
         when(users.requireActiveMemberForUsername("reader")).thenThrow(new IllegalStateException());
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
         verifyNoInteractions(titles, progress);
+    } 
+    @Test
+    void rejectsProgressUntilRightsEvidenceAndStoredPdfExist() {
+        title.setStorageKey(null);
+        assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
+        title.setStorageKey("digital-titles/12/test.pdf");
+        title.setRightsEvidenceUrl(null);
+        assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 2));
+        verifyNoInteractions(progress);
     }
+
 }
