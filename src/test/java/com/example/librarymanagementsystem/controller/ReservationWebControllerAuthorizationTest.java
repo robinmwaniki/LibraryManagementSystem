@@ -8,6 +8,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.Mockito.*;
@@ -32,6 +34,7 @@ class ReservationWebControllerAuthorizationTest {
 
     @Test
     void administratorsAndLibrariansCanViewReservationQueue() throws Exception {
+        when(reservationService.getAllReservations(any(Pageable.class))).thenReturn(Page.empty());
         mockMvc.perform(get("/reservations").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("reservations/list"));
