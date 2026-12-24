@@ -82,6 +82,6 @@ class DigitalLibraryWebControllerTest {
     @Test
     void anonymousVisitorCannotOpenMemberDigitalLibrary() throws Exception {
         mockMvc.perform(get("/member/digital-library"))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(status().isUnauthorized());
     }
 }
