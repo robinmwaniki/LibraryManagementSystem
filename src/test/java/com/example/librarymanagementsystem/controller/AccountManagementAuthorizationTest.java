@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.controller;
 import com.example.librarymanagementsystem.config.SecurityConfig;
 import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.service.LibraryUserService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -32,6 +33,11 @@ class AccountManagementAuthorizationTest {
 
     @MockBean
     private LibraryUserService userService;
+
+    @BeforeEach
+    void clearStartupInteractions() {
+        clearInvocations(userService);
+    }
 
     @Test
     void onlyAdministratorsCanViewStaffAccounts() throws Exception {
