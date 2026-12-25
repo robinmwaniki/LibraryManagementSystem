@@ -19,9 +19,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -69,6 +72,9 @@ class DigitalLibraryWebControllerTest {
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
         title.setRightsEvidenceUrl("https://example.org/rights");
+        title.setStorageKey("digital-titles/12/test.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
         title.setActive(true);
         when(users.requireActiveMemberForUsername(anyString())).thenReturn(member);
         when(titles.getActive(12L)).thenReturn(title);
@@ -76,7 +82,30 @@ class DigitalLibraryWebControllerTest {
 
         mockMvc.perform(get("/member/digital-library/12/reader").accept(MediaType.TEXT_HTML))
                 .andExpect(status().isOk())
-                .andExpect(view().name("member/digital-reader"));
+                .andExpect(view().name("member/digital-reader"))
+                .andExpect(model().attribute("canRead", true));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void readerPageDoesNotEnablePdfWithoutStoredContent() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(13L);
+        title.setTitle("Not yet uploaded");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsEvidenceUrl("https://example.org/rights");
+        title.setActive(true);
+        when(titles.getActive(13L)).thenReturn(title);
+
+        mockMvc.perform(get("/member/digital-library/13/reader").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/digital-reader"))
+                .andExpect(model().attribute("canRead", false));
+
+        verify(progress, never()).getPage(anyString(), any(Long.class));
     }
 
     @Test

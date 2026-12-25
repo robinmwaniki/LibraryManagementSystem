@@ -38,11 +38,15 @@ public class DigitalReadingProgressService {
 
     private DigitalTitle requireEligibleTitle(Long titleId) {
         DigitalTitle title = titles.getActive(titleId);
-        // Licensed and library-owned titles require a loan/access policy before use.
-        if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK ||
-                (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN &&
-                 title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)) {
-            throw new IllegalStateException("Reading progress is unavailable for this title.");
+        // Reading progress is available only when a PDF can actually be streamed.
+        if (title.getFormat() != DigitalTitle.Format.PDF
+                || (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
+                    && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)
+                || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()
+                || title.getStorageKey() == null || title.getStorageKey().isBlank()
+                || !"application/pdf".equals(title.getStoredContentType())
+                || title.getStoredContentLength() == null || title.getStoredContentLength() <= 0) {
+            throw new IllegalStateException("Reading progress is unavailable until an authorized PDF is stored.");
         }
         return title;
     }

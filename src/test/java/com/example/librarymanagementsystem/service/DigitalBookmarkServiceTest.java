@@ -19,6 +19,10 @@ class DigitalBookmarkServiceTest {
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsEvidenceUrl("https://example.org/rights");
+        title.setStorageKey("digital-titles/4/test.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(2048L);
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
         when(titles.getActive(4L)).thenReturn(title);
         when(bookmarks.save(any())).thenAnswer(call -> call.getArgument(0));
@@ -51,4 +55,17 @@ class DigitalBookmarkServiceTest {
         assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
         verifyNoInteractions(bookmarks);
     }
+    @Test
+    void refusesBookmarksUntilRightsEvidenceAndStoredPdfExist() {
+        Member member = new Member(); member.setId(8L);
+        DigitalTitle title = new DigitalTitle();
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsEvidenceUrl("https://example.org/rights");
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(4L)).thenReturn(title);
+        assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
+        verifyNoInteractions(bookmarks);
+    }
+
 }

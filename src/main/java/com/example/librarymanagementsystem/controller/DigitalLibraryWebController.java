@@ -47,8 +47,15 @@ public class DigitalLibraryWebController {
                 && !title.getRightsEvidenceUrl().isBlank()
                 && (title.getRightsStatus() == DigitalTitle.RightsStatus.PUBLIC_DOMAIN
                     || title.getRightsStatus() == DigitalTitle.RightsStatus.OPEN_ACCESS);
-        boolean pdfAvailable = rightsAllowReading && title.getFormat() == DigitalTitle.Format.PDF;
-        boolean epubAvailable = rightsAllowReading && title.getFormat() == DigitalTitle.Format.EPUB;
+        boolean storedContentAvailable = title.getStorageKey() != null && !title.getStorageKey().isBlank()
+                && title.getStoredContentType() != null && title.getStoredContentLength() != null
+                && title.getStoredContentLength() > 0;
+        boolean pdfAvailable = rightsAllowReading && storedContentAvailable
+                && title.getFormat() == DigitalTitle.Format.PDF
+                && "application/pdf".equals(title.getStoredContentType());
+        boolean epubAvailable = rightsAllowReading && storedContentAvailable
+                && title.getFormat() == DigitalTitle.Format.EPUB
+                && "application/epub+zip".equals(title.getStoredContentType());
         model.addAttribute("member", member);
         model.addAttribute("title", title);
         model.addAttribute("canRead", pdfAvailable);
