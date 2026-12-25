@@ -680,6 +680,33 @@ class PostgreSqlLiquibaseIntegrationTest {
     }
 
     @Test
+    void concurrentReservationsByDifferentMembersCannotClaimTheLastCopyTwice() throws Exception {
+        Book book = createBook("Concurrent Last-Copy Reservation", 1, 1);
+        Member firstMember = createMember("concurrent.reservation.first");
+        Member secondMember = createMember("concurrent.reservation.second");
+
+        long successes = runTwoConcurrently(() -> {
+            // Each request is independent: both members may reserve, but only one
+            // may receive the single available copy immediately.
+            Long memberId = Thread.currentThread().getName().endsWith("1")
+                    ? firstMember.getId() : secondMember.getId();
+            reservationService.reserveBook(book.getId(), memberId);
+        });
+
+        List<BookReservation> reservations = reservationRepository
+                .findByBookIdOrderByCreatedAtAscIdAsc(book.getId());
+        assertThat(successes).isEqualTo(2);
+        assertThat(reservations).hasSize(2);
+        assertThat(reservations).filteredOn(reservation ->
+                reservation.getStatus() == BookReservation.ReservationStatus.READY)
+                .hasSize(1);
+        assertThat(reservations).filteredOn(reservation ->
+                reservation.getStatus() == BookReservation.ReservationStatus.WAITING)
+                .hasSize(1);
+        assertThat(bookRepository.findById(book.getId()).orElseThrow().getAvailableCopies()).isZero();
+    }
+
+    @Test
     void concurrentCollectionOfSameReadyReservationCreatesOnlyOneLoan() throws Exception {
         Book book = createBook("Concurrent Reservation Collection", 1, 1);
         Member member = createMember("concurrent.reservation.collection");
