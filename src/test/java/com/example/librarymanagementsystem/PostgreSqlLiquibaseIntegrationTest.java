@@ -685,10 +685,12 @@ class PostgreSqlLiquibaseIntegrationTest {
         Member firstMember = createMember("concurrent.reservation.first");
         Member secondMember = createMember("concurrent.reservation.second");
 
+        java.util.concurrent.atomic.AtomicInteger memberSequence =
+                new java.util.concurrent.atomic.AtomicInteger();
         long successes = runTwoConcurrently(() -> {
             // Each request is independent: both members may reserve, but only one
             // may receive the single available copy immediately.
-            Long memberId = Thread.currentThread().getName().endsWith("1")
+            Long memberId = memberSequence.getAndIncrement() == 0
                     ? firstMember.getId() : secondMember.getId();
             reservationService.reserveBook(book.getId(), memberId);
         });
