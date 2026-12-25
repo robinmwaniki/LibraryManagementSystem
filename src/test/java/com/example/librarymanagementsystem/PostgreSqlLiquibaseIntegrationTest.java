@@ -127,6 +127,8 @@ class PostgreSqlLiquibaseIntegrationTest {
 
     @Autowired
     private AcquisitionFundRepository acquisitionFundRepository;
+    @Autowired
+    private com.example.librarymanagementsystem.service.FineLedgerService fineLedgerService;
 
 
     @Test
@@ -726,6 +728,39 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(reloadedBook.getAvailableCopies()).isEqualTo(1);
         assertThat(reloadedFund.getSpentAmount()).isEqualByComparingTo("5.00");
         assertThat(reloadedFund.getCommittedAmount()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void concurrentFinePaymentsCannotExceedOutstandingBalance() throws Exception {
+        Book book = createBook("Concurrent Fine Payment", 1, 1);
+        Member member = createMember("concurrent.fine.payment");
+        BorrowingRecord loan = new BorrowingRecord();
+        loan.setBook(book);
+        loan.setMember(member);
+        loan.setBorrowDate(java.time.LocalDateTime.now().minusDays(20));
+        loan.setDueDate(java.time.LocalDateTime.now().minusDays(5));
+        loan.setReturnDate(java.time.LocalDateTime.now());
+        loan.setStatus(BorrowingRecord.BorrowStatus.RETURNED);
+        loan.setFine(100.00);
+        loan = borrowingRepository.saveAndFlush(loan);
+        Long loanId = loan.getId();
+
+        long successfulPayments = runTwoConcurrently(() -> {
+            try {
+                fineLedgerService.recordPayment(loanId, new java.math.BigDecimal("60.00"),
+                        null, "integration-admin");
+            } catch (IllegalArgumentException expectedOverpayment) {
+                throw new IllegalStateException("Another payment consumed the remaining balance.",
+                        expectedOverpayment);
+            }
+        });
+
+        java.math.BigDecimal paid = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(SUM(amount), 0) FROM fine_payments WHERE borrowing_id = ?",
+                java.math.BigDecimal.class, loanId);
+        assertThat(successfulPayments).isEqualTo(1);
+        assertThat(paid).isEqualByComparingTo("60.00");
+        assertThat(fineLedgerService.outstandingForLoan(loanId)).isEqualByComparingTo("40.00");
     }
 
     private Book createBook(String title, int totalCopies, int availableCopies) {
