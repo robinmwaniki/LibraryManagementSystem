@@ -34,6 +34,24 @@ class DigitalBookmarkServiceTest {
     }
 
     @Test
+    void rejectsEpubFromPdfPageBookmarkEndpointsUntilEpubLocationsAreSupported() {
+        Member member = new Member(); member.setId(8L);
+        DigitalTitle title = new DigitalTitle();
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsEvidenceUrl("https://example.org/epub-rights");
+        title.setStorageKey("digital-titles/4/test.epub");
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(4096L);
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(4L)).thenReturn(title);
+
+        assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
+        assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
+        verifyNoInteractions(bookmarks);
+    }
+
+    @Test
     void refusesDeletingAnotherMembersBookmark() {
         Member member = new Member(); member.setId(8L);
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);

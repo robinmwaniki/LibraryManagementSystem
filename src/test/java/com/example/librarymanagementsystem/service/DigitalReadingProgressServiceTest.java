@@ -65,6 +65,20 @@ class DigitalReadingProgressServiceTest {
     }
 
     @Test
+    void rejectsEpubFromPdfPageProgressEndpointsUntilEpubLocationsAreSupported() {
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsEvidenceUrl("https://example.org/epub-rights");
+        title.setStorageKey("digital-titles/12/test.epub");
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(4096L);
+
+        assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
+        assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 2));
+        verifyNoInteractions(progress);
+    }
+
+    @Test
     void rejectsUnavailableMember() {
         when(users.requireActiveMemberForUsername("reader")).thenThrow(new IllegalStateException());
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
