@@ -11,6 +11,7 @@ import java.util.List;
 
 @Service @RequiredArgsConstructor @Transactional
 public class DigitalBookmarkService {
+    private static final int MAX_PAGE_NUMBER = 100000;
     private final LibraryUserService users;
     private final DigitalTitleService titles;
     private final DigitalBookmarkRepository bookmarks;
@@ -23,7 +24,7 @@ public class DigitalBookmarkService {
     }
 
     public DigitalBookmark create(String username, Long titleId, int page, String label) {
-        if (page < 1) throw new IllegalArgumentException("Page number must be positive.");
+        if (page < 1 || page > MAX_PAGE_NUMBER) throw new IllegalArgumentException("Page number must be between 1 and 100000.");
         if (label != null && label.trim().length() > 120) throw new IllegalArgumentException("Bookmark label cannot exceed 120 characters.");
         Member member = users.requireActiveMemberForUsername(username);
         DigitalTitle title = requireEligibleTitle(titleId);
