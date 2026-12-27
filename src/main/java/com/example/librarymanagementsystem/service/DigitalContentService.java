@@ -10,12 +10,18 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-import java.io.ByteArrayInputStream;
 
 @Service
 @lombok.extern.slf4j.Slf4j
@@ -23,6 +29,11 @@ import java.io.ByteArrayInputStream;
 @Transactional
 public class DigitalContentService {
     private static final long MAX_BYTES = 25L * 1024 * 1024;
+    private static final long MAX_EPUB_ENTRY_BYTES = 25L * 1024 * 1024;
+    private static final long MAX_EPUB_UNCOMPRESSED_BYTES = 100L * 1024 * 1024;
+    private static final int MAX_EPUB_ENTRIES = 2_000;
+    private static final int MAX_EPUB_METADATA_BYTES = 1024 * 1024;
+    private static final Pattern ROOTFILE_PATH = Pattern.compile("full-path\\s*=\\s*[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
     private final DigitalTitleRepository titles;
     private final ObjectProvider<DigitalContentStorage> storageProvider;
     private final AuditService audit;
@@ -86,23 +97,14 @@ public class DigitalContentService {
                                                   DigitalContentStorage storage) {
         if (previousKey == null || previousKey.isBlank() || previousKey.equals(replacementKey)) return;
         Runnable cleanup = () -> {
-            try {
-                storage.delete(previousKey);
-            } catch (RuntimeException ex) {
-                // The replacement is already committed; avoid failing the successful upload.
-                log.warn("Unable to remove superseded digital content after replacement.");
-            }
+            try { storage.delete(previousKey); }
+            catch (RuntimeException ex) { log.warn("Unable to remove superseded digital content after replacement."); }
         };
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    cleanup.run();
-                }
+                @Override public void afterCommit() { cleanup.run(); }
             });
-        } else {
-            cleanup.run();
-        }
+        } else cleanup.run();
     }
 
     private DigitalTitle activeTitle(Long id) {
@@ -129,20 +131,84 @@ public class DigitalContentService {
             return "application/pdf";
         }
         if (format == DigitalTitle.Format.EPUB) {
-            try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
-                ZipEntry first = zip.getNextEntry();
-                if (first == null || !"mimetype".equals(first.getName())
-                        || first.getMethod() != ZipEntry.STORED || first.getSize() != 20
-                        || !"application/epub+zip".equals(new String(zip.readNBytes(32),
-                                java.nio.charset.StandardCharsets.US_ASCII))) {
-                    throw new IllegalArgumentException("The uploaded archive is not a valid EPUB file.");
-                }
-                return "application/epub+zip";
-            } catch (IOException ex) {
-                throw new IllegalArgumentException("The uploaded archive is not a valid EPUB file.", ex);
-            }
+            validateEpub(bytes);
+            return "application/epub+zip";
         }
         throw new IllegalArgumentException("Only PDF and EPUB content can be uploaded.");
+    }
+
+    private void validateEpub(byte[] bytes) {
+        Set<String> entryNames = new HashSet<>();
+        long totalUncompressed = 0;
+        int entryCount = 0;
+        String containerXml = null;
+        Set<String> packageDocuments = new HashSet<>();
+
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                entryCount++;
+                if (entryCount > MAX_EPUB_ENTRIES) throw invalidEpub();
+                String name = entry.getName();
+                validateEpubEntryName(name);
+                if (!entryNames.add(name)) throw invalidEpub();
+                if (entryCount == 1 && (!"mimetype".equals(name)
+                        || entry.getMethod() != ZipEntry.STORED || entry.getSize() != 20)) throw invalidEpub();
+                if (entry.isDirectory()) {
+                    zip.closeEntry();
+                    continue;
+                }
+
+                boolean capture = entryCount == 1 || "META-INF/container.xml".equals(name) || name.endsWith(".opf");
+                ByteArrayOutputStream captured = capture ? new ByteArrayOutputStream() : null;
+                long entryBytes = 0;
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = zip.read(buffer)) != -1) {
+                    entryBytes += read;
+                    totalUncompressed += read;
+                    if (entryBytes > MAX_EPUB_ENTRY_BYTES || totalUncompressed > MAX_EPUB_UNCOMPRESSED_BYTES) {
+                        throw invalidEpub();
+                    }
+                    if (captured != null) {
+                        if (captured.size() + read > MAX_EPUB_METADATA_BYTES) throw invalidEpub();
+                        captured.write(buffer, 0, read);
+                    }
+                }
+                if (entryCount == 1 && !"application/epub+zip".equals(captured.toString(StandardCharsets.US_ASCII))) {
+                    throw invalidEpub();
+                }
+                if ("META-INF/container.xml".equals(name)) containerXml = captured.toString(StandardCharsets.UTF_8);
+                if (name.endsWith(".opf")) {
+                    String candidate = captured.toString(StandardCharsets.UTF_8);
+                    if (candidate.contains("<package")) packageDocuments.add(name);
+                }
+                zip.closeEntry();
+            }
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("The uploaded archive is not a valid EPUB file.", ex);
+        }
+
+        if (entryCount < 3 || containerXml == null || packageDocuments.isEmpty() || !containerXml.contains("<rootfile")) {
+            throw invalidEpub();
+        }
+        Matcher matcher = ROOTFILE_PATH.matcher(containerXml);
+        if (!matcher.find()) throw invalidEpub();
+        String referencedPackage = matcher.group(1);
+        validateEpubEntryName(referencedPackage);
+        if (!packageDocuments.contains(referencedPackage)) throw invalidEpub();
+    }
+
+    private void validateEpubEntryName(String name) {
+        if (name == null || name.isBlank() || name.startsWith("/") || name.startsWith("\\")
+                || name.contains("\\") || name.matches("^[A-Za-z]:.*")) throw invalidEpub();
+        for (String segment : name.split("/")) {
+            if ("..".equals(segment) || ".".equals(segment)) throw invalidEpub();
+        }
+    }
+
+    private IllegalArgumentException invalidEpub() {
+        return new IllegalArgumentException("The uploaded archive is not a valid or safely bounded EPUB file.");
     }
 
     private DigitalContentStorage requireStorage() {

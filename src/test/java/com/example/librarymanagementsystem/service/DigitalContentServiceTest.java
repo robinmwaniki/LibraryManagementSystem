@@ -13,7 +13,12 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -35,7 +40,7 @@ class DigitalContentServiceTest {
         DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
         when(titles.findById(12L)).thenReturn(Optional.of(title));
         when(storageProvider.getIfAvailable()).thenReturn(storage);
-        byte[] pdf = "%PDF-1.7 sample".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        byte[] pdf = "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII);
         MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf", pdf);
 
         service().upload(12L, file);
@@ -52,18 +57,67 @@ class DigitalContentServiceTest {
     }
 
     @Test
+    void acceptsWellFormedEpubWithRequiredContainerAndPackageDocument() throws Exception {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.EPUB);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        byte[] epub = validEpub();
+        MockMultipartFile file = new MockMultipartFile("file", "book.epub", "application/epub+zip", epub);
+
+        service().upload(12L, file);
+
+        assertTrue(title.getStorageKey().endsWith(".epub"));
+        assertEquals("application/epub+zip", title.getStoredContentType());
+        assertEquals((long) epub.length, title.getStoredContentLength());
+        verify(storage).put(eq(title.getStorageKey()), aryEq(epub), eq("application/epub+zip"));
+        verify(titles).save(title);
+    }
+
+    @Test
+    void rejectsEpubMissingContainerBeforeAccessingPrivateStorage() throws Exception {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.EPUB);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        byte[] epub = zipWithEntries(new String[][] {
+                {"mimetype", "application/epub+zip"},
+                {"OPS/content.opf", "<package/>"}
+        });
+        MockMultipartFile file = new MockMultipartFile("file", "broken.epub", "application/epub+zip", epub);
+
+        assertThrows(IllegalArgumentException.class, () -> service().upload(12L, file));
+
+        verifyNoInteractions(storageProvider, storage);
+        verify(titles, never()).save(any());
+    }
+
+    @Test
+    void rejectsEpubEntriesThatEscapeTheirArchiveDirectory() throws Exception {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.EPUB);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        byte[] epub = zipWithEntries(new String[][] {
+                {"mimetype", "application/epub+zip"},
+                {"META-INF/container.xml", "<container><rootfile full-path=\"../outside.opf\"/></container>"},
+                {"../outside.opf", "<package/>"}
+        });
+        MockMultipartFile file = new MockMultipartFile("file", "unsafe.epub", "application/epub+zip", epub);
+
+        assertThrows(IllegalArgumentException.class, () -> service().upload(12L, file));
+
+        verifyNoInteractions(storageProvider, storage);
+        verify(titles, never()).save(any());
+    }
+
+    @Test
     void removesSupersededPrivateObjectAfterSuccessfulContentReplacement() {
         DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
         title.setStorageKey("digital-titles/12/previous.pdf");
         when(titles.findById(12L)).thenReturn(Optional.of(title));
         when(storageProvider.getIfAvailable()).thenReturn(storage);
-        byte[] pdf = "%PDF-1.7 replacement".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        byte[] pdf = "%PDF-1.7 replacement".getBytes(StandardCharsets.US_ASCII);
         MockMultipartFile file = new MockMultipartFile("file", "replacement.pdf", "application/pdf", pdf);
 
         TransactionSynchronizationManager.initSynchronization();
         try {
             service().upload(12L, file);
-
             assertNotEquals("digital-titles/12/previous.pdf", title.getStorageKey());
             verify(storage, never()).delete("digital-titles/12/previous.pdf");
             verify(storage).put(eq(title.getStorageKey()), aryEq(pdf), eq("application/pdf"));
@@ -80,7 +134,7 @@ class DigitalContentServiceTest {
         when(titles.findById(12L)).thenReturn(Optional.of(
                 title(DigitalTitle.RightsStatus.LIBRARY_LICENSED, DigitalTitle.Format.PDF)));
         MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf",
-                "%PDF-1.7 sample".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII));
 
         assertThrows(IllegalStateException.class, () -> service().upload(12L, file));
 
@@ -93,7 +147,7 @@ class DigitalContentServiceTest {
         when(titles.findById(12L)).thenReturn(Optional.of(
                 title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF)));
         MockMultipartFile file = new MockMultipartFile("file", "fake.pdf", "application/pdf",
-                "not a pdf".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                "not a pdf".getBytes(StandardCharsets.UTF_8));
 
         assertThrows(IllegalArgumentException.class, () -> service().upload(12L, file));
 
@@ -107,7 +161,7 @@ class DigitalContentServiceTest {
                 title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF)));
         when(storageProvider.getIfAvailable()).thenReturn(null);
         MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf",
-                "%PDF-1.7 sample".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII));
 
         assertThrows(IllegalStateException.class, () -> service().upload(12L, file));
 
@@ -124,13 +178,13 @@ class DigitalContentServiceTest {
         when(titles.findById(12L)).thenReturn(Optional.of(title));
         when(storageProvider.getIfAvailable()).thenReturn(storage);
         when(storage.open("digital-titles/12/content.pdf"))
-                .thenReturn(new ByteArrayInputStream("PDF data".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                .thenReturn(new ByteArrayInputStream("PDF data".getBytes(StandardCharsets.UTF_8)));
 
         DigitalContentService.Content result = service().openForMember(12L);
 
         assertEquals("application/pdf", result.responseType());
         assertEquals(8L, result.contentLength());
-        assertEquals("PDF data", new String(result.stream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("PDF data", new String(result.stream().readAllBytes(), StandardCharsets.UTF_8));
         verify(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
                 isNull(), contains("format=PDF"));
     }
@@ -162,6 +216,37 @@ class DigitalContentServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service().openForMember(12L));
 
         verifyNoInteractions(storageProvider, storage);
+    }
+
+    private byte[] validEpub() throws Exception {
+        return zipWithEntries(new String[][] {
+                {"mimetype", "application/epub+zip"},
+                {"META-INF/container.xml", "<?xml version=\"1.0\"?><container><rootfiles><rootfile full-path=\"OPS/content.opf\"/></rootfiles></container>"},
+                {"OPS/content.opf", "<?xml version=\"1.0\"?><package version=\"3.0\"></package>"},
+                {"OPS/chapter.xhtml", "<html><body>Chapter</body></html>"}
+        });
+    }
+
+    private byte[] zipWithEntries(String[][] entries) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(output)) {
+            for (int index = 0; index < entries.length; index++) {
+                byte[] data = entries[index][1].getBytes(StandardCharsets.UTF_8);
+                ZipEntry entry = new ZipEntry(entries[index][0]);
+                if (index == 0) {
+                    CRC32 crc = new CRC32();
+                    crc.update(data);
+                    entry.setMethod(ZipEntry.STORED);
+                    entry.setSize(data.length);
+                    entry.setCompressedSize(data.length);
+                    entry.setCrc(crc.getValue());
+                }
+                zip.putNextEntry(entry);
+                zip.write(data);
+                zip.closeEntry();
+            }
+        }
+        return output.toByteArray();
     }
 
     private DigitalTitle title(DigitalTitle.RightsStatus rights, DigitalTitle.Format format) {
