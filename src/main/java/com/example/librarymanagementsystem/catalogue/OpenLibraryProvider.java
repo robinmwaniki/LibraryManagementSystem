@@ -23,14 +23,14 @@ public final class OpenLibraryProvider implements ExternalBookProvider {
             String title = ExternalBookValues.text(doc.get("title"), 300);
             if (title.isBlank()) continue;
             String key = ExternalBookValues.text(doc.get("key"), 120);
-            String coverId = ExternalBookValues.text(doc.get("cover_i"), 20);
+            String coverId = doc.get("cover_i") instanceof Number number ? number.toString() : "";
             String cover = coverId.matches("\\d{1,12}") ? "https://covers.openlibrary.org/b/id/" + coverId + "-M.jpg" : "";
             String workLink = key.matches("/works/OL[0-9]+W") ? "https://openlibrary.org" + key : "";
             results.add(new ExternalBook(id(), key, title,
                     ExternalBookValues.strings(doc.get("author_name"), 10, 200),
                     ExternalBookValues.strings(doc.get("isbn"), 10, 32), "",
                     cover, ExternalBookValues.year(doc.get("first_publish_year")),
-                    ExternalBook.Access.BORROWING_REQUIRED, "", workLink));
+                    ExternalBook.Access.METADATA_ONLY, "", workLink));
         }
         return List.copyOf(results);
     }
