@@ -6,6 +6,8 @@ import com.example.librarymanagementsystem.service.DigitalReadingProgressService
 import com.example.librarymanagementsystem.service.DigitalTitleService;
 import com.example.librarymanagementsystem.service.LibraryUserService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -201,6 +203,60 @@ class DigitalLibraryWebControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("epubAvailable", false))
                 .andExpect(model().attribute("canRead", false));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DigitalTitle.RightsStatus.class, names = {
+            "LIBRARY_LICENSED", "LIBRARY_OWNED", "LINK_ONLY"
+    })
+    @WithMockUser(roles = "MEMBER")
+    void readerNeverEnablesFullTextForRightsThatNeedAdditionalEntitlements(
+            DigitalTitle.RightsStatus rightsStatus) throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(21L);
+        title.setTitle("Restricted title");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(rightsStatus);
+        title.setRightsEvidenceUrl("https://example.org/licence");
+        title.setStorageKey("digital-titles/21/restricted.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        when(titles.getActive(21L)).thenReturn(title);
+
+        mockMvc.perform(get("/member/digital-library/21/reader").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/digital-reader"))
+                .andExpect(model().attribute("canRead", false))
+                .andExpect(model().attribute("epubAvailable", false));
+
+        verify(progress, never()).getPage(anyString(), any(Long.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void readerRequiresRightsEvidenceEvenForOpenAccessPdf() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(22L);
+        title.setTitle("Open access without evidence");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsEvidenceUrl(" ");
+        title.setStorageKey("digital-titles/22/unverified.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        when(titles.getActive(22L)).thenReturn(title);
+
+        mockMvc.perform(get("/member/digital-library/22/reader").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("canRead", false));
+
+        verify(progress, never()).getPage(anyString(), any(Long.class));
     }
 
     @Test
