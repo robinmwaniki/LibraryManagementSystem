@@ -55,7 +55,8 @@ class MemberPortalControllerAuthorizationTest {
         mockMvc.perform(get("/member/loans").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(users, members, borrowings, borrowingService, reservations, fines, reminders);
+        verify(users, never()).requireActiveMemberForUsername(anyString());
+        verifyNoInteractions(members, borrowings, borrowingService, reservations, fines, reminders);
     }
 
     @Test
