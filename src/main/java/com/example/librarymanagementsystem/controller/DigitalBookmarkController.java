@@ -30,6 +30,6 @@ public class DigitalBookmarkController {
     }
     @DeleteMapping("/{bookmarkId}")
     public void delete(@PathVariable Long titleId, @PathVariable Long bookmarkId, Authentication auth) {
-        service.delete(auth.getName(), bookmarkId);
+        service.delete(auth.getName(), titleId, bookmarkId);
     }
 }

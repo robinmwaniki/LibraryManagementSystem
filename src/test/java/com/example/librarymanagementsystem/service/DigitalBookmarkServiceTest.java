@@ -16,13 +16,7 @@ class DigitalBookmarkServiceTest {
     @Test
     void createsBookmarkForAuthenticatedMemberOnly() {
         Member member = new Member(); member.setId(8L);
-        DigitalTitle title = new DigitalTitle();
-        title.setFormat(DigitalTitle.Format.PDF);
-        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
-        title.setRightsEvidenceUrl("https://example.org/rights");
-        title.setStorageKey("digital-titles/4/test.pdf");
-        title.setStoredContentType("application/pdf");
-        title.setStoredContentLength(2048L);
+        DigitalTitle title = eligiblePdf();
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
         when(titles.getActive(4L)).thenReturn(title);
         when(bookmarks.save(any())).thenAnswer(call -> call.getArgument(0));
@@ -55,8 +49,22 @@ class DigitalBookmarkServiceTest {
     void refusesDeletingAnotherMembersBookmark() {
         Member member = new Member(); member.setId(8L);
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
-        when(bookmarks.findByIdAndMemberId(44L, 8L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> service.delete("reader", 44L));
+        when(titles.getActive(4L)).thenReturn(eligiblePdf());
+        when(bookmarks.findByIdAndMemberIdAndDigitalTitleId(44L, 8L, 4L)).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> service.delete("reader", 4L, 44L));
+        verify(bookmarks, never()).delete(any(DigitalBookmark.class));
+    }
+
+    @Test
+    void refusesDeletingOwnBookmarkThroughAnotherTitlesNestedUrl() {
+        Member member = new Member(); member.setId(8L);
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(5L)).thenReturn(eligiblePdf());
+        when(bookmarks.findByIdAndMemberIdAndDigitalTitleId(44L, 8L, 5L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> service.delete("reader", 5L, 44L));
+
+        verify(bookmarks).findByIdAndMemberIdAndDigitalTitleId(44L, 8L, 5L);
         verify(bookmarks, never()).delete(any(DigitalBookmark.class));
     }
 
@@ -73,6 +81,7 @@ class DigitalBookmarkServiceTest {
         assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
         verifyNoInteractions(bookmarks);
     }
+
     @Test
     void refusesBookmarksUntilRightsEvidenceAndStoredPdfExist() {
         Member member = new Member(); member.setId(8L);
@@ -86,4 +95,14 @@ class DigitalBookmarkServiceTest {
         verifyNoInteractions(bookmarks);
     }
 
+    private DigitalTitle eligiblePdf() {
+        DigitalTitle title = new DigitalTitle();
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsEvidenceUrl("https://example.org/rights");
+        title.setStorageKey("digital-titles/4/test.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(2048L);
+        return title;
+    }
 }

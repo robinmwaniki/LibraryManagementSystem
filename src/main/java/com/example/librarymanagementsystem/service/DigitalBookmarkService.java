@@ -35,9 +35,11 @@ public class DigitalBookmarkService {
         return bookmarks.save(bookmark);
     }
 
-    public void delete(String username, Long bookmarkId) {
+    public void delete(String username, Long titleId, Long bookmarkId) {
         Member member = users.requireActiveMemberForUsername(username);
-        DigitalBookmark bookmark = bookmarks.findByIdAndMemberId(bookmarkId, member.getId())
+        requireEligibleTitle(titleId);
+        DigitalBookmark bookmark = bookmarks.findByIdAndMemberIdAndDigitalTitleId(
+                        bookmarkId, member.getId(), titleId)
                 .orElseThrow(() -> new IllegalArgumentException("Bookmark was not found."));
         bookmarks.delete(bookmark);
     }
