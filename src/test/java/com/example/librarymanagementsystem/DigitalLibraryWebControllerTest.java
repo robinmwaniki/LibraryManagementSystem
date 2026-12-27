@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -126,6 +127,30 @@ class DigitalLibraryWebControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("member/digital-reader"))
                 .andExpect(model().attribute("canRead", true));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void readerRestoresTheSavedPdfPageInTheEmbeddedViewer() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(23L);
+        title.setTitle("Saved-page test title");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsEvidenceUrl("https://example.org/rights");
+        title.setStorageKey("digital-titles/23/test.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        when(titles.getActive(23L)).thenReturn(title);
+        when(progress.getPage(anyString(), eq(23L))).thenReturn(8);
+
+        mockMvc.perform(get("/member/digital-library/23/reader").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("savedPage", 8))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("#page=8")));
     }
 
     @Test
