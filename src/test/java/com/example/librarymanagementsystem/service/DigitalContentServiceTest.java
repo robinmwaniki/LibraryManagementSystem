@@ -190,6 +190,20 @@ class DigitalContentServiceTest {
     }
 
     @Test
+    void refusesRawEpubStreamingUntilTheProtectedEpubReaderIsAvailable() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.EPUB);
+        title.setStorageKey("digital-titles/12/content.epub");
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(2048L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+
+        assertThrows(IllegalStateException.class, () -> service().openForMember(12L));
+
+        verifyNoInteractions(storageProvider, storage);
+        verifyNoInteractions(audit);
+    }
+
+    @Test
     void doesNotOpenPrivateContentWhenAccessAuditCannotBePersisted() {
         DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
         title.setStorageKey("digital-titles/12/content.pdf");
