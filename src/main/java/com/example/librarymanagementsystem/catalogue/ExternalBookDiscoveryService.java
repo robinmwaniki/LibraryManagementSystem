@@ -36,7 +36,7 @@ public class ExternalBookDiscoveryService {
                 continue;
             }
             for (ExternalBook book : result.books()) {
-                if (book == null || book.title().isBlank()) continue;
+                if (book == null || book.title() == null || book.title().isBlank()) continue;
                 unique.putIfAbsent(deduplicationKey(book), book);
             }
         }
