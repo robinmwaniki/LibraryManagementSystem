@@ -8,6 +8,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.TestPropertySource;
 
 import java.util.List;
 
@@ -20,6 +21,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ExternalBookDiscoveryController.class)
 @Import(SecurityConfig.class)
+@TestPropertySource(properties = {
+        "library.security.admin.username=test-admin",
+        "library.security.admin.password=test-password"
+})
 class ExternalBookDiscoveryControllerAuthorizationTest {
 
     @Autowired
