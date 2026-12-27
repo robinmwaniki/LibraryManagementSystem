@@ -93,6 +93,12 @@ public class DigitalContentService {
                 || title.getStoredContentLength() == null) {
             throw new IllegalStateException("Digital content is not available for this title.");
         }
+        // The current protected streaming endpoint is the PDF reader transport.
+        // Do not let EPUB files fall back to a raw inline/download response while
+        // the dedicated, sandboxed EPUB reader is not available.
+        if (title.getFormat() != DigitalTitle.Format.PDF) {
+            throw new IllegalStateException("EPUB content is not available through the current reader.");
+        }
         audit.record("DIGITAL_CONTENT_ACCESSED", "DIGITAL_TITLE", titleId, null,
                 "format=" + title.getFormat() + ",rights=" + title.getRightsStatus());
         InputStream stream = requireStorage().open(title.getStorageKey());
