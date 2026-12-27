@@ -65,7 +65,7 @@ public class DigitalContentService {
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Content openForMember(Long titleId) {
         DigitalTitle title = activeTitle(titleId);
         requireDistributableRights(title);
@@ -74,6 +74,8 @@ public class DigitalContentService {
                 || title.getStoredContentLength() == null) {
             throw new IllegalStateException("Digital content is not available for this title.");
         }
+        audit.record("DIGITAL_CONTENT_ACCESSED", "DIGITAL_TITLE", titleId, null,
+                "format=" + title.getFormat() + ",rights=" + title.getRightsStatus());
         InputStream stream = requireStorage().open(title.getStorageKey());
         return new Content(stream, title.getStoredContentType(), title.getStoredContentLength(),
                 title.getFormat() == DigitalTitle.Format.PDF ? "application/pdf" : "application/epub+zip",

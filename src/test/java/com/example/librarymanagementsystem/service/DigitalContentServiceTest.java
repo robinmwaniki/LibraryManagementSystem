@@ -131,6 +131,8 @@ class DigitalContentServiceTest {
         assertEquals("application/pdf", result.responseType());
         assertEquals(8L, result.contentLength());
         assertEquals("PDF data", new String(result.stream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        verify(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
+                isNull(), contains("format=PDF"));
     }
 
     @Test
