@@ -46,9 +46,11 @@ final class GoogleBooksIsbnProvider implements IsbnMetadataProvider {
         try {
             URI uri = URI.create(link);
             String host = uri.getHost();
-            if ("https".equalsIgnoreCase(uri.getScheme())
-                    && host != null && (host.equalsIgnoreCase("books.google.com")
-                    || host.equalsIgnoreCase("www.google.com"))) {
+            boolean trustedHost = host != null && (host.equalsIgnoreCase("books.google.com")
+                    || host.equalsIgnoreCase("www.google.com"));
+            boolean trustedPath = uri.getPath() != null && (uri.getPath().equals("/books") || uri.getPath().startsWith("/books/"));
+            if ("https".equalsIgnoreCase(uri.getScheme()) && trustedHost && trustedPath
+                    && uri.getUserInfo() == null && (uri.getPort() == -1 || uri.getPort() == 443)) {
                 return uri.toASCIIString();
             }
         } catch (IllegalArgumentException ignored) {
