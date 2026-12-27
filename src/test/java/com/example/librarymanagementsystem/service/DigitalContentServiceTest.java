@@ -9,6 +9,8 @@ import static org.mockito.AdditionalMatchers.aryEq;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.ByteArrayInputStream;
 import java.util.Optional;
@@ -58,11 +60,19 @@ class DigitalContentServiceTest {
         byte[] pdf = "%PDF-1.7 replacement".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
         MockMultipartFile file = new MockMultipartFile("file", "replacement.pdf", "application/pdf", pdf);
 
-        service().upload(12L, file);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service().upload(12L, file);
 
-        assertNotEquals("digital-titles/12/previous.pdf", title.getStorageKey());
-        verify(storage).delete("digital-titles/12/previous.pdf");
-        verify(storage).put(eq(title.getStorageKey()), aryEq(pdf), eq("application/pdf"));
+            assertNotEquals("digital-titles/12/previous.pdf", title.getStorageKey());
+            verify(storage, never()).delete("digital-titles/12/previous.pdf");
+            verify(storage).put(eq(title.getStorageKey()), aryEq(pdf), eq("application/pdf"));
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit);
+            verify(storage).delete("digital-titles/12/previous.pdf");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test
