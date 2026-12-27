@@ -173,8 +173,9 @@ public class OverdueReminderService {
                 + notification.getMessage() + "\n\nThank you,\nLibrary Management";
     }
     private String error(RuntimeException ex) {
-        String detail = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
-        return detail.substring(0, Math.min(detail.length(), 1000));
+        // Provider exception messages can contain recipient data, response bodies, URLs, or credentials.
+        // Persist only the exception type; keep the detailed payload out of logs and notification rows.
+        return ex.getClass().getSimpleName() + ": provider delivery failed.";
     }
 
     @Transactional(readOnly = true)

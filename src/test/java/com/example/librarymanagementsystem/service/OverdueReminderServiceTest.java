@@ -112,14 +112,16 @@ class OverdueReminderServiceTest {
         });
         when(notificationRepository.findEmailRetries(anyCollection(), any(), eq(5), any(PageRequest.class)))
                 .thenAnswer(invocation -> saved.get() == null ? List.of() : List.of(saved.get()));
-        doThrow(new IllegalStateException("SMTP connection refused"))
+        doThrow(new IllegalStateException("SMTP failed for reader@example.org; Authorization: Bearer secret-token"))
                 .when(emailProvider).send(any(), anyString(), anyString());
 
         service.scheduleDueReminders();
 
         assertEquals(LibraryNotification.EmailStatus.FAILED, saved.get().getEmailStatus());
         assertEquals(1, saved.get().getAttemptCount());
-        assertTrue(saved.get().getLastError().contains("SMTP connection refused"));
+        assertEquals("IllegalStateException: provider delivery failed.", saved.get().getLastError());
+        assertFalse(saved.get().getLastError().contains("reader@example.org"));
+        assertFalse(saved.get().getLastError().contains("secret-token"));
     }
 
     @Test
@@ -164,14 +166,16 @@ class OverdueReminderServiceTest {
         });
         when(notificationRepository.findSmsRetries(anyCollection(), any(), eq(5), any(PageRequest.class)))
                 .thenAnswer(invocation -> saved.get() == null ? List.of() : List.of(saved.get()));
-        doThrow(new IllegalStateException("SMS gateway unavailable"))
+        doThrow(new IllegalStateException("SMS gateway failed for +254700000000; api_key=secret-token"))
                 .when(smsProvider).send(any(), anyString(), anyString());
 
         service.scheduleDueReminders();
 
         assertEquals(LibraryNotification.SmsStatus.FAILED, saved.get().getSmsStatus());
         assertEquals(1, saved.get().getSmsAttemptCount());
-        assertTrue(saved.get().getSmsLastError().contains("SMS gateway unavailable"));
+        assertEquals("IllegalStateException: provider delivery failed.", saved.get().getSmsLastError());
+        assertFalse(saved.get().getSmsLastError().contains("+254700000000"));
+        assertFalse(saved.get().getSmsLastError().contains("secret-token"));
         assertTrue(saved.get().isInAppVisible());
     }
 
