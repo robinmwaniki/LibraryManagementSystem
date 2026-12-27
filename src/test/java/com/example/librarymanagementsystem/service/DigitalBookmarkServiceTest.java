@@ -77,6 +77,7 @@ class DigitalBookmarkServiceTest {
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
         when(titles.getActive(4L)).thenReturn(title);
         assertThrows(IllegalArgumentException.class, () -> service.create("reader", 4L, 0, null));
+        assertThrows(IllegalArgumentException.class, () -> service.create("reader", 4L, 100001, null));
         assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
         assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
         verifyNoInteractions(bookmarks);

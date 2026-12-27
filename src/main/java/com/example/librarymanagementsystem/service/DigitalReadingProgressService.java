@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class DigitalReadingProgressService {
+    private static final int MAX_PAGE_NUMBER = 100000;
     private final LibraryUserService users;
     private final DigitalTitleService titles;
     private final DigitalReadingProgressRepository progress;
@@ -25,7 +26,7 @@ public class DigitalReadingProgressService {
     }
 
     public int savePage(String username, Long titleId, int page) {
-        if (page < 1) throw new IllegalArgumentException("Page number must be positive.");
+        if (page < 1 || page > MAX_PAGE_NUMBER) throw new IllegalArgumentException("Page number must be between 1 and 100000.");
         Member member = users.requireActiveMemberForUsername(username);
         DigitalTitle title = requireEligibleTitle(titleId);
         DigitalReadingProgress entry = progress.findByMemberIdAndDigitalTitleId(member.getId(), titleId)

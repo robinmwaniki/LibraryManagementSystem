@@ -58,6 +58,7 @@ class DigitalReadingProgressServiceTest {
     @Test
     void rejectsInvalidPagesAndRestrictedTitles() {
         assertThrows(IllegalArgumentException.class, () -> service.savePage("reader", 12L, 0));
+        assertThrows(IllegalArgumentException.class, () -> service.savePage("reader", 12L, 100001));
         title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
         assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 2));

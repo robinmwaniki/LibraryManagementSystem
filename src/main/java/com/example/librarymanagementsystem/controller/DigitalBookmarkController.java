@@ -4,6 +4,7 @@ import com.example.librarymanagementsystem.model.DigitalBookmark;
 import com.example.librarymanagementsystem.service.DigitalBookmarkService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,7 +17,7 @@ import java.util.List;
 @PreAuthorize("hasRole('MEMBER')") @RequiredArgsConstructor
 public class DigitalBookmarkController {
     private final DigitalBookmarkService service;
-    public record BookmarkRequest(@Min(1) int pageNumber, @Size(max=120) String label) {}
+    public record BookmarkRequest(@Min(1) @Max(100000) int pageNumber, @Size(max=120) String label) {}
     public record BookmarkResponse(Long id, int pageNumber, String label, LocalDateTime createdAt) {
         static BookmarkResponse from(DigitalBookmark b) { return new BookmarkResponse(b.getId(), b.getPageNumber(), b.getLabel(), b.getCreatedAt()); }
     }
