@@ -142,7 +142,7 @@ public class DigitalContentService {
         long totalUncompressed = 0;
         int entryCount = 0;
         String containerXml = null;
-        String packageDocument = null;
+        Set<String> packageDocuments = new HashSet<>();
 
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             ZipEntry entry;
@@ -181,7 +181,7 @@ public class DigitalContentService {
                 if ("META-INF/container.xml".equals(name)) containerXml = captured.toString(StandardCharsets.UTF_8);
                 if (name.endsWith(".opf")) {
                     String candidate = captured.toString(StandardCharsets.UTF_8);
-                    if (candidate.contains("<package")) packageDocument = name;
+                    if (candidate.contains("<package")) packageDocuments.add(name);
                 }
                 zip.closeEntry();
             }
@@ -189,14 +189,14 @@ public class DigitalContentService {
             throw new IllegalArgumentException("The uploaded archive is not a valid EPUB file.", ex);
         }
 
-        if (entryCount < 3 || containerXml == null || packageDocument == null || !containerXml.contains("<rootfile")) {
+        if (entryCount < 3 || containerXml == null || packageDocuments.isEmpty() || !containerXml.contains("<rootfile")) {
             throw invalidEpub();
         }
         Matcher matcher = ROOTFILE_PATH.matcher(containerXml);
         if (!matcher.find()) throw invalidEpub();
         String referencedPackage = matcher.group(1);
         validateEpubEntryName(referencedPackage);
-        if (!packageDocument.equals(referencedPackage)) throw invalidEpub();
+        if (!packageDocuments.contains(referencedPackage)) throw invalidEpub();
     }
 
     private void validateEpubEntryName(String name) {
