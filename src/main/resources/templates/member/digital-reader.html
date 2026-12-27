@@ -18,7 +18,7 @@
 <div><label for="pageNumber" class="form-label">Current page</label><input class="form-control" style="max-width:150px" type="number" min="1" max="100000" id="pageNumber" th:value="${savedPage}"></div>
 <div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-primary" id="saveProgress" type="button">Save progress</button><button class="btn btn-primary" id="addBookmark" type="button">Add bookmark</button></div>
 </div></div>
-<div class="ratio" style="--bs-aspect-ratio: 75%;"><iframe class="w-100 h-100 border rounded" style="min-height:70vh" th:src="@{/api/digital-titles/{id}/content(id=${title.id})}" title="PDF document reader"></iframe></div>
+<div class="ratio" style="--bs-aspect-ratio: 75%;"><iframe id="pdfReader" class="w-100 h-100 border rounded" style="min-height:70vh" th:src="@{/api/digital-titles/{id}/content(id=${title.id})} + '#page=' + ${savedPage}" title="PDF document reader"></iframe></div>
 <section class="card mt-3"><div class="card-body"><h2 class="h5">Your bookmarks</h2><p class="small text-secondary">Bookmarks are private to your member account.</p><div id="bookmarkStatus" class="small mb-2" role="status" aria-live="polite"></div><ul id="bookmarkList" class="list-group list-group-flush"><li class="list-group-item text-secondary">Loading bookmarks…</li></ul></div></section>
 </div>
 </main>
@@ -30,6 +30,11 @@
  const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
  const status = document.getElementById('bookmarkStatus');
  const pageInput = document.getElementById('pageNumber');
+ const pdfReader = document.getElementById('pdfReader');
+ const showPdfPage = page => {
+   if (!pdfReader) return;
+   pdfReader.src = pdfReader.src.split('#')[0] + '#page=' + page;
+ };
  const headers = {'Content-Type':'application/json'};
  if (csrf && csrfHeader) headers[csrfHeader] = csrf;
  const endpoint = '/api/digital-titles/' + titleId;
@@ -58,7 +63,7 @@
  document.getElementById('saveProgress').addEventListener('click', async () => {
    const pageNumber=Number(pageInput.value);
    if (!Number.isInteger(pageNumber) || pageNumber < 1) { showStatus('Enter a valid page number.',true); return; }
-   try { await request('/progress',{method:'PUT',body:JSON.stringify({pageNumber})}); showStatus('Reading progress saved.'); }
+   try { await request('/progress',{method:'PUT',body:JSON.stringify({pageNumber})}); showPdfPage(pageNumber); showStatus('Reading progress saved and the reader moved to that page.'); }
    catch(e) { showStatus(e.message,true); }
  });
  document.getElementById('addBookmark').addEventListener('click', async () => {
