@@ -7,5 +7,5 @@ import java.util.Optional;
 
 public interface DigitalBookmarkRepository extends JpaRepository<DigitalBookmark, Long> {
     List<DigitalBookmark> findAllByMemberIdAndDigitalTitleIdOrderByPageNumberAsc(Long memberId, Long titleId);
-    Optional<DigitalBookmark> findByIdAndMemberId(Long id, Long memberId);
+    Optional<DigitalBookmark> findByIdAndMemberIdAndDigitalTitleId(Long id, Long memberId, Long titleId);
 }
