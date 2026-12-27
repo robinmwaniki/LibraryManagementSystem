@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -36,32 +35,33 @@ class BorrowingControllerAuthorizationTest {
 
     @Test
     void anonymousMembersAndHrUsersCannotAccessBorrowingApi() throws Exception {
-        List<MockHttpServletRequestBuilder> requests = List.of(
-                get("/api/borrowings"),
-                get("/api/borrowings/41"),
-                get("/api/borrowings/member/17"),
-                get("/api/borrowings/member/17/active"),
-                get("/api/borrowings/overdue"),
+        List<String> readPaths = List.of(
+                "/api/borrowings",
+                "/api/borrowings/41",
+                "/api/borrowings/member/17",
+                "/api/borrowings/member/17/active",
+                "/api/borrowings/overdue"
+        );
+
+        for (String path : readPaths) {
+            mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mockMvc.perform(get(path).with(user("member").roles("MEMBER")))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get(path).with(user("hr").roles("HR")))
+                    .andExpect(status().isForbidden());
+        }
+
+        List<MockHttpServletRequestBuilder> writeRequests = List.of(
                 post("/api/borrowings/borrow").param("bookId", "8").param("memberId", "17"),
                 post("/api/borrowings/41/renew"),
                 post("/api/borrowings/return/41")
         );
-
-        for (MockHttpServletRequestBuilder request : requests) {
-            MockHttpServletRequestBuilder anonymous = request;
-            if (request.getMethod().matches("POST")) {
-                anonymous = request.with(csrf());
-            }
-            mockMvc.perform(anonymous).andExpect(status().isUnauthorized());
-
-            MockHttpServletRequestBuilder member = request.with(user("member").roles("MEMBER"));
-            MockHttpServletRequestBuilder hr = request.with(user("hr").roles("HR"));
-            if (request.getMethod().matches("POST")) {
-                member = member.with(csrf());
-                hr = hr.with(csrf());
-            }
-            mockMvc.perform(member).andExpect(status().isForbidden());
-            mockMvc.perform(hr).andExpect(status().isForbidden());
+        for (MockHttpServletRequestBuilder request : writeRequests) {
+            mockMvc.perform(request.with(csrf())).andExpect(status().isUnauthorized());
+            mockMvc.perform(request.with(user("member").roles("MEMBER")).with(csrf()))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(request.with(user("hr").roles("HR")).with(csrf()))
+                    .andExpect(status().isForbidden());
         }
 
         verifyNoInteractions(borrowingService);
