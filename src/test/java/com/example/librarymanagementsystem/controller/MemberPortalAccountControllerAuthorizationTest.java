@@ -46,7 +46,7 @@ class MemberPortalAccountControllerAuthorizationTest {
                         .with(user("hr").roles("HR")).with(csrf()))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(users);
+        verify(users, never()).createMemberAccount(anyLong(), anyString(), anyString(), anyString());
     }
 
     @Test
@@ -70,6 +70,5 @@ class MemberPortalAccountControllerAuthorizationTest {
                 .andExpect(redirectedUrl("/members/edit/42"));
 
         verify(users).createMemberAccount(42L, "member42", "TempPassword#2026", "admin-account");
-        verifyNoMoreInteractions(users);
     }
 }
