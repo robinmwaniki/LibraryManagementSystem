@@ -136,6 +136,24 @@ class DigitalContentServiceTest {
     }
 
     @Test
+    void doesNotOpenPrivateContentWhenAccessAuditCannotBePersisted() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setStorageKey("digital-titles/12/content.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(8L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        doThrow(new IllegalStateException("Audit storage unavailable"))
+                .when(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
+                        isNull(), contains("format=PDF"));
+
+        assertThrows(IllegalStateException.class, () -> service().openForMember(12L));
+
+        verify(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
+                isNull(), contains("format=PDF"));
+        verify(storage, never()).open(anyString());
+    }
+
+    @Test
     void refusesContentForArchivedTitle() {
         DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
         title.setActive(false);
