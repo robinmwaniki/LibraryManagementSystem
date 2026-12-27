@@ -220,6 +220,49 @@ class IsbnLookupControllerTest {
         googleServer.verify();
     }
 
+
+    @Test
+    void rejectsGoogleBooksLinksWithCredentialsUnexpectedPortsOrNonBookPaths() {
+        RestClient.Builder openBuilder = RestClient.builder().baseUrl("https://openlibrary.org");
+        MockRestServiceServer openServer = MockRestServiceServer.bindTo(openBuilder).build();
+        openServer.expect(once(), requestTo(BOOK_URL)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        RestClient.Builder googleBuilder = RestClient.builder().baseUrl("https://www.googleapis.com/books/v1");
+        MockRestServiceServer googleServer = MockRestServiceServer.bindTo(googleBuilder).build();
+        googleServer.expect(once(), requestTo(GOOGLE_URL)).andRespond(withSuccess("""
+                {"totalItems":1,"items":[{"volumeInfo":{"title":"Untrusted links",
+                 "previewLink":"https://user@books.google.com/books?id=example",
+                 "accessViewStatus":"SAMPLE"}}]}
+                """, MediaType.APPLICATION_JSON));
+        IsbnLookupController controller = new IsbnLookupController(openBuilder.build(), googleBuilder.build(), true);
+
+        Map<String, Object> result = (Map<String, Object>) controller.lookup(ISBN).getBody();
+
+        assertThat(result).containsEntry("previewLink", "");
+        openServer.verify();
+        googleServer.verify();
+    }
+
+    @Test
+    void rejectsGoogleBooksPreviewLinksOnUnexpectedPortsAndPaths() {
+        RestClient.Builder openBuilder = RestClient.builder().baseUrl("https://openlibrary.org");
+        MockRestServiceServer openServer = MockRestServiceServer.bindTo(openBuilder).build();
+        openServer.expect(once(), requestTo(BOOK_URL)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        RestClient.Builder googleBuilder = RestClient.builder().baseUrl("https://www.googleapis.com/books/v1");
+        MockRestServiceServer googleServer = MockRestServiceServer.bindTo(googleBuilder).build();
+        googleServer.expect(once(), requestTo(GOOGLE_URL)).andRespond(withSuccess("""
+                {"totalItems":1,"items":[{"volumeInfo":{"title":"Untrusted links",
+                 "previewLink":"https://books.google.com:8443/books?id=example",
+                 "accessViewStatus":"SAMPLE"}}]}
+                """, MediaType.APPLICATION_JSON));
+        IsbnLookupController controller = new IsbnLookupController(openBuilder.build(), googleBuilder.build(), true);
+
+        Map<String, Object> result = (Map<String, Object>) controller.lookup(ISBN).getBody();
+
+        assertThat(result).containsEntry("previewLink", "");
+        openServer.verify();
+        googleServer.verify();
+    }
+
     private IsbnLookupController controller(RestClient.Builder builder, boolean enabled) {
         return new IsbnLookupController(builder.baseUrl("https://openlibrary.org").build(), enabled);
     }
