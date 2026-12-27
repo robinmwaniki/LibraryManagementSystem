@@ -20,4 +20,9 @@ public class OverdueReminderScheduler {
     public void retryEmailDelivery() {
         reminderService.retryPendingEmails();
     }
+
+    @Scheduled(cron = "${library.notifications.sms-retry-cron:0 */30 * * * *}")
+    public void retrySmsDelivery() {
+        reminderService.retryPendingSms();
+    }
 }

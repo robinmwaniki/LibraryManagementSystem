@@ -220,6 +220,18 @@ class OverdueReminderServiceTest {
     }
 
     @Test
+    void emailRetryDoesNotDispatchSmsAndSmsRetryDoesNotDispatchEmail() {
+        service.retryPendingEmails();
+        verify(notificationRepository).findEmailRetries(anyCollection(), any(), eq(5), any(PageRequest.class));
+        verify(notificationRepository, never()).findSmsRetries(anyCollection(), any(), anyInt(), any(PageRequest.class));
+        clearInvocations(notificationRepository);
+
+        service.retryPendingSms();
+        verify(notificationRepository).findSmsRetries(anyCollection(), any(), eq(5), any(PageRequest.class));
+        verify(notificationRepository, never()).findEmailRetries(anyCollection(), any(), anyInt(), any(PageRequest.class));
+    }
+
+    @Test
     void unreadCountIncludesOnlyVisibleInAppNotifications() {
         when(notificationRepository.countByInAppVisibleTrueAndReadAtIsNull()).thenReturn(3L);
         assertEquals(3L, service.getUnreadCount());
