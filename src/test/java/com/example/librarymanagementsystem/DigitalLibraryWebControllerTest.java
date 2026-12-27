@@ -11,6 +11,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -21,6 +22,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.ArgumentCaptor.forClass;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -59,6 +63,42 @@ class DigitalLibraryWebControllerTest {
         mockMvc.perform(get("/member/digital-library"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("member/digital-library"));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void catalogueBoundsSearchLengthAndPageOffset() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(titles.search(anyString(), any(Pageable.class))).thenReturn(Page.empty());
+        String oversizedSearch = "x".repeat(200);
+
+        mockMvc.perform(get("/member/digital-library")
+                        .param("search", oversizedSearch)
+                        .param("page", "2147483647"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("search", "x".repeat(120)));
+
+        var pageable = forClass(Pageable.class);
+        verify(titles).search(eq("x".repeat(120)), pageable.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(10_000, pageable.getValue().getPageNumber());
+        org.junit.jupiter.api.Assertions.assertEquals(12, pageable.getValue().getPageSize());
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void catalogueTrimsSearchAndClampsNegativePage() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(titles.search(anyString(), any(Pageable.class))).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/member/digital-library")
+                        .param("search", "  spring boot  ")
+                        .param("page", "-8"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("search", "spring boot"));
+
+        var pageable = forClass(Pageable.class);
+        verify(titles).search(eq("spring boot"), pageable.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(0, pageable.getValue().getPageNumber());
     }
 
     @Test
@@ -107,7 +147,6 @@ class DigitalLibraryWebControllerTest {
 
         verify(progress, never()).getPage(anyString(), any(Long.class));
     }
-
 
     @Test
     @WithMockUser(roles = "LIBRARIAN")
