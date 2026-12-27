@@ -59,7 +59,7 @@ public class MemberPortalController {
   Member m=current(auth);
   model.addAttribute("member",m);
   model.addAttribute("loans",borrowingService.searchMemberHistory(m.getId(), null, null, null,
-          PageRequest.of(Math.max(0, page), 20,
+          PageRequest.of(boundedMemberPage(page), 20,
                   Sort.by(Sort.Direction.DESC, "borrowDate").and(Sort.by(Sort.Direction.DESC, "id")))));
   model.addAttribute("outstandingBalance",fines.outstandingForMember(m.getId()));
   model.addAttribute("finePayments",fines.paymentHistoryForMember(m.getId(),
