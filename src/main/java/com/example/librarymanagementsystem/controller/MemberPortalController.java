@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller @RequestMapping("/member") @RequiredArgsConstructor
 public class MemberPortalController {
+ private static final int MAX_MEMBER_PAGE = 10_000;
  private final LibraryUserService users; private final MemberService memberService; private final BorrowingRepository borrowings;
  private final BorrowingService borrowingService; private final ReservationService reservations; private final FineLedgerService fines; private final OverdueReminderService reminders;
  @GetMapping({"","/dashboard"}) public String dashboard(Authentication auth, Model model) {
@@ -43,7 +44,7 @@ public class MemberPortalController {
   Member m = current(auth);
   model.addAttribute("member", m);
   model.addAttribute("notifications", reminders.getMemberNotifications(m,
-          org.springframework.data.domain.PageRequest.of(Math.max(0, page), 20)));
+          org.springframework.data.domain.PageRequest.of(boundedMemberPage(page), 20)));
   model.addAttribute("unreadNotificationCount", reminders.getMemberUnreadCount(m));
   return "member/notifications";
  }
@@ -99,5 +100,6 @@ public class MemberPortalController {
   try {users.changeMemberPassword(auth.getName(),currentPassword,newPassword);ra.addFlashAttribute("success","Password updated.");}
   catch(RuntimeException ex){ra.addFlashAttribute("error",ex.getMessage());} return "redirect:/member/dashboard";
  }
+ private int boundedMemberPage(int page) { return Math.max(0, Math.min(page, MAX_MEMBER_PAGE)); }
  private Member current(Authentication auth){return users.requireActiveMemberForUsername(auth.getName());}
 }
