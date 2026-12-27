@@ -33,7 +33,7 @@ public final class InternetArchiveProvider implements ExternalBookProvider {
                             ? ExternalBookValues.strings(creators, 10, 200)
                             : doc.get("creator") == null ? List.of() : List.of(ExternalBookValues.text(doc.get("creator"), 200)),
                     List.of(), "", "https://archive.org/services/img/" + identifier,
-                    ExternalBookValues.year(doc.get("year")), ExternalBook.Access.BORROWING_REQUIRED, "", details));
+                    ExternalBookValues.year(doc.get("year")), ExternalBook.Access.METADATA_ONLY, "", details));
         }
         return List.copyOf(results);
     }
