@@ -6,6 +6,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
 
 import java.util.Map;
 
@@ -24,8 +28,13 @@ public class SmsNotificationProvider implements NotificationChannelProvider {
     public SmsNotificationProvider(RestClient.Builder builder,
             @Value("${library.notifications.sms.endpoint:}") String endpoint,
             @Value("${library.notifications.sms.api-key:}") String apiKey,
-            @Value("${library.notifications.sms.sender-id:}") String senderId) {
-        this.client = builder.build();
+            @Value("${library.notifications.sms.sender-id:}") String senderId,
+            @Value("${library.notifications.sms.connect-timeout:3s}") Duration connectTimeout,
+            @Value("${library.notifications.sms.read-timeout:5s}") Duration readTimeout) {
+        HttpClient httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(readTimeout);
+        this.client = builder.clone().requestFactory(requestFactory).build();
         this.endpoint = endpoint;
         this.apiKey = apiKey;
         this.senderId = senderId;
