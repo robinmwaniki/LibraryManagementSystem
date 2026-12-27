@@ -142,7 +142,6 @@ class DigitalContentServiceTest {
         title.setStoredContentType("application/pdf");
         title.setStoredContentLength(8L);
         when(titles.findById(12L)).thenReturn(Optional.of(title));
-        when(storageProvider.getIfAvailable()).thenReturn(storage);
         doThrow(new IllegalStateException("Audit storage unavailable"))
                 .when(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
                         isNull(), contains("format=PDF"));
