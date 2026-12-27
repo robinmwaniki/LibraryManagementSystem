@@ -108,6 +108,62 @@ class DigitalLibraryWebControllerTest {
         verify(progress, never()).getPage(anyString(), any(Long.class));
     }
 
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void staffCannotOpenMemberDigitalReader() throws Exception {
+        mockMvc.perform(get("/member/digital-library/14/reader"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void memberCanSeeEpubAvailabilityOnlyWhenRightsAndStoredContentAreVerified() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(15L);
+        title.setTitle("Open-access EPUB");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsEvidenceUrl("https://example.org/rights");
+        title.setStorageKey("digital-titles/15/test.epub");
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(2048L);
+        title.setActive(true);
+        when(titles.getActive(15L)).thenReturn(title);
+
+        mockMvc.perform(get("/member/digital-library/15/reader").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/digital-reader"))
+                .andExpect(model().attribute("canRead", false))
+                .andExpect(model().attribute("epubAvailable", true));
+
+        verify(progress, never()).getPage(anyString(), any(Long.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void readerDoesNotExposeEpubWhenRightsEvidenceIsMissingOrContentTypeIsWrong() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(16L);
+        title.setTitle("Unverified EPUB");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setStorageKey("digital-titles/16/test.epub");
+        title.setStoredContentType("application/octet-stream");
+        title.setStoredContentLength(2048L);
+        title.setActive(true);
+        when(titles.getActive(16L)).thenReturn(title);
+
+        mockMvc.perform(get("/member/digital-library/16/reader").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("epubAvailable", false))
+                .andExpect(model().attribute("canRead", false));
+    }
+
     @Test
     void anonymousVisitorCannotOpenMemberDigitalLibrary() throws Exception {
         mockMvc.perform(get("/member/digital-library"))
