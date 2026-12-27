@@ -26,8 +26,7 @@ public final class GoogleBooksProvider implements ExternalBookProvider {
             Map<?, ?> accessInfo = ExternalBookValues.map(ExternalBookValues.map(item).get("accessInfo"));
             String preview = ExternalBookValues.safeHttpsLink(volume.get("previewLink"), "books.google.com", "www.google.com");
             String status = ExternalBookValues.text(accessInfo.get("viewability"), 40);
-            ExternalBook.Access access = "ALL_PAGES".equals(status) ? ExternalBook.Access.OPEN_ACCESS_CANDIDATE
-                    : preview.isBlank() ? ExternalBook.Access.METADATA_ONLY : ExternalBook.Access.PREVIEW;
+            ExternalBook.Access access = preview.isBlank() ? ExternalBook.Access.METADATA_ONLY : ExternalBook.Access.PREVIEW;
             results.add(new ExternalBook(id(), ExternalBookValues.text(ExternalBookValues.map(item).get("id"), 120),
                     title, ExternalBookValues.strings(volume.get("authors"), 10, 200),
                     ExternalBookValues.strings(volume.get("industryIdentifiers") instanceof List<?> ids
