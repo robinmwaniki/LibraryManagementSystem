@@ -18,8 +18,8 @@ public final class InternetArchiveProvider implements ExternalBookProvider {
                 .queryParam("fl[]", "creator").queryParam("fl[]", "year")
                 .queryParam("rows", limit).queryParam("page", 1).queryParam("output", "json")
                 .build()).retrieve().body(Map.class));
-        Map<?, ?> docsContainer = ExternalBookValues.map(ExternalBookValues.map(response.get("response")).get("docs"));
-        Object docsValue = docsContainer.get("docs");
+        Map<?, ?> responseData = ExternalBookValues.map(response.get("response"));
+        Object docsValue = responseData.get("docs");
         if (!(docsValue instanceof List<?> docs)) return List.of();
         List<ExternalBook> results = new ArrayList<>();
         for (Object value : docs) {
