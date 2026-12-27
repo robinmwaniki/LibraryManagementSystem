@@ -4,6 +4,9 @@ import com.example.librarymanagementsystem.model.Member;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -17,13 +20,24 @@ class SmsNotificationProviderTest {
     void setUp() {
         builder = mock(RestClient.Builder.class);
         client = mock(RestClient.class);
+        when(builder.clone()).thenReturn(builder);
+        when(builder.requestFactory(any())).thenReturn(builder);
         when(builder.build()).thenReturn(client);
+    }
+
+    @Test
+    void configuresBoundedConnectAndReadTimeoutsForSmsRequests() {
+        new SmsNotificationProvider(builder, "https://sms.example.org/messages", "test-key", "LIBRARY",
+                Duration.ofSeconds(2), Duration.ofSeconds(4));
+
+        verify(builder).requestFactory(isA(JdkClientHttpRequestFactory.class));
+        verify(builder).build();
     }
 
     @Test
     void rejectsPhoneNumbersThatAreNotInternationalE164BeforeCallingProvider() {
         SmsNotificationProvider provider = new SmsNotificationProvider(
-                builder, "https://sms.example.org/messages", "test-key", "LIBRARY");
+                builder, "https://sms.example.org/messages", "test-key", "LIBRARY", Duration.ofSeconds(3), Duration.ofSeconds(5));
         Member member = new Member();
         member.setPhone("0700123456");
 
@@ -37,7 +51,7 @@ class SmsNotificationProviderTest {
     @Test
     void rejectsMissingEndpointOrApiKeyBeforeCallingProvider() {
         SmsNotificationProvider provider = new SmsNotificationProvider(
-                builder, " ", " ", "LIBRARY");
+                builder, " ", " ", "LIBRARY", Duration.ofSeconds(3), Duration.ofSeconds(5));
         Member member = new Member();
         member.setPhone("+254700123456");
 
@@ -52,7 +66,7 @@ class SmsNotificationProviderTest {
     @Test
     void rejectsNonHttpsProviderEndpointBeforeCallingProvider() {
         SmsNotificationProvider provider = new SmsNotificationProvider(
-                builder, "http://sms.example.org/messages", "test-key", "LIBRARY");
+                builder, "http://sms.example.org/messages", "test-key", "LIBRARY", Duration.ofSeconds(3), Duration.ofSeconds(5));
         Member member = new Member();
         member.setPhone("+254700123456");
 
