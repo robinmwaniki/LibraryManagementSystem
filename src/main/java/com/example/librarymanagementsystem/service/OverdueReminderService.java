@@ -74,7 +74,8 @@ public class OverdueReminderService {
         dispatchPendingDeliveries(now);
     }
 
-    @Transactional public void retryPendingEmails() { dispatchPendingDeliveries(LocalDateTime.now(clock)); }
+    @Transactional public void retryPendingEmails() { dispatchPendingEmails(LocalDateTime.now(clock)); }
+    @Transactional public void retryPendingSms() { dispatchPendingSms(LocalDateTime.now(clock)); }
     @Transactional public void retryPendingDeliveries() { dispatchPendingDeliveries(LocalDateTime.now(clock)); }
 
     private void createReminder(BorrowingRecord borrowing, ReminderType type, LocalDateTime scheduledDate) {
@@ -105,9 +106,17 @@ public class OverdueReminderService {
     }
 
     private void dispatchPendingDeliveries(LocalDateTime now) {
+        dispatchPendingEmails(now);
+        dispatchPendingSms(now);
+    }
+
+    private void dispatchPendingEmails(LocalDateTime now) {
         notificationRepository.findEmailRetries(List.of(EmailStatus.PENDING, EmailStatus.FAILED),
                 now.minusMinutes(retryMinutes), maxAttempts, PageRequest.of(0, 100))
                 .forEach(notification -> sendEmail(notification, now));
+    }
+
+    private void dispatchPendingSms(LocalDateTime now) {
         notificationRepository.findSmsRetries(List.of(SmsStatus.PENDING, SmsStatus.FAILED),
                 now.minusMinutes(retryMinutes), maxAttempts, PageRequest.of(0, 100))
                 .forEach(notification -> sendSms(notification, now));
