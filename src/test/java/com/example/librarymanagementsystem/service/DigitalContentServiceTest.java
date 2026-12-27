@@ -218,11 +218,48 @@ class DigitalContentServiceTest {
         verifyNoInteractions(storageProvider, storage);
     }
 
+
+    @Test
+    void rejectsMalformedPackageXmlEvenWhenItContainsPackageText() throws Exception {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.EPUB);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        byte[] epub = zipWithEntries(new String[][] {
+                {"mimetype", "application/epub+zip"},
+                {"META-INF/container.xml", "<container><rootfile full-path=\"OPS/content.opf\"/></container>"},
+                {"OPS/content.opf", "<package"},
+                {"OPS/chapter.xhtml", "<html/>"}
+        });
+        MockMultipartFile file = new MockMultipartFile("file", "malformed.epub", "application/epub+zip", epub);
+
+        assertThrows(IllegalArgumentException.class, () -> service().upload(12L, file));
+
+        verifyNoInteractions(storageProvider, storage);
+        verify(titles, never()).save(any());
+    }
+
+    @Test
+    void rejectsDoctypeAndExternalEntityDeclarationsInEpubMetadata() throws Exception {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.EPUB);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        byte[] epub = zipWithEntries(new String[][] {
+                {"mimetype", "application/epub+zip"},
+                {"META-INF/container.xml", "<!DOCTYPE container [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><container><rootfile full-path=\"OPS/content.opf\"/></container>"},
+                {"OPS/content.opf", "<package><metadata/><manifest/><spine/></package>"},
+                {"OPS/chapter.xhtml", "<html/>"}
+        });
+        MockMultipartFile file = new MockMultipartFile("file", "xxe.epub", "application/epub+zip", epub);
+
+        assertThrows(IllegalArgumentException.class, () -> service().upload(12L, file));
+
+        verifyNoInteractions(storageProvider, storage);
+        verify(titles, never()).save(any());
+    }
+
     private byte[] validEpub() throws Exception {
         return zipWithEntries(new String[][] {
                 {"mimetype", "application/epub+zip"},
                 {"META-INF/container.xml", "<?xml version=\"1.0\"?><container><rootfiles><rootfile full-path=\"OPS/content.opf\"/></rootfiles></container>"},
-                {"OPS/content.opf", "<?xml version=\"1.0\"?><package version=\"3.0\"></package>"},
+                {"OPS/content.opf", "<?xml version=\"1.0\"?><package version=\"3.0\"><metadata/><manifest/><spine/></package>"},
                 {"OPS/chapter.xhtml", "<html><body>Chapter</body></html>"}
         });
     }
