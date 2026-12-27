@@ -11,7 +11,7 @@ class ExternalBookDiscoveryServiceParallelTest {
     void waitsForAllProvidersToStartBeforeAnyProviderReturns() throws Exception {
         CountDownLatch started = new CountDownLatch(4);
         List<ExternalBookProvider> providers = List.of("google-books", "open-library", "gutenberg", "internet-archive")
-                .stream().map(id -> new ExternalBookProvider() {
+                .stream().map(id -> (ExternalBookProvider) new ExternalBookProvider() {
                     public String id() { return id; }
                     public List<ExternalBook> search(String query, int limit) {
                         started.countDown();
