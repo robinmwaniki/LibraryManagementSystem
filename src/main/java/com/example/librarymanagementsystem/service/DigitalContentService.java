@@ -14,12 +14,21 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
+import java.util.Map;
+import java.util.HashMap;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -33,7 +42,6 @@ public class DigitalContentService {
     private static final long MAX_EPUB_UNCOMPRESSED_BYTES = 100L * 1024 * 1024;
     private static final int MAX_EPUB_ENTRIES = 2_000;
     private static final int MAX_EPUB_METADATA_BYTES = 1024 * 1024;
-    private static final Pattern ROOTFILE_PATH = Pattern.compile("full-path\\s*=\\s*[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
     private final DigitalTitleRepository titles;
     private final ObjectProvider<DigitalContentStorage> storageProvider;
     private final AuditService audit;
@@ -142,7 +150,7 @@ public class DigitalContentService {
         long totalUncompressed = 0;
         int entryCount = 0;
         String containerXml = null;
-        Set<String> packageDocuments = new HashSet<>();
+        Map<String, String> packageDocuments = new HashMap<>();
 
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             ZipEntry entry;
@@ -180,8 +188,7 @@ public class DigitalContentService {
                 }
                 if ("META-INF/container.xml".equals(name)) containerXml = captured.toString(StandardCharsets.UTF_8);
                 if (name.endsWith(".opf")) {
-                    String candidate = captured.toString(StandardCharsets.UTF_8);
-                    if (candidate.contains("<package")) packageDocuments.add(name);
+                    packageDocuments.put(name, captured.toString(StandardCharsets.UTF_8));
                 }
                 zip.closeEntry();
             }
@@ -189,14 +196,58 @@ public class DigitalContentService {
             throw new IllegalArgumentException("The uploaded archive is not a valid EPUB file.", ex);
         }
 
-        if (entryCount < 3 || containerXml == null || packageDocuments.isEmpty() || !containerXml.contains("<rootfile")) {
+        if (entryCount < 3 || containerXml == null || packageDocuments.isEmpty()) throw invalidEpub();
+
+        Document container = parseEpubXml(containerXml);
+        NodeList rootfiles = container.getElementsByTagNameNS("*", "rootfile");
+        if (rootfiles.getLength() == 0) throw invalidEpub();
+        boolean matchingPackageFound = false;
+        for (int index = 0; index < rootfiles.getLength(); index++) {
+            Node rootfile = rootfiles.item(index);
+            Node pathAttribute = rootfile.getAttributes() == null ? null
+                    : rootfile.getAttributes().getNamedItem("full-path");
+            if (pathAttribute == null) continue;
+            String referencedPackage = pathAttribute.getNodeValue();
+            validateEpubEntryName(referencedPackage);
+            String packageXml = packageDocuments.get(referencedPackage);
+            if (packageXml == null) continue;
+            Document packageDocument = parseEpubXml(packageXml);
+            if (!"package".equals(localName(packageDocument.getDocumentElement()))) continue;
+            if (packageDocument.getElementsByTagNameNS("*", "metadata").getLength() == 0
+                    || packageDocument.getElementsByTagNameNS("*", "manifest").getLength() == 0
+                    || packageDocument.getElementsByTagNameNS("*", "spine").getLength() == 0) continue;
+            matchingPackageFound = true;
+            break;
+        }
+        if (!matchingPackageFound) throw invalidEpub();
+    }
+
+    private Document parseEpubXml(String xml) {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            var builder = factory.newDocumentBuilder();
+            builder.setErrorHandler(new DefaultHandler() {
+                @Override public void fatalError(org.xml.sax.SAXParseException exception) throws SAXException {
+                    throw exception;
+                }
+            });
+            return builder.parse(new InputSource(new StringReader(xml)));
+        } catch (Exception ex) {
             throw invalidEpub();
         }
-        Matcher matcher = ROOTFILE_PATH.matcher(containerXml);
-        if (!matcher.find()) throw invalidEpub();
-        String referencedPackage = matcher.group(1);
-        validateEpubEntryName(referencedPackage);
-        if (!packageDocuments.contains(referencedPackage)) throw invalidEpub();
+    }
+
+    private String localName(Node node) {
+        return node.getLocalName() == null ? node.getNodeName() : node.getLocalName();
     }
 
     private void validateEpubEntryName(String name) {
