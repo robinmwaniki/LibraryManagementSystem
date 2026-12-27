@@ -22,6 +22,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 @PreAuthorize("hasRole('MEMBER')")
 @RequiredArgsConstructor
 public class DigitalLibraryWebController {
+    private static final int MAX_SEARCH_LENGTH = 120;
+    private static final int MAX_CATALOGUE_PAGE = 10_000;
+    private static final int PAGE_SIZE = 12;
+
     private final DigitalTitleService titles;
     private final DigitalReadingProgressService progress;
     private final LibraryUserService users;
@@ -32,10 +36,15 @@ public class DigitalLibraryWebController {
                             Authentication authentication,
                             Model model) {
         Member member = users.requireActiveMemberForUsername(authentication.getName());
+        String normalizedSearch = search == null ? "" : search.trim();
+        if (normalizedSearch.length() > MAX_SEARCH_LENGTH) {
+            normalizedSearch = normalizedSearch.substring(0, MAX_SEARCH_LENGTH);
+        }
+        int boundedPage = Math.max(0, Math.min(page, MAX_CATALOGUE_PAGE));
         model.addAttribute("member", member);
-        model.addAttribute("search", search);
-        model.addAttribute("titles", titles.search(search,
-                PageRequest.of(Math.max(0, page), 12, Sort.by(Sort.Direction.ASC, "title"))));
+        model.addAttribute("search", normalizedSearch);
+        model.addAttribute("titles", titles.search(normalizedSearch,
+                PageRequest.of(boundedPage, PAGE_SIZE, Sort.by(Sort.Direction.ASC, "title"))));
         return "member/digital-library";
     }
 
