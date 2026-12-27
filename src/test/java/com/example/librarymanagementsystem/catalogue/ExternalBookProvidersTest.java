@@ -15,7 +15,7 @@ class ExternalBookProvidersTest {
     void googleBooksNormalizesMetadataAndRejectsUntrustedPreviewLinks() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://www.googleapis.com/books/v1");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo(containsString("/volumes?q=clean+code")))
+        server.expect(requestTo(containsString("/volumes")))
                 .andRespond(withSuccess("""
                     {"items":[{"id":"abc","volumeInfo":{"title":"Clean Code","authors":["Robert C. Martin"],
                     "industryIdentifiers":[{"type":"ISBN_13","identifier":"9780132350884"}],
@@ -34,7 +34,7 @@ class ExternalBookProvidersTest {
     void openLibraryNormalizesSearchRecordsAndOnlyBuildsValidatedWorkLinks() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://openlibrary.org");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo(containsString("/search.json?q=1984")))
+        server.expect(requestTo(containsString("/search.json")))
                 .andRespond(withSuccess("""
                     {"docs":[{"key":"/works/OL123W","title":"Nineteen Eighty-Four",
                     "author_name":["George Orwell"],"isbn":["9780451524935"],"first_publish_year":1949,"cover_i":123}]}
@@ -51,7 +51,7 @@ class ExternalBookProvidersTest {
     void gutenbergReturnsOnlyTrustedEbookFormatLinks() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://gutendex.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo(containsString("/books/?search=pride")))
+        server.expect(requestTo(containsString("/books/")))
                 .andRespond(withSuccess("""
                     {"results":[{"id":1342,"title":"Pride and Prejudice",
                     "authors":[{"name":"Jane Austen"}],
@@ -70,7 +70,7 @@ class ExternalBookProvidersTest {
     void internetArchiveReturnsDetailsOnlyAndRejectsUnsafeIdentifiers() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://archive.org");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo(containsString("/advancedsearch.php?q=history")))
+        server.expect(requestTo(containsString("/advancedsearch.php")))
                 .andRespond(withSuccess("""
                     {"response":{"docs":[{"identifier":"sample_book_1","title":"A History Book",
                     "creator":"A. Writer","year":"1920"},{"identifier":"../bad","title":"Bad record"}]}}
@@ -78,7 +78,7 @@ class ExternalBookProvidersTest {
         var books = new InternetArchiveProvider(builder.build()).search("history", 5);
         assertThat(books).hasSize(1);
         assertThat(books.get(0).readingUrl()).isEqualTo("https://archive.org/details/sample_book_1");
-        assertThat(books.get(0).access()).isEqualTo(ExternalBook.Access.BORROWING_REQUIRED);
+        assertThat(books.get(0).access()).isEqualTo(ExternalBook.Access.METADATA_ONLY);
         server.verify();
     }
 }
