@@ -5,6 +5,8 @@ import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -16,6 +18,7 @@ import java.util.zip.ZipInputStream;
 import java.io.ByteArrayInputStream;
 
 @Service
+@lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
 @Transactional
 public class DigitalContentService {
@@ -43,6 +46,7 @@ public class DigitalContentService {
             throw new IllegalArgumentException("The uploaded file must be between 1 byte and 25 MB.");
         }
         String contentType = validateContent(title.getFormat(), bytes);
+        String previousKey = title.getStorageKey();
         String extension = title.getFormat() == DigitalTitle.Format.PDF ? ".pdf" : ".epub";
         String key = "digital-titles/" + titleId + "/" + UUID.randomUUID() + extension;
         DigitalContentStorage storage = requireStorage();
@@ -54,6 +58,7 @@ public class DigitalContentService {
             titles.save(title);
             audit.record("DIGITAL_CONTENT_UPLOADED", "DIGITAL_TITLE", titleId, null,
                     "format=" + title.getFormat() + ",bytes=" + bytes.length + ",rights=" + title.getRightsStatus());
+            deleteReplacedContentAfterCommit(previousKey, key, storage);
         } catch (RuntimeException ex) {
             try { storage.delete(key); } catch (RuntimeException ignored) { /* retain original failure */ }
             throw ex;
@@ -73,6 +78,29 @@ public class DigitalContentService {
         return new Content(stream, title.getStoredContentType(), title.getStoredContentLength(),
                 title.getFormat() == DigitalTitle.Format.PDF ? "application/pdf" : "application/epub+zip",
                 title.getId(), title.getFormat());
+    }
+
+    private void deleteReplacedContentAfterCommit(String previousKey, String replacementKey,
+                                                  DigitalContentStorage storage) {
+        if (previousKey == null || previousKey.isBlank() || previousKey.equals(replacementKey)) return;
+        Runnable cleanup = () -> {
+            try {
+                storage.delete(previousKey);
+            } catch (RuntimeException ex) {
+                // The replacement is already committed; avoid failing the successful upload.
+                log.warn("Unable to remove superseded digital content after replacement.");
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    cleanup.run();
+                }
+            });
+        } else {
+            cleanup.run();
+        }
     }
 
     private DigitalTitle activeTitle(Long id) {
