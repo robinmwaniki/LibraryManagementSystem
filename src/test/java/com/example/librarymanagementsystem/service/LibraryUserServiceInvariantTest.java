@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -51,8 +52,8 @@ class LibraryUserServiceInvariantTest {
     @Test
     void preventsDemotingTheLastEnabledAdministrator() {
         LibraryUser admin = administrator(1L, "admin");
-        when(users.findById(1L)).thenReturn(Optional.of(admin));
-        when(users.countByRoleAndEnabledTrue(LibraryUser.Role.ADMIN)).thenReturn(1L);
+        when(users.findEnabledByRoleForUpdate(LibraryUser.Role.ADMIN)).thenReturn(List.of(admin));
+        when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> service.updateRole(1L, LibraryUser.Role.LIBRARIAN, "another-admin"));
@@ -65,8 +66,8 @@ class LibraryUserServiceInvariantTest {
     @Test
     void preventsDisablingTheLastEnabledAdministrator() {
         LibraryUser admin = administrator(1L, "admin");
-        when(users.findById(1L)).thenReturn(Optional.of(admin));
-        when(users.countByRoleAndEnabledTrue(LibraryUser.Role.ADMIN)).thenReturn(1L);
+        when(users.findEnabledByRoleForUpdate(LibraryUser.Role.ADMIN)).thenReturn(List.of(admin));
+        when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> service.setEnabled(1L, false, "another-admin"));
@@ -79,8 +80,9 @@ class LibraryUserServiceInvariantTest {
     @Test
     void allowsDisablingAnAdministratorWhenAnotherEnabledAdministratorExists() {
         LibraryUser admin = administrator(1L, "admin");
-        when(users.findById(1L)).thenReturn(Optional.of(admin));
-        when(users.countByRoleAndEnabledTrue(LibraryUser.Role.ADMIN)).thenReturn(2L);
+        LibraryUser secondAdmin = administrator(2L, "second-admin");
+        when(users.findEnabledByRoleForUpdate(LibraryUser.Role.ADMIN)).thenReturn(List.of(admin, secondAdmin));
+        when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
         when(users.save(admin)).thenReturn(admin);
 
         assertSame(admin, service.setEnabled(1L, false, "another-admin"));

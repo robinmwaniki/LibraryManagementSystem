@@ -125,13 +125,14 @@ public class LibraryUserService implements CommandLineRunner {
     }
 
     public LibraryUser updateRole(Long id, LibraryUser.Role role, String actor) {
-        LibraryUser user = users.findById(id).orElseThrow(() -> new IllegalArgumentException("Account not found."));
         if (role == null || role == LibraryUser.Role.MEMBER) throw new IllegalArgumentException("Member roles are assigned only through linked portal-account provisioning.");
+        List<LibraryUser> activeAdmins = users.findEnabledByRoleForUpdate(LibraryUser.Role.ADMIN);
+        LibraryUser user = users.findByIdForUpdate(id).orElseThrow(() -> new IllegalArgumentException("Account not found."));
         if (user.getUsername().equalsIgnoreCase(actor) && role != LibraryUser.Role.ADMIN) {
             throw new IllegalStateException("You cannot remove administrator access from your own account.");
         }
         if (user.isEnabled() && user.getRole() == LibraryUser.Role.ADMIN && role != LibraryUser.Role.ADMIN
-                && users.countByRoleAndEnabledTrue(LibraryUser.Role.ADMIN) <= 1) {
+                && activeAdmins.size() <= 1) {
             throw new IllegalStateException("The last active administrator cannot be demoted.");
         }
         LibraryUser.Role before = user.getRole();
@@ -143,9 +144,10 @@ public class LibraryUserService implements CommandLineRunner {
     }
 
     public LibraryUser setEnabled(Long id, boolean enabled, String actor) {
-        LibraryUser user = users.findById(id).orElseThrow(() -> new IllegalArgumentException("Account not found."));
+        List<LibraryUser> activeAdmins = users.findEnabledByRoleForUpdate(LibraryUser.Role.ADMIN);
+        LibraryUser user = users.findByIdForUpdate(id).orElseThrow(() -> new IllegalArgumentException("Account not found."));
         if (!enabled && user.isEnabled() && user.getRole() == LibraryUser.Role.ADMIN
-                && users.countByRoleAndEnabledTrue(LibraryUser.Role.ADMIN) <= 1) {
+                && activeAdmins.size() <= 1) {
             throw new IllegalStateException("The last active administrator cannot be disabled.");
         }
         if (user.isEnabled() != enabled) {
