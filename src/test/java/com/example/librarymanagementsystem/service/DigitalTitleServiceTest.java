@@ -17,6 +17,7 @@ import static org.mockito.Mockito.*;
 class DigitalTitleServiceTest {
     @Mock private DigitalTitleRepository digitalTitles;
     @Mock private BookRepository books;
+    @Mock private AuditService audit;
     @InjectMocks private DigitalTitleService service;
 
     @Test
@@ -30,6 +31,8 @@ class DigitalTitleServiceTest {
         assertTrue(created.isActive());
         assertEquals(DigitalTitle.RightsReviewStatus.PENDING, created.getRightsReviewStatus());
         verify(digitalTitles).save(any(DigitalTitle.class));
+        verify(audit).record(eq("DIGITAL_TITLE_CREATED"), eq("DIGITAL_TITLE"), isNull(), isNull(),
+                contains("rights=PUBLIC_DOMAIN"));
     }
 
     @Test
@@ -53,6 +56,44 @@ class DigitalTitleServiceTest {
         assertNull(updated.getRightsReviewedBy());
         assertNull(updated.getRightsReviewedAt());
         assertNull(updated.getRightsReviewNotes());
+        verify(audit).record(eq("DIGITAL_RIGHTS_METADATA_CHANGED"), eq("DIGITAL_TITLE"), eq(21L),
+                contains("evidence=rights.example.org"), contains("reviewStatus=PENDING"));
+    }
+
+    @Test
+    void titleMetadataChangeIsAuditedAndRequiresRightsReapproval() {
+        DigitalTitle existing = new DigitalTitle();
+        existing.setId(22L);
+        existing.setTitle("Old title");
+        existing.setAuthor("Author");
+        existing.setFormat(DigitalTitle.Format.PDF);
+        existing.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        existing.setRightsEvidenceUrl("https://rights.example.org/record/22");
+        existing.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        when(digitalTitles.findById(22L)).thenReturn(java.util.Optional.of(existing));
+        when(digitalTitles.save(existing)).thenReturn(existing);
+        DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        request.setTitle("Updated title");
+
+        DigitalTitle updated = service.update(22L, request);
+
+        assertEquals(DigitalTitle.RightsReviewStatus.PENDING, updated.getRightsReviewStatus());
+        verify(audit).record(eq("DIGITAL_RIGHTS_METADATA_CHANGED"), eq("DIGITAL_TITLE"), eq(22L),
+                contains("title=Old title"), contains("title=Updated title"));
+    }
+
+    @Test
+    void archivesTitleAndWritesAuditEvent() {
+        DigitalTitle existing = new DigitalTitle();
+        existing.setId(33L);
+        existing.setActive(true);
+        when(digitalTitles.findById(33L)).thenReturn(java.util.Optional.of(existing));
+        when(digitalTitles.save(existing)).thenReturn(existing);
+
+        service.archive(33L);
+
+        assertFalse(existing.isActive());
+        verify(audit).record("DIGITAL_TITLE_ARCHIVED", "DIGITAL_TITLE", 33L, "active=true", "active=false");
     }
 
     @Test
