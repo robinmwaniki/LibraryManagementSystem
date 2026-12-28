@@ -74,8 +74,10 @@ public class DigitalLibraryWebController {
         boolean canBorrow = loanControlled && loanPolicyConfigured && storedContentAvailable
                 && title.getRightsReviewStatus() == DigitalTitle.RightsReviewStatus.APPROVED
                 && title.getRightsEvidenceUrl() != null && !title.getRightsEvidenceUrl().isBlank()
-                && !loanAccess && (title.getFormat() == DigitalTitle.Format.PDF
-                    || title.getFormat() == DigitalTitle.Format.EPUB);
+                && !loanAccess && ((title.getFormat() == DigitalTitle.Format.PDF
+                    && "application/pdf".equals(title.getStoredContentType()))
+                    || (title.getFormat() == DigitalTitle.Format.EPUB
+                    && "application/epub+zip".equals(title.getStoredContentType())));
         boolean pdfAvailable = (rightsAllowReading || loanAccess) && storedContentAvailable
                 && title.getFormat() == DigitalTitle.Format.PDF
                 && "application/pdf".equals(title.getStoredContentType());
