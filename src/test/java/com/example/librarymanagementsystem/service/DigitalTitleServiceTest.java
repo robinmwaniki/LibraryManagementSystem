@@ -28,7 +28,31 @@ class DigitalTitleServiceTest {
         assertEquals(DigitalTitle.Format.PDF, created.getFormat());
         assertEquals(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, created.getRightsStatus());
         assertTrue(created.isActive());
+        assertEquals(DigitalTitle.RightsReviewStatus.PENDING, created.getRightsReviewStatus());
         verify(digitalTitles).save(any(DigitalTitle.class));
+    }
+
+    @Test
+    void changingRightsEvidenceResetsPreviousApproval() {
+        DigitalTitle existing = new DigitalTitle();
+        existing.setId(21L);
+        existing.setTitle("Open Library Example");
+        existing.setAuthor("Author");
+        existing.setFormat(DigitalTitle.Format.PDF);
+        existing.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        existing.setRightsEvidenceUrl("https://rights.example.org/old");
+        existing.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        when(digitalTitles.findById(21L)).thenReturn(java.util.Optional.of(existing));
+        when(digitalTitles.save(existing)).thenReturn(existing);
+        DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        request.setRightsEvidenceUrl("https://rights.example.org/new");
+
+        DigitalTitle updated = service.update(21L, request);
+
+        assertEquals(DigitalTitle.RightsReviewStatus.PENDING, updated.getRightsReviewStatus());
+        assertNull(updated.getRightsReviewedBy());
+        assertNull(updated.getRightsReviewedAt());
+        assertNull(updated.getRightsReviewNotes());
     }
 
     @Test
