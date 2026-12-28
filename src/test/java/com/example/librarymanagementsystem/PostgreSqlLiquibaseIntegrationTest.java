@@ -256,6 +256,11 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("serial_subscriptions")).isTrue();
         assertThat(tableExists("serial_issues")).isTrue();
         assertThat(tableExists("digital_titles")).isTrue();
+        assertThat(columnExists("digital_titles", "rights_review_status")).isTrue();
+        assertThat(columnExists("digital_titles", "rights_reviewed_by")).isTrue();
+        assertThat(columnExists("digital_titles", "rights_reviewed_at")).isTrue();
+        assertThat(columnExists("digital_titles", "rights_review_notes")).isTrue();
+        assertThat(indexExists("idx_digital_titles_rights_review")).isTrue();
         assertThat(tableExists("digital_reading_progress")).isTrue();
         assertThat(tableExists("digital_bookmarks")).isTrue();
         assertThat(columnExists("digital_bookmarks", "page_number")).isTrue();
