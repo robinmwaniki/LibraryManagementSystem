@@ -45,7 +45,6 @@ class DigitalBookmarkServiceTest {
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
-        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/epub-rights");
         title.setStorageKey("digital-titles/4/test.epub");
         title.setStoredContentType("application/epub+zip");
@@ -102,7 +101,6 @@ class DigitalBookmarkServiceTest {
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
-        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/rights");
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
         when(titles.getActive(4L)).thenReturn(title);
@@ -120,5 +118,29 @@ class DigitalBookmarkServiceTest {
         title.setStoredContentType("application/pdf");
         title.setStoredContentLength(2048L);
         return title;
+    }
+
+    @Test
+    void createsEpubBookmarksUsingValidatedCfiLocations() {
+        Member member = new Member(); member.setId(8L);
+        DigitalTitle title = new DigitalTitle();
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsEvidenceUrl("https://example.org/epub-rights");
+        title.setStorageKey("digital-titles/4/test.epub");
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(4096L);
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(4L)).thenReturn(title);
+        when(bookmarks.save(any())).thenAnswer(call -> call.getArgument(0));
+        String cfi = "epubcfi(/6/4[chapter01]!/4/2/14)";
+
+        DigitalBookmark saved = service.createEpub("reader", 4L, cfi, "Chapter 1");
+
+        assertSame(member, saved.getMember());
+        assertSame(title, saved.getDigitalTitle());
+        assertEquals(cfi, saved.getLocationCfi());
+        assertEquals("Chapter 1", saved.getLabel());
+        assertThrows(IllegalArgumentException.class, () -> service.createEpub("reader", 4L, "not-a-cfi", null));
     }
 }
