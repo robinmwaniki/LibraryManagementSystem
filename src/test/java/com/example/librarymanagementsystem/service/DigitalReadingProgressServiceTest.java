@@ -24,6 +24,7 @@ class DigitalReadingProgressServiceTest {
         member.setId(7L);
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/rights");
         title.setStorageKey("digital-titles/12/test.pdf");
         title.setStoredContentType("application/pdf");
@@ -66,9 +67,18 @@ class DigitalReadingProgressServiceTest {
     }
 
     @Test
+    void refusesProgressUntilRightsEvidenceHasBeenApproved() {
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
+        assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
+        assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 3));
+        verifyNoInteractions(progress);
+    }
+
+    @Test
     void rejectsEpubFromPdfPageProgressEndpointsUntilEpubLocationsAreSupported() {
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/epub-rights");
         title.setStorageKey("digital-titles/12/test.epub");
         title.setStoredContentType("application/epub+zip");

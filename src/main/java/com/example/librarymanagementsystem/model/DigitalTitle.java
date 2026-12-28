@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 public class DigitalTitle {
     public enum Format { PDF, EPUB, EXTERNAL_LINK }
     public enum RightsStatus { PUBLIC_DOMAIN, OPEN_ACCESS, LIBRARY_LICENSED, LIBRARY_OWNED, LINK_ONLY }
+    public enum RightsReviewStatus { PENDING, APPROVED, REJECTED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -52,6 +53,22 @@ public class DigitalTitle {
 
     @Column(name = "rights_evidence_url", nullable = false, length = 1000)
     private String rightsEvidenceUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rights_review_status", nullable = false, length = 16)
+    private RightsReviewStatus rightsReviewStatus = RightsReviewStatus.PENDING;
+
+    @JsonIgnore
+    @Column(name = "rights_reviewed_by", length = 120)
+    private String rightsReviewedBy;
+
+    @JsonIgnore
+    @Column(name = "rights_reviewed_at")
+    private LocalDateTime rightsReviewedAt;
+
+    @JsonIgnore
+    @Column(name = "rights_review_notes", length = 1000)
+    private String rightsReviewNotes;
 
     @Column(name = "external_url", length = 1000)
     private String externalUrl;

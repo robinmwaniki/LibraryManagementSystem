@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +53,12 @@ public class DigitalTitleService {
     }
 
     private void apply(DigitalTitle title, DigitalTitleRequest request) {
+        boolean rightsChanged = title.getId() == null
+                || title.getRightsStatus() != request.getRightsStatus()
+                || title.getFormat() != request.getFormat()
+                || !Objects.equals(title.getTitle(), request.getTitle().trim())
+                || !Objects.equals(title.getAuthor(), request.getAuthor().trim())
+                || !Objects.equals(blankToNull(title.getRightsEvidenceUrl()), blankToNull(request.getRightsEvidenceUrl()));
         if (request.getRightsEvidenceUrl() == null || request.getRightsEvidenceUrl().isBlank()) {
             throw new IllegalArgumentException("Rights evidence URL is required before a digital title can be catalogued.");
         }
@@ -87,6 +94,12 @@ public class DigitalTitleService {
         title.setFormat(request.getFormat());
         title.setRightsStatus(request.getRightsStatus());
         title.setRightsEvidenceUrl(blankToNull(request.getRightsEvidenceUrl()));
+        if (rightsChanged) {
+            title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
+            title.setRightsReviewedBy(null);
+            title.setRightsReviewedAt(null);
+            title.setRightsReviewNotes(null);
+        }
         title.setExternalUrl(blankToNull(request.getExternalUrl()));
     }
 

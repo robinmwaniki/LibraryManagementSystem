@@ -686,3 +686,24 @@ databaseChangeLog:
             sql: ALTER TABLE digital_reading_progress ADD CONSTRAINT ck_digital_progress_cfi CHECK (location_cfi IS NULL OR (length(location_cfi) <= 1000 AND location_cfi LIKE 'epubcfi(%'))
         - sql:
             sql: ALTER TABLE digital_bookmarks ADD CONSTRAINT ck_digital_bookmark_cfi CHECK (location_cfi IS NULL OR (length(location_cfi) <= 1000 AND location_cfi LIKE 'epubcfi(%'))
+
+  - changeSet:
+      id: 025-digital-rights-review-workflow
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: digital_titles
+            columns:
+              - column: { name: rights_review_status, type: VARCHAR(16), defaultValue: PENDING, constraints: { nullable: false } }
+              - column: { name: rights_reviewed_by, type: VARCHAR(120) }
+              - column: { name: rights_reviewed_at, type: TIMESTAMP }
+              - column: { name: rights_review_notes, type: VARCHAR(1000) }
+        - sql:
+            sql: ALTER TABLE digital_titles ADD CONSTRAINT ck_digital_rights_review_status CHECK (rights_review_status IN ('PENDING','APPROVED','REJECTED'))
+        - createIndex:
+            tableName: digital_titles
+            indexName: idx_digital_titles_rights_review
+            columns:
+              - column: { name: active }
+              - column: { name: rights_review_status }
+              - column: { name: created_at }

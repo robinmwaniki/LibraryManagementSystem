@@ -62,7 +62,8 @@ public class DigitalBookmarkService {
 
     private DigitalTitle requireEligibleEpubTitle(Long titleId) {
         DigitalTitle title = titles.getActive(titleId);
-        if (title.getFormat() != DigitalTitle.Format.EPUB
+        if (title.getRightsReviewStatus() != DigitalTitle.RightsReviewStatus.APPROVED
+                || title.getFormat() != DigitalTitle.Format.EPUB
                 || (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
                     && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)
                 || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()
@@ -95,7 +96,8 @@ public class DigitalBookmarkService {
 
     private DigitalTitle requireEligibleTitle(Long titleId) {
         DigitalTitle title = titles.getActive(titleId);
-        if (title.getFormat() != DigitalTitle.Format.PDF
+        if (title.getRightsReviewStatus() != DigitalTitle.RightsReviewStatus.APPROVED
+                || title.getFormat() != DigitalTitle.Format.PDF
                 || (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
                     && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)
                 || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()
