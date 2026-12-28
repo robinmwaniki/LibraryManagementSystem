@@ -381,6 +381,44 @@ class DigitalContentServiceTest {
         verify(titles, never()).save(any());
     }
 
+    @Test
+    void doesNotPersistTitleWhenPrivateStorageWriteFails() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        doThrow(new IllegalStateException("object storage unavailable"))
+                .when(storage).put(anyString(), any(byte[].class), eq("application/pdf"));
+        MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf",
+                "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII));
+
+        assertThrows(IllegalStateException.class, () -> service().upload(12L, file));
+
+        assertNull(title.getStorageKey());
+        assertNull(title.getStoredContentType());
+        assertNull(title.getStoredContentLength());
+        verify(storage).put(anyString(), any(byte[].class), eq("application/pdf"));
+        verify(titles, never()).save(any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void deletesUploadedObjectWhenDatabasePersistenceFails() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        doThrow(new IllegalStateException("database write failed")).when(titles).save(title);
+        MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf",
+                "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII));
+
+        assertThrows(IllegalStateException.class, () -> service().upload(12L, file));
+
+        org.mockito.ArgumentCaptor<String> key = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(storage).put(key.capture(), any(byte[].class), eq("application/pdf"));
+        verify(storage).delete(key.getValue());
+        verify(titles).save(title);
+        verifyNoInteractions(audit);
+    }
+
     private byte[] validEpub() throws Exception {
         return zipWithEntries(new String[][] {
                 {"mimetype", "application/epub+zip"},
