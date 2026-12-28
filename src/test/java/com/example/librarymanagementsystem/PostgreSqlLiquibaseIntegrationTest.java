@@ -57,6 +57,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.TimeoutException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -786,8 +787,9 @@ class PostgreSqlLiquibaseIntegrationTest {
         title = digitalTitleRepository.saveAndFlush(title);
         Long titleId = title.getId();
 
+        AtomicInteger reviewSequence = new AtomicInteger();
         long successfulReviews = runTwoConcurrently(() -> {
-            if (Thread.currentThread().getName().endsWith("1")) {
+            if (reviewSequence.getAndIncrement() == 0) {
                 digitalRightsReviewService.review(titleId,
                         DigitalTitle.RightsReviewStatus.APPROVED, null, "reviewer-approve");
             } else {
