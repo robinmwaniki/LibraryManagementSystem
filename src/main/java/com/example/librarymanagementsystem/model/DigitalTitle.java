@@ -70,6 +70,12 @@ public class DigitalTitle {
     @Column(name = "rights_review_notes", length = 1000)
     private String rightsReviewNotes;
 
+    @Column(name = "loan_period_days")
+    private Integer loanPeriodDays;
+
+    @Column(name = "max_concurrent_readers")
+    private Integer maxConcurrentReaders;
+
     @Column(name = "external_url", length = 1000)
     private String externalUrl;
 
