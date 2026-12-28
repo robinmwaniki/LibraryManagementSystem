@@ -67,6 +67,14 @@ class DigitalReadingProgressServiceTest {
     }
 
     @Test
+    void refusesProgressUntilRightsEvidenceHasBeenApproved() {
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
+        assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
+        assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 3));
+        verifyNoInteractions(progress);
+    }
+
+    @Test
     void rejectsEpubFromPdfPageProgressEndpointsUntilEpubLocationsAreSupported() {
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
