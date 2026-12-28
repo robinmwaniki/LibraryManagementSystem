@@ -71,6 +71,22 @@ class DigitalContentServiceTest {
     }
 
     @Test
+    void locksDigitalTitleBeforeReplacingStoredContent() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        byte[] pdf = "%PDF-1.7 locked replacement".getBytes(StandardCharsets.US_ASCII);
+        MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf", pdf);
+
+        service().upload(12L, file);
+
+        verify(titles).findByIdForUpdate(12L);
+        verify(titles, never()).findById(12L);
+        verify(storage).put(eq(title.getStorageKey()), aryEq(pdf), eq("application/pdf"));
+        verify(titles).save(title);
+    }
+
+    @Test
     void acceptsWellFormedEpubWithRequiredContainerAndPackageDocument() throws Exception {
         DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.EPUB);
         when(titles.findById(12L)).thenReturn(Optional.of(title));
