@@ -170,4 +170,36 @@ class DigitalLoanServiceTest {
         verify(users).requireActiveMemberForUsername("reader");
         verify(loans).findActiveForMemberAndTitle(eq(12L), eq(8L), any());
     }
+
+    @Test
+    void allowsReborrowingAfterPreviousLoanExpires() {
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+        when(loans.countActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
+        when(loans.countActiveForTitle(eq(12L), any())).thenReturn(0L);
+        when(loans.save(any())).thenAnswer(call -> {
+            DigitalLoan loan = call.getArgument(0);
+            loan.setId(56L);
+            return loan;
+        });
+
+        DigitalLoan renewed = service.borrow("reader", 12L);
+
+        assertEquals(56L, renewed.getId());
+        assertEquals(DigitalLoan.Status.ACTIVE, renewed.getStatus());
+        verify(loans).countActiveForMemberAndTitle(eq(12L), eq(8L), any());
+        verify(loans).countActiveForTitle(eq(12L), any());
+        verify(loans).save(any(DigitalLoan.class));
+    }
+
+    @Test
+    void treatsLoanWithNoUnexpiredActiveRecordAsUnavailableForReaderActions() {
+        when(loans.findActiveForMemberAndTitle(eq(12L), eq(8L), any()))
+                .thenReturn(Optional.empty());
+
+        assertFalse(service.hasActiveLoan("reader", 12L));
+        assertThrows(IllegalStateException.class, () -> service.requireActiveLoan("reader", 12L));
+
+        verify(loans, times(2)).findActiveForMemberAndTitle(eq(12L), eq(8L), any());
+    }
+
 }
