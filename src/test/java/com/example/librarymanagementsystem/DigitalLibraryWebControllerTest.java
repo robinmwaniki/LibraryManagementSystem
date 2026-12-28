@@ -54,8 +54,6 @@ class DigitalLibraryWebControllerTest {
     private DigitalLoanService loans;
 
     @MockBean
-
-    @MockBean
     private LibraryUserService users;
 
     @Test
