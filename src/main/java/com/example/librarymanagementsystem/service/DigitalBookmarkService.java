@@ -88,6 +88,7 @@ public class DigitalBookmarkService {
         requireEligibleTitle(titleId);
         DigitalBookmark bookmark = bookmarks.findByIdAndMemberIdAndDigitalTitleId(
                         bookmarkId, member.getId(), titleId)
+                .filter(item -> item.getLocationCfi() == null)
                 .orElseThrow(() -> new IllegalArgumentException("Bookmark was not found."));
         bookmarks.delete(bookmark);
     }
