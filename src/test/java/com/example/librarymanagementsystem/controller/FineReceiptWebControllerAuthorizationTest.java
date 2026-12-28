@@ -2,6 +2,9 @@ package com.example.librarymanagementsystem.controller;
 
 import com.example.librarymanagementsystem.config.SecurityConfig;
 import com.example.librarymanagementsystem.model.FinePayment;
+import com.example.librarymanagementsystem.model.BorrowingRecord;
+import com.example.librarymanagementsystem.model.Book;
+import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.model.LibrarySettings;
 import com.example.librarymanagementsystem.repository.FinePaymentRepository;
 import com.example.librarymanagementsystem.service.LibrarySettingsService;
@@ -14,6 +17,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.mockito.Mockito.*;
@@ -61,9 +65,30 @@ class FineReceiptWebControllerAuthorizationTest {
 
     @Test
     void administratorsCanReadFinePaymentReceipts() throws Exception {
+        Member member = new Member();
+        member.setId(9L);
+        member.setFirstName("Test");
+        member.setLastName("Member");
+        member.setEmail("member@example.org");
+        member.setPhone("+254700000000");
+
+        Book book = new Book();
+        book.setId(5L);
+        book.setTitle("Test Book");
+
+        BorrowingRecord borrowing = new BorrowingRecord();
+        borrowing.setId(22L);
+        borrowing.setMember(member);
+        borrowing.setBook(book);
+        borrowing.setDueDate(LocalDateTime.of(2026, 12, 20, 12, 0));
+
         FinePayment payment = new FinePayment();
         payment.setId(41L);
+        payment.setBorrowing(borrowing);
+        payment.setAmount(new BigDecimal("125.00"));
         payment.setPaidAt(LocalDateTime.of(2026, 12, 28, 10, 30));
+        payment.setRecordedBy("librarian");
+        payment.setReference("TEST-REF-41");
         when(paymentRepository.findReceiptById(41L)).thenReturn(Optional.of(payment));
         when(librarySettingsService.getSettings()).thenReturn(new LibrarySettings());
 
