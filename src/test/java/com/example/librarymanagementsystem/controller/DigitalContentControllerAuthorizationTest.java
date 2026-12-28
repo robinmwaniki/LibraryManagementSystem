@@ -57,7 +57,8 @@ class DigitalContentControllerAuthorizationTest {
         mockMvc.perform(multipart("/api/digital-titles/12/content").file(file).with(csrf()))
                 .andExpect(status().isUnauthorized());
 
-        verify(content, times(2)).upload(eq(12L), any());
+        verify(content).upload(eq(12L), any(), eq("librarian"));
+        verify(content).upload(eq(12L), any(), eq("admin"));
     }
 
     @Test
