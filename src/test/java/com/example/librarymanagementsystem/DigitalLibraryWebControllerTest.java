@@ -140,6 +140,7 @@ class DigitalLibraryWebControllerTest {
         title.setAuthor("Test Author");
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/rights");
         title.setStorageKey("digital-titles/23/test.pdf");
         title.setStoredContentType("application/pdf");
@@ -164,6 +165,7 @@ class DigitalLibraryWebControllerTest {
         title.setAuthor("Test Author");
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/rights");
         title.setActive(true);
         when(titles.getActive(13L)).thenReturn(title);
@@ -220,6 +222,7 @@ class DigitalLibraryWebControllerTest {
         title.setAuthor("Test Author");
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setStorageKey("digital-titles/16/test.epub");
         title.setStoredContentType("application/octet-stream");
         title.setStoredContentLength(2048L);
@@ -272,6 +275,7 @@ class DigitalLibraryWebControllerTest {
         title.setAuthor("Test Author");
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl(" ");
         title.setStorageKey("digital-titles/22/unverified.pdf");
         title.setStoredContentType("application/pdf");
