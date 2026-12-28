@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface DigitalTitleRepository extends JpaRepository<DigitalTitle, Long> {
+    Page<DigitalTitle> findAllByActiveTrueAndRightsReviewStatusOrderByCreatedAtAsc(
+            DigitalTitle.RightsReviewStatus status, Pageable pageable);
     @Query("""
         SELECT d FROM DigitalTitle d
         WHERE d.active = true
