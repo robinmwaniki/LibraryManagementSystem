@@ -170,6 +170,20 @@ class DigitalContentServiceTest {
     }
 
     @Test
+    void refusesContentUntilAnAdministratorApprovesRightsEvidence() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf",
+                "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII));
+
+        assertThrows(IllegalStateException.class, () -> service().upload(12L, file));
+        assertThrows(IllegalStateException.class, () -> service().openForMember(12L));
+        verifyNoInteractions(storageProvider, storage, audit);
+        verify(titles, never()).save(any());
+    }
+
+    @Test
     void streamsOnlyActivePublicDomainOrOpenAccessContent() throws Exception {
         DigitalTitle title = title(DigitalTitle.RightsStatus.OPEN_ACCESS, DigitalTitle.Format.PDF);
         title.setStorageKey("digital-titles/12/content.pdf");
@@ -307,6 +321,7 @@ class DigitalContentServiceTest {
         title.setAuthor("Author");
         title.setFormat(format);
         title.setRightsStatus(rights);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://rights.example.org/record/12");
         title.setActive(true);
         return title;
