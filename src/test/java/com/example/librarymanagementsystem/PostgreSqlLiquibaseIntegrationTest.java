@@ -779,6 +779,10 @@ class PostgreSqlLiquibaseIntegrationTest {
 
     @Test
     void concurrentAdministratorDemotionsCannotRemoveTheLastEnabledAdministrator() throws Exception {
+        LibraryUser bootstrapAdmin = libraryUserRepository.findByUsernameIgnoreCase("integration-admin").orElseThrow();
+        bootstrapAdmin.setEnabled(false);
+        libraryUserRepository.saveAndFlush(bootstrapAdmin);
+
         LibraryUser first = createAdministrator("concurrent-admin-first");
         LibraryUser second = createAdministrator("concurrent-admin-second");
         AtomicInteger transition = new AtomicInteger();
