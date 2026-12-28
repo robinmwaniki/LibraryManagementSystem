@@ -62,7 +62,15 @@ class DigitalContentControllerAuthorizationTest {
                         .with(user("member").roles("MEMBER")))
                 .andExpect(request().asyncStarted());
 
+        when(content.openForMember(13L)).thenReturn(new DigitalContentService.Content(
+                new ByteArrayInputStream("EPUB data".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                "application/epub+zip", 9L, "application/epub+zip", 13L, DigitalTitle.Format.EPUB));
+        mockMvc.perform(get("/api/digital-titles/13/content")
+                        .with(user("member").roles("MEMBER")))
+                .andExpect(request().asyncStarted());
+
         verify(content).openForMember(12L);
+        verify(content).openForMember(13L);
     }
 
     @Test
