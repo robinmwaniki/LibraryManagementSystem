@@ -198,7 +198,7 @@ class PostgreSqlLiquibaseIntegrationTest {
                     }
                 }
 
-                assertThat(appliedAfterUpgrade).isEqualTo(25);
+                assertThat(appliedAfterUpgrade).isEqualTo(26);
                 assertThat(settingsAfterUpgrade).isEqualTo(settingsBeforeUpgrade);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
                 assertThat(columnExists(connection, "digital_bookmarks", "page_number")).isTrue();
@@ -256,6 +256,11 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("serial_subscriptions")).isTrue();
         assertThat(tableExists("serial_issues")).isTrue();
         assertThat(tableExists("digital_titles")).isTrue();
+        assertThat(columnExists("digital_titles", "loan_period_days")).isTrue();
+        assertThat(columnExists("digital_titles", "max_concurrent_readers")).isTrue();
+        assertThat(tableExists("digital_loans")).isTrue();
+        assertThat(indexExists("idx_digital_loans_title_active")).isTrue();
+        assertThat(indexExists("idx_digital_loans_member_active")).isTrue();
         assertThat(columnExists("digital_titles", "rights_review_status")).isTrue();
         assertThat(columnExists("digital_titles", "rights_reviewed_by")).isTrue();
         assertThat(columnExists("digital_titles", "rights_reviewed_at")).isTrue();
@@ -283,7 +288,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(25);
+        assertThat(changesets).isEqualTo(26);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
