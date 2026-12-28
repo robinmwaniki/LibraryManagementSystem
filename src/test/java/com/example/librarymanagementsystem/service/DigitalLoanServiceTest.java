@@ -141,4 +141,33 @@ class DigitalLoanServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.returnLoan("reader", 55L));
         verify(loans, never()).save(any());
     }
+
+    @Test
+    void requiresAnActiveMemberOwnedLoanBeforeRestrictedReaderActions() {
+        when(loans.findActiveForMemberAndTitle(eq(12L), eq(8L), any()))
+                .thenReturn(Optional.empty());
+
+        assertThrows(IllegalStateException.class, () -> service.requireActiveLoan("reader", 12L));
+
+        verify(users).requireActiveMemberForUsername("reader");
+        verify(loans).findActiveForMemberAndTitle(eq(12L), eq(8L), any());
+    }
+
+    @Test
+    void acceptsAnActiveMemberOwnedLoanForRestrictedReaderActions() {
+        DigitalLoan active = new DigitalLoan();
+        active.setId(55L);
+        active.setMember(member);
+        active.setDigitalTitle(title);
+        active.setStatus(DigitalLoan.Status.ACTIVE);
+        active.setBorrowedAt(LocalDateTime.now().minusDays(1));
+        active.setDueAt(LocalDateTime.now().plusDays(13));
+        when(loans.findActiveForMemberAndTitle(eq(12L), eq(8L), any()))
+                .thenReturn(Optional.of(active));
+
+        assertDoesNotThrow(() -> service.requireActiveLoan("reader", 12L));
+
+        verify(users).requireActiveMemberForUsername("reader");
+        verify(loans).findActiveForMemberAndTitle(eq(12L), eq(8L), any());
+    }
 }
