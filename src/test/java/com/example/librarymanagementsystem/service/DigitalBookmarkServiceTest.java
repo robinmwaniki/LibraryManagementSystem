@@ -31,6 +31,20 @@ class DigitalBookmarkServiceTest {
     }
 
     @Test
+    void rejectedRightsBlockExistingLoanBookmarksAndDoNotReadOrWriteThem() {
+        Member member = new Member(); member.setId(8L);
+        DigitalTitle title = eligiblePdf();
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.REJECTED);
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(4L)).thenReturn(title);
+
+        assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
+        assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, "Page 2"));
+
+        verifyNoInteractions(bookmarks, loans);
+    }
+
+    @Test
     void refusesBookmarksUntilRightsEvidenceHasBeenApproved() {
         Member member = new Member(); member.setId(8L);
         DigitalTitle title = eligiblePdf();
