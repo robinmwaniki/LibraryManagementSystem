@@ -28,6 +28,18 @@ class DigitalBookmarkServiceTest {
     }
 
     @Test
+    void refusesBookmarksUntilRightsEvidenceHasBeenApproved() {
+        Member member = new Member(); member.setId(8L);
+        DigitalTitle title = eligiblePdf();
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(4L)).thenReturn(title);
+        assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
+        assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
+        verifyNoInteractions(bookmarks);
+    }
+
+    @Test
     void rejectsEpubFromPdfPageBookmarkEndpointsUntilEpubLocationsAreSupported() {
         Member member = new Member(); member.setId(8L);
         DigitalTitle title = new DigitalTitle();
