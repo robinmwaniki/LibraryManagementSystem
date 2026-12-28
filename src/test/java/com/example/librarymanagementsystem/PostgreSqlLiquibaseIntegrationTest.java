@@ -737,6 +737,49 @@ class PostgreSqlLiquibaseIntegrationTest {
     }
 
     @Test
+    void expiredActiveDigitalLoanDoesNotConsumeSeatOrBlockReborrowing() {
+        Member member = createMember("expired.digital.loan.member");
+        String username = createMemberPortalUser(member, "expired-digital-loan");
+        DigitalTitle title = new DigitalTitle();
+        title.setTitle("Expired loan integration title");
+        title.setAuthor("Integration Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://rights.example.org/licences/expired-title");
+        title.setLoanPeriodDays(7);
+        title.setMaxConcurrentReaders(1);
+        title.setStorageKey("digital-titles/integration/expired.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        title = digitalTitleRepository.saveAndFlush(title);
+
+        com.example.librarymanagementsystem.model.DigitalLoan expired =
+                new com.example.librarymanagementsystem.model.DigitalLoan();
+        expired.setDigitalTitle(title);
+        expired.setMember(member);
+        expired.setStatus(com.example.librarymanagementsystem.model.DigitalLoan.Status.ACTIVE);
+        expired.setBorrowedAt(java.time.LocalDateTime.now().minusDays(8));
+        expired.setDueAt(java.time.LocalDateTime.now().minusDays(1));
+        digitalLoanRepository.saveAndFlush(expired);
+
+        assertThat(digitalLoanRepository.countActiveForTitle(
+                title.getId(), java.time.LocalDateTime.now())).isZero();
+        assertThat(digitalLoanRepository.findActiveForMemberAndTitle(
+                title.getId(), member.getId(), java.time.LocalDateTime.now())).isEmpty();
+
+        com.example.librarymanagementsystem.model.DigitalLoan replacement =
+                digitalLoanService.borrow(username, title.getId());
+
+        assertThat(replacement.getId()).isNotNull();
+        assertThat(replacement.getStatus())
+                .isEqualTo(com.example.librarymanagementsystem.model.DigitalLoan.Status.ACTIVE);
+        assertThat(digitalLoanRepository.countActiveForTitle(
+                title.getId(), java.time.LocalDateTime.now())).isEqualTo(1);
+    }
+
+    @Test
     void concurrentLicensedDigitalLoansRespectTheConfiguredReaderLimit() throws Exception {
         Member firstMember = createMember("concurrent.digital.loan.first");
         Member secondMember = createMember("concurrent.digital.loan.second");
