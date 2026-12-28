@@ -21,6 +21,22 @@ public class DigitalBookmarkController {
     public record BookmarkResponse(Long id, int pageNumber, String label, LocalDateTime createdAt) {
         static BookmarkResponse from(DigitalBookmark b) { return new BookmarkResponse(b.getId(), b.getPageNumber(), b.getLabel(), b.getCreatedAt()); }
     }
+    public record EpubBookmarkRequest(@jakarta.validation.constraints.NotBlank @Size(max=1000) String cfi, @Size(max=120) String label) {}
+    public record EpubBookmarkResponse(Long id, String cfi, String label, LocalDateTime createdAt) {
+        static EpubBookmarkResponse from(DigitalBookmark b) { return new EpubBookmarkResponse(b.getId(), b.getLocationCfi(), b.getLabel(), b.getCreatedAt()); }
+    }
+    @GetMapping("/epub")
+    public List<EpubBookmarkResponse> listEpub(@PathVariable Long titleId, Authentication auth) {
+        return service.listEpub(auth.getName(), titleId).stream().map(EpubBookmarkResponse::from).toList();
+    }
+    @PostMapping("/epub")
+    public EpubBookmarkResponse createEpub(@PathVariable Long titleId, @Valid @RequestBody EpubBookmarkRequest request, Authentication auth) {
+        return EpubBookmarkResponse.from(service.createEpub(auth.getName(), titleId, request.cfi(), request.label()));
+    }
+    @DeleteMapping("/epub/{bookmarkId}")
+    public void deleteEpub(@PathVariable Long titleId, @PathVariable Long bookmarkId, Authentication auth) {
+        service.deleteEpub(auth.getName(), titleId, bookmarkId);
+    }
     @GetMapping
     public List<BookmarkResponse> list(@PathVariable Long titleId, Authentication auth) {
         return service.list(auth.getName(), titleId).stream().map(BookmarkResponse::from).toList();

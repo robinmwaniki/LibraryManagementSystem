@@ -29,6 +29,9 @@ public class DigitalReadingProgress {
     @Column(name = "page_number", nullable = false)
     private int pageNumber = 1;
 
+    @Column(name = "location_cfi", length = 1000)
+    private String locationCfi;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 

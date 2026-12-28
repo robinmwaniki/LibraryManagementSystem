@@ -69,6 +69,8 @@ public class DigitalLibraryWebController {
         model.addAttribute("title", title);
         model.addAttribute("canRead", pdfAvailable);
         model.addAttribute("epubAvailable", epubAvailable);
+        model.addAttribute("canReadEpub", epubAvailable);
+        model.addAttribute("savedCfi", epubAvailable ? progress.getEpubLocation(authentication.getName(), id) : null);
         model.addAttribute("savedPage", pdfAvailable ? progress.getPage(authentication.getName(), id) : 1);
         return "member/digital-reader";
     }

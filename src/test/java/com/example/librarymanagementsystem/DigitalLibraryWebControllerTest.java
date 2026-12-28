@@ -203,7 +203,8 @@ class DigitalLibraryWebControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("member/digital-reader"))
                 .andExpect(model().attribute("canRead", false))
-                .andExpect(model().attribute("epubAvailable", true));
+                .andExpect(model().attribute("epubAvailable", true))
+                .andExpect(model().attribute("canReadEpub", true));
 
         verify(progress, never()).getPage(anyString(), any(Long.class));
     }

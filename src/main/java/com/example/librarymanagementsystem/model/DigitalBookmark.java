@@ -20,6 +20,8 @@ public class DigitalBookmark {
     private DigitalTitle digitalTitle;
     @Column(name = "page_number", nullable = false)
     private int pageNumber;
+    @Column(name = "location_cfi", length = 1000)
+    private String locationCfi;
     @Column(length = 120)
     private String label;
     @Column(name = "created_at", nullable = false, updatable = false)
