@@ -34,7 +34,7 @@ class DigitalTitleLifecycleTest {
     @Test
     void archiveIsSoftAndPersistsInactiveState() {
         DigitalTitle active = title();
-        when(digitalTitles.findById(42L)).thenReturn(Optional.of(active));
+        when(digitalTitles.findByIdForUpdate(42L)).thenReturn(Optional.of(active));
         when(digitalTitles.save(active)).thenReturn(active);
 
         service.archive(42L);
@@ -48,7 +48,7 @@ class DigitalTitleLifecycleTest {
     void cannotArchiveAnAlreadyArchivedTitle() {
         DigitalTitle archived = title();
         archived.setActive(false);
-        when(digitalTitles.findById(42L)).thenReturn(Optional.of(archived));
+        when(digitalTitles.findByIdForUpdate(42L)).thenReturn(Optional.of(archived));
 
         assertThrows(IllegalArgumentException.class, () -> service.archive(42L));
         verify(digitalTitles, never()).save(any());
@@ -91,7 +91,7 @@ class DigitalTitleLifecycleTest {
         existing.setStoredContentLength(1024L);
         DigitalTitleRequest update = request();
         update.setFormat(DigitalTitle.Format.EPUB);
-        when(digitalTitles.findById(42L)).thenReturn(Optional.of(existing));
+        when(digitalTitles.findByIdForUpdate(42L)).thenReturn(Optional.of(existing));
 
         assertThrows(IllegalArgumentException.class, () -> service.update(42L, update));
 
