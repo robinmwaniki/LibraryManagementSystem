@@ -23,8 +23,9 @@ public class DigitalContentController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
-    public ResponseEntity<Void> upload(@PathVariable Long titleId, @RequestParam("file") MultipartFile file) {
-        content.upload(titleId, file);
+    public ResponseEntity<Void> upload(@PathVariable Long titleId, @RequestParam("file") MultipartFile file,
+                                       Authentication authentication) {
+        content.upload(titleId, file, authentication.getName());
         return ResponseEntity.noContent().build();
     }
 
