@@ -78,6 +78,11 @@ public class DigitalTitleService {
     }
 
     private void apply(DigitalTitle title, DigitalTitleRequest request) {
+        if (title.getId() != null && title.getStorageKey() != null && !title.getStorageKey().isBlank()
+                && title.getFormat() != request.getFormat()) {
+            throw new IllegalArgumentException(
+                    "A digital title's format cannot be changed while stored content exists. Upload a replacement file in the existing format.");
+        }
         boolean rightsChanged = title.getId() == null
                 || title.getRightsStatus() != request.getRightsStatus()
                 || title.getFormat() != request.getFormat()
