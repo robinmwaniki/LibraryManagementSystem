@@ -61,6 +61,28 @@ class DigitalTitleServiceTest {
     }
 
     @Test
+    void titleMetadataChangeIsAuditedAndRequiresRightsReapproval() {
+        DigitalTitle existing = new DigitalTitle();
+        existing.setId(22L);
+        existing.setTitle("Old title");
+        existing.setAuthor("Author");
+        existing.setFormat(DigitalTitle.Format.PDF);
+        existing.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        existing.setRightsEvidenceUrl("https://rights.example.org/record/22");
+        existing.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        when(digitalTitles.findById(22L)).thenReturn(java.util.Optional.of(existing));
+        when(digitalTitles.save(existing)).thenReturn(existing);
+        DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        request.setTitle("Updated title");
+
+        DigitalTitle updated = service.update(22L, request);
+
+        assertEquals(DigitalTitle.RightsReviewStatus.PENDING, updated.getRightsReviewStatus());
+        verify(audit).record(eq("DIGITAL_RIGHTS_METADATA_CHANGED"), eq("DIGITAL_TITLE"), eq(22L),
+                contains("title=Old title"), contains("title=Updated title"));
+    }
+
+    @Test
     void archivesTitleAndWritesAuditEvent() {
         DigitalTitle existing = new DigitalTitle();
         existing.setId(33L);
