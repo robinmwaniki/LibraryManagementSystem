@@ -47,11 +47,13 @@ public class DigitalTitleService {
         DigitalTitle title = digitalTitles.findById(id).filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
         String previousRights = title.getRightsStatus() + ",format=" + title.getFormat()
+                + ",title=" + title.getTitle() + ",author=" + title.getAuthor()
                 + ",evidence=" + evidenceHost(title.getRightsEvidenceUrl());
         String previousReview = String.valueOf(title.getRightsReviewStatus());
         apply(title, request);
         DigitalTitle saved = digitalTitles.save(title);
         String updatedRights = saved.getRightsStatus() + ",format=" + saved.getFormat()
+                + ",title=" + saved.getTitle() + ",author=" + saved.getAuthor()
                 + ",evidence=" + evidenceHost(saved.getRightsEvidenceUrl());
         if (!previousRights.equals(updatedRights)) {
             audit.record("DIGITAL_RIGHTS_METADATA_CHANGED", "DIGITAL_TITLE", id,
