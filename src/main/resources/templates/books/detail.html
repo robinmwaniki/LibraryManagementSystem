@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title th:text="${book.title + ' | Library catalogue'}">Book details</title>
+<link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
+<link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div sec:authorize="hasAnyRole('ADMIN','LIBRARIAN')" th:replace="~{fragments/shell :: navbar}"></div><div sec:authorize="hasRole('MEMBER')" th:replace="~{fragments/shell :: member-navbar}"></div>
+<main class="container py-4 py-lg-5">
+<nav aria-label="breadcrumb" class="mb-4"><ol class="breadcrumb"><li class="breadcrumb-item" sec:authorize="hasAnyRole('ADMIN','LIBRARIAN')"><a th:href="@{/}">Home</a></li><li class="breadcrumb-item" sec:authorize="hasRole('MEMBER')"><a th:href="@{/member/dashboard}">My account</a></li><li class="breadcrumb-item"><a th:href="@{/books}">Books</a></li><li class="breadcrumb-item active" aria-current="page">Book details</li></ol></nav>
+<section class="card border-0 shadow-sm"><div class="card-body p-4">
+<div class="row g-4 align-items-start">
+<div class="col-sm-4 col-md-3 text-center"><img class="img-fluid rounded shadow-sm book-cover-detail" referrerpolicy="no-referrer" th:src="${book.coverImageUrl} ?: @{/images/book-placeholder.svg}" th:alt="${'Cover of ' + book.title}" onerror="this.onerror=null;this.src='/images/book-placeholder.svg'"></div>
+<div class="col-sm-8 col-md-9">
+<p class="small text-uppercase fw-semibold text-secondary mb-1">Catalogue record</p>
+<h1 class="h3 mb-2" th:text="${book.title}">Book title</h1>
+<p class="text-secondary mb-3" th:text="${'by ' + book.author}">by Author</p>
+<div class="d-flex flex-wrap gap-2 mb-4"><span class="badge text-bg-light border" th:text="${book.category} ?: 'Uncategorised'">Category</span><span th:if="${book.availableCopies > 0}" class="badge text-bg-success" th:text="${book.availableCopies + ' available'}">Available</span><span th:if="${book.availableCopies == 0}" class="badge text-bg-secondary">Out of stock</span></div>
+<dl class="row mb-4">
+<dt class="col-sm-4">ISBN</dt><dd class="col-sm-8" th:text="${book.isbn} ?: 'Not recorded'">ISBN</dd>
+<dt class="col-sm-4">Publisher</dt><dd class="col-sm-8" th:text="${book.publisher} ?: 'Not recorded'">Publisher</dd>
+<dt class="col-sm-4">Publication year</dt><dd class="col-sm-8" th:text="${book.publicationYear} ?: 'Not recorded'">Year</dd>
+<dt class="col-sm-4">Copies</dt><dd class="col-sm-8" th:text="${book.availableCopies + ' available of ' + book.totalCopies}">2 of 4</dd>
+<dt class="col-sm-4">Shelf location</dt><dd class="col-sm-8" th:text="${book.shelfLocation} ?: 'Not recorded'">A1</dd>
+</dl>
+<div class="d-flex flex-wrap gap-2"><form sec:authorize="hasRole('MEMBER')" method="post" th:action="@{/member/reservations}"><input type="hidden" name="bookId" th:value="${book.id}"><button class="btn btn-primary" type="submit">Reserve this book</button></form><a sec:authorize="hasAnyRole('ADMIN','LIBRARIAN')" class="btn btn-primary" th:href="@{/books/edit/{id}(id=${book.id})}">Edit book</a><a sec:authorize="hasAnyRole('ADMIN','LIBRARIAN')" class="btn btn-outline-primary" th:href="@{/books/{id}/inventory(id=${book.id})}">Inventory history</a><a class="btn btn-outline-secondary" th:href="@{/books}">Back to catalogue</a></div>
+<p class="small text-secondary mt-3 mb-0">Cover artwork is looked up by ISBN from Open Library. A local placeholder is shown when no cover is available.</p>
+</div></div></div></section>
+</main>
+<script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
+<div th:replace="~{fragments/shell :: footer}"></div>
+</body></html>

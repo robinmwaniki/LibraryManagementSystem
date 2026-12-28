@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320" viewBox="0 0 240 320" role="img" aria-labelledby="title desc">
+<title id="title">Book cover unavailable</title>
+<desc id="desc">A neutral placeholder illustration of a closed book.</desc>
+<rect width="240" height="320" rx="14" fill="#eef1f5"/>
+<rect x="46" y="42" width="148" height="236" rx="8" fill="#cbd5e1"/>
+<path d="M68 42v236" stroke="#94a3b8" stroke-width="8"/>
+<path d="M92 112h78M92 132h62M92 152h70" stroke="#94a3b8" stroke-width="7" stroke-linecap="round"/>
+<text x="120" y="242" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#64748b">No cover available</text>
+</svg>

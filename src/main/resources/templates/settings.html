@@ -1,0 +1,120 @@
+<!-- src/main/resources/templates/settings.html -->
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Settings - Library Management</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div th:replace="~{fragments/shell :: navbar}"></div>
+
+<main class="container py-4 py-lg-5 admin-settings">
+    <div class="mb-4"><p class="small text-uppercase fw-semibold text-secondary mb-1">Administration</p><h1 class="h3 mb-1">Library settings</h1><p class="text-secondary mb-0">Manage the borrowing policy and fine configuration applied across the library.</p></div>
+    <div class="row">
+        <div class="col-md-7 offset-md-2">
+
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a th:href="@{/}">Home</a></li>
+                    <li class="breadcrumb-item active">Settings</li>
+                </ol>
+            </nav>
+
+            <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                ✅ <span th:text="${success}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                ❌ <span th:text="${error}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom"><h2 class="h5 mb-0">Operational policy</h2></div>
+                <div class="card-body">
+                    <p class="text-muted">
+                        These settings control how borrowing works for every member.
+                        Changes apply immediately to new borrowings and to fines calculated on return.
+                    </p>
+
+                    <form th:action="@{/settings}" method="post">
+
+                        <section class="settings-section mb-4">
+                            <h3 class="h6 mb-1">Borrowing policy</h3>
+                            <p class="small text-secondary mb-3">Set the standard loan duration for new loans and renewals.</p>
+                        <div class="mb-3">
+                            <label for="loanPeriodDays" class="form-label">Loan Period (days) *</label>
+                            <input type="number" class="form-control" id="loanPeriodDays"
+                                   name="loanPeriodDays" th:value="${settings.loanPeriodDays}"
+                                   min="1" max="365" required>
+                            <div class="form-text">
+                                How many days a member can keep a borrowed book before it's overdue.
+                            </div>
+                        </div>
+
+                        </section>
+                        <section class="settings-section mb-4">
+                            <h3 class="h6 mb-1">Currency and fines</h3>
+                            <p class="small text-secondary mb-3">Choose the currency and configure late-return charges.</p>
+                        <div class="mb-3">
+                            <label for="currencyCode" class="form-label">Library Currency *</label>
+                            <input type="text" class="form-control" id="currencyCode" name="currencyCode"
+                                   th:value="${settings.currencyCode}" minlength="3" maxlength="3"
+                                   pattern="[A-Za-z]{3}" autocomplete="off" required>
+                            <div class="form-text">Enter a valid ISO 4217 currency code, for example KES.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="finePerDay" class="form-label">Fine Per Day Late *</label>
+                            <div class="input-group">
+                                <span class="input-group-text" th:text="${settings.currencyCode}">KES</span>
+                                <input type="number" step="0.01" class="form-control" id="finePerDay"
+                                       name="finePerDay" th:value="${settings.finePerDay}"
+                                       min="0" required>
+                            </div>
+                            <div class="form-text">
+                                Charged every-day until a book is returned after its due date.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="maxFine" class="form-label">Maximum Fine (optional)</label>
+                            <div class="input-group">
+                                <span class="input-group-text" th:text="${settings.currencyCode}">KES</span>
+                                <input type="number" step="0.01" class="form-control" id="maxFine"
+                                       name="maxFine" th:value="${settings.maxFine}"
+                                       min="0" placeholder="No cap">
+                            </div>
+                            <div class="form-text">
+                                Leave blank for no cap, otherwise fines will never exceed this amount.
+                            </div>
+                        </div>
+
+                        </section>
+                        <section class="settings-section mb-4">
+                            <h3 class="h6 mb-1">Notification channels</h3>
+                            <p class="small text-secondary mb-3">Enable channels available to the library. Members must also opt in individually.</p>
+                            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="emailNotificationsEnabled" name="emailNotificationsEnabled" value="true" th:checked="${settings.emailNotificationsEnabled}"><label class="form-check-label" for="emailNotificationsEnabled">Email reminders</label></div>
+                            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="smsNotificationsEnabled" name="smsNotificationsEnabled" value="true" th:checked="${settings.smsNotificationsEnabled}"><label class="form-check-label" for="smsNotificationsEnabled">SMS reminders</label><div class="form-text">Requires SMS endpoint, API key and sender ID environment configuration.</div></div>
+                            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="inAppNotificationsEnabled" name="inAppNotificationsEnabled" value="true" th:checked="${settings.inAppNotificationsEnabled}"><label class="form-check-label" for="inAppNotificationsEnabled">In-app reminders</label></div>
+                        </section>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
+                            <span class="small text-secondary">Changes apply to new loans and future fine calculations.</span>
+                            <button type="submit" class="btn btn-primary">Save settings</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/shell :: footer}"></div>
+
+<script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>
