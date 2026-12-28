@@ -41,7 +41,7 @@ public class DigitalRightsReviewService {
             throw new IllegalArgumentException("A reason is required when rejecting rights evidence.");
         }
 
-        DigitalTitle title = titles.findById(titleId).filter(DigitalTitle::isActive)
+        DigitalTitle title = titles.findByIdForUpdate(titleId).filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
         if (decision == DigitalTitle.RightsReviewStatus.APPROVED
                 && !validEvidenceUrl(title.getRightsEvidenceUrl())) {
