@@ -69,8 +69,8 @@ class DigitalContentControllerAuthorizationTest {
                         .with(user("member").roles("MEMBER")))
                 .andExpect(request().asyncStarted());
 
-        verify(content).openForMember(12L);
-        verify(content).openForMember(13L);
+        verify(content).openForMember(12L, "member");
+        verify(content).openForMember(13L, "member");
     }
 
     @Test
