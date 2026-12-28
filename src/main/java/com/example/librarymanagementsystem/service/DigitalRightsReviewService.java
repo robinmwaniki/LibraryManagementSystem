@@ -28,7 +28,7 @@ public class DigitalRightsReviewService {
         if (decision == null || decision == DigitalTitle.RightsReviewStatus.PENDING) {
             throw new IllegalArgumentException("Choose APPROVED or REJECTED for a rights-review decision.");
         }
-        if (reviewer == null || reviewer.isBlank()) {
+        if (reviewer == null || reviewer.isBlank() || reviewer.trim().length() > 120) {
             throw new IllegalArgumentException("An authenticated reviewer is required.");
         }
         String normalizedNotes = notes == null || notes.isBlank() ? null : notes.trim();
