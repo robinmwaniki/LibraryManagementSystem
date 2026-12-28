@@ -17,6 +17,7 @@ import static org.mockito.Mockito.*;
 class DigitalTitleServiceTest {
     @Mock private DigitalTitleRepository digitalTitles;
     @Mock private BookRepository books;
+    @Mock private AuditService audit;
     @InjectMocks private DigitalTitleService service;
 
     @Test
@@ -30,6 +31,8 @@ class DigitalTitleServiceTest {
         assertTrue(created.isActive());
         assertEquals(DigitalTitle.RightsReviewStatus.PENDING, created.getRightsReviewStatus());
         verify(digitalTitles).save(any(DigitalTitle.class));
+        verify(audit).record(eq("DIGITAL_TITLE_CREATED"), eq("DIGITAL_TITLE"), isNull(), isNull(),
+                contains("rights=PUBLIC_DOMAIN"));
     }
 
     @Test
@@ -53,6 +56,22 @@ class DigitalTitleServiceTest {
         assertNull(updated.getRightsReviewedBy());
         assertNull(updated.getRightsReviewedAt());
         assertNull(updated.getRightsReviewNotes());
+        verify(audit).record(eq("DIGITAL_RIGHTS_METADATA_CHANGED"), eq("DIGITAL_TITLE"), eq(21L),
+                contains("evidence=rights.example.org"), contains("reviewStatus=PENDING"));
+    }
+
+    @Test
+    void archivesTitleAndWritesAuditEvent() {
+        DigitalTitle existing = new DigitalTitle();
+        existing.setId(33L);
+        existing.setActive(true);
+        when(digitalTitles.findById(33L)).thenReturn(java.util.Optional.of(existing));
+        when(digitalTitles.save(existing)).thenReturn(existing);
+
+        service.archive(33L);
+
+        assertFalse(existing.isActive());
+        verify(audit).record("DIGITAL_TITLE_ARCHIVED", "DIGITAL_TITLE", 33L, "active=true", "active=false");
     }
 
     @Test
