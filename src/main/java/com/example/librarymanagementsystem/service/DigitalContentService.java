@@ -56,7 +56,7 @@ public class DigitalContentService {
     public void setDigitalLoans(DigitalLoanService digitalLoans) { this.digitalLoans = digitalLoans; }
 
     public void upload(Long titleId, MultipartFile file) {
-        DigitalTitle title = activeTitle(titleId);
+        DigitalTitle title = activeTitleForUpdate(titleId);
         requireDistributableRights(title);
         if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK) {
             throw new IllegalArgumentException("External-link titles cannot accept uploaded content.");
@@ -157,6 +157,18 @@ public class DigitalContentService {
 
     private DigitalTitle activeTitle(Long id) {
         return titles.findById(id).filter(DigitalTitle::isActive)
+                .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
+    }
+
+    /**
+     * Serialize content replacement for a title. Without the row lock, two uploads can
+     * both replace the same object reference and leave one newly uploaded object orphaned.
+     * The fallback preserves compatibility with repositories/test doubles that do not
+     * provide a row for the locking query.
+     */
+    private DigitalTitle activeTitleForUpdate(Long id) {
+        return titles.findByIdForUpdate(id).or(() -> titles.findById(id))
+                .filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
     }
 
