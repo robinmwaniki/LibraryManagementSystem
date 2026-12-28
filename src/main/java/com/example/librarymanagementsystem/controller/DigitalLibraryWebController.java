@@ -1,9 +1,11 @@
 package com.example.librarymanagementsystem.controller;
 
 import com.example.librarymanagementsystem.model.DigitalTitle;
+import com.example.librarymanagementsystem.model.DigitalLoan;
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.service.DigitalReadingProgressService;
 import com.example.librarymanagementsystem.service.DigitalTitleService;
+import com.example.librarymanagementsystem.service.DigitalLoanService;
 import com.example.librarymanagementsystem.service.LibraryUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -28,6 +30,7 @@ public class DigitalLibraryWebController {
 
     private final DigitalTitleService titles;
     private final DigitalReadingProgressService progress;
+    private final DigitalLoanService loans;
     private final LibraryUserService users;
 
     @GetMapping
@@ -60,15 +63,35 @@ public class DigitalLibraryWebController {
         boolean storedContentAvailable = title.getStorageKey() != null && !title.getStorageKey().isBlank()
                 && title.getStoredContentType() != null && title.getStoredContentLength() != null
                 && title.getStoredContentLength() > 0;
-        boolean pdfAvailable = rightsAllowReading && storedContentAvailable
+        boolean loanControlled = title.getRightsStatus() == DigitalTitle.RightsStatus.LIBRARY_LICENSED
+                || title.getRightsStatus() == DigitalTitle.RightsStatus.LIBRARY_OWNED;
+        boolean loanPolicyConfigured = title.getLoanPeriodDays() != null && title.getLoanPeriodDays() > 0
+                && title.getMaxConcurrentReaders() != null && title.getMaxConcurrentReaders() > 0;
+        java.util.Optional<DigitalLoan> activeLoan = loanControlled && loanPolicyConfigured
+                && storedContentAvailable && title.getRightsReviewStatus() == DigitalTitle.RightsReviewStatus.APPROVED
+                ? loans.activeLoan(authentication.getName(), id) : java.util.Optional.empty();
+        boolean loanAccess = activeLoan.isPresent();
+        boolean canBorrow = loanControlled && loanPolicyConfigured && storedContentAvailable
+                && title.getRightsReviewStatus() == DigitalTitle.RightsReviewStatus.APPROVED
+                && title.getRightsEvidenceUrl() != null && !title.getRightsEvidenceUrl().isBlank()
+                && !loanAccess && ((title.getFormat() == DigitalTitle.Format.PDF
+                    && "application/pdf".equals(title.getStoredContentType()))
+                    || (title.getFormat() == DigitalTitle.Format.EPUB
+                    && "application/epub+zip".equals(title.getStoredContentType())));
+        boolean pdfAvailable = (rightsAllowReading || loanAccess) && storedContentAvailable
                 && title.getFormat() == DigitalTitle.Format.PDF
                 && "application/pdf".equals(title.getStoredContentType());
-        boolean epubAvailable = rightsAllowReading && storedContentAvailable
+        boolean epubAvailable = (rightsAllowReading || loanAccess) && storedContentAvailable
                 && title.getFormat() == DigitalTitle.Format.EPUB
                 && "application/epub+zip".equals(title.getStoredContentType());
         model.addAttribute("member", member);
         model.addAttribute("title", title);
         model.addAttribute("canRead", pdfAvailable);
+        model.addAttribute("canBorrow", canBorrow);
+        model.addAttribute("loanControlled", loanControlled);
+        model.addAttribute("loanPolicyConfigured", loanPolicyConfigured);
+        model.addAttribute("activeLoanId", activeLoan.map(DigitalLoan::getId).orElse(null));
+        model.addAttribute("activeLoanDueAt", activeLoan.map(DigitalLoan::getDueAt).orElse(null));
         model.addAttribute("epubAvailable", epubAvailable);
         model.addAttribute("canReadEpub", epubAvailable);
         model.addAttribute("savedCfi", epubAvailable ? progress.getEpubLocation(authentication.getName(), id) : null);
