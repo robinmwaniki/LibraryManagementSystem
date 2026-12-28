@@ -37,6 +37,17 @@ public interface DigitalLoanRepository extends JpaRepository<DigitalLoan, Long> 
 
     @Query("""
         select l from DigitalLoan l
+        where l.digitalTitle.id = :titleId
+          and l.member.id = :memberId
+          and l.status = com.example.librarymanagementsystem.model.DigitalLoan.Status.ACTIVE
+          and l.dueAt > :now
+        """)
+    Optional<DigitalLoan> findActiveForMemberAndTitle(@Param("titleId") Long titleId,
+                                                       @Param("memberId") Long memberId,
+                                                       @Param("now") LocalDateTime now);
+
+    @Query("""
+        select l from DigitalLoan l
         where l.member.id = :memberId
           and l.status = com.example.librarymanagementsystem.model.DigitalLoan.Status.ACTIVE
           and l.dueAt > :now
