@@ -12,6 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -44,6 +46,27 @@ class DigitalReadingProgressControllerAuthorizationTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void onlyMembersCanReadAndSaveTheirEpubLocation() throws Exception {
+        mockMvc.perform(get("/api/digital-titles/12/progress/epub"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/digital-titles/12/progress/epub")
+                        .with(user("staff").roles("LIBRARIAN")))
+                .andExpect(status().isForbidden());
+        when(service.getEpubLocation("member", 12L)).thenReturn("epubcfi(/6/4[chapter01]!/4/2/14)");
+        mockMvc.perform(get("/api/digital-titles/12/progress/epub")
+                        .with(user("member").roles("MEMBER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cfi").value("epubcfi(/6/4[chapter01]!/4/2/14)"));
+        mockMvc.perform(put("/api/digital-titles/12/progress/epub")
+                        .with(user("member").roles("MEMBER")).with(csrf())
+                        .contentType("application/json")
+                        .content("{\"cfi\":\"epubcfi(/6/4[chapter01]!/4/2/14)\"}"))
+                .andExpect(status().isOk());
+        verify(service).getEpubLocation("member", 12L);
+        verify(service).saveEpubLocation(eq("member"), eq(12L), eq("epubcfi(/6/4[chapter01]!/4/2/14)"));
     }
 
     @Test
