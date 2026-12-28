@@ -30,9 +30,16 @@ class DigitalContentServiceTest {
     @Mock private ObjectProvider<DigitalContentStorage> storageProvider;
     @Mock private DigitalContentStorage storage;
     @Mock private AuditService audit;
+    @Mock private DigitalContentScanner scanner;
 
     private DigitalContentService service() {
         return new DigitalContentService(titles, storageProvider, audit);
+    }
+
+    private DigitalContentService serviceWithScanner() {
+        DigitalContentService service = service();
+        service.setScanner(scanner);
+        return service;
     }
 
     @Test
@@ -167,6 +174,53 @@ class DigitalContentServiceTest {
 
         verify(titles, never()).save(any());
         verifyNoInteractions(storage);
+    }
+
+    @Test
+    void scansUploadBeforeWritingItToPrivateStorage() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        when(scanner.scan(any(byte[].class))).thenReturn(new DigitalContentScanner.ScanResult(true, "OK"));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        byte[] pdf = "%PDF-1.7 clean".getBytes(StandardCharsets.US_ASCII);
+        MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf", pdf);
+
+        serviceWithScanner().upload(12L, file);
+
+        org.mockito.InOrder order = inOrder(scanner, storage);
+        order.verify(scanner).scan(aryEq(pdf));
+        order.verify(storage).put(eq(title.getStorageKey()), aryEq(pdf), eq("application/pdf"));
+        verify(titles).save(title);
+    }
+
+    @Test
+    void rejectsInfectedUploadBeforePrivateStorageIsAccessed() {
+        when(titles.findById(12L)).thenReturn(Optional.of(
+                title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF)));
+        when(scanner.scan(any(byte[].class))).thenReturn(new DigitalContentScanner.ScanResult(false, "Eicar-Test-Signature"));
+        MockMultipartFile file = new MockMultipartFile("file", "infected.pdf", "application/pdf",
+                "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII));
+
+        assertThrows(IllegalArgumentException.class, () -> serviceWithScanner().upload(12L, file));
+
+        verify(scanner).scan(any(byte[].class));
+        verifyNoInteractions(storageProvider, storage);
+        verify(titles, never()).save(any());
+    }
+
+    @Test
+    void blocksUploadWhenConfiguredScannerIsUnavailable() {
+        when(titles.findById(12L)).thenReturn(Optional.of(
+                title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF)));
+        when(scanner.scan(any(byte[].class))).thenThrow(new IllegalStateException("scanner offline"));
+        MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf",
+                "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII));
+
+        assertThrows(IllegalStateException.class, () -> serviceWithScanner().upload(12L, file));
+
+        verify(scanner).scan(any(byte[].class));
+        verifyNoInteractions(storageProvider, storage);
+        verify(titles, never()).save(any());
     }
 
     @Test
