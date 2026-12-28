@@ -38,7 +38,7 @@ class DigitalRightsReviewWebControllerTest {
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/digital-rights-review"));
-        verify(service).queue(com.example.librarymanagementsystem.model.DigitalTitle.RightsReviewStatus.PENDING,
+        verify(service).queue(eq(com.example.librarymanagementsystem.model.DigitalTitle.RightsReviewStatus.PENDING),
                 org.mockito.ArgumentMatchers.any());
     }
 }
