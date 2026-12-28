@@ -15,11 +15,12 @@ public class DigitalBookmarkService {
     private final LibraryUserService users;
     private final DigitalTitleService titles;
     private final DigitalBookmarkRepository bookmarks;
+    private final DigitalLoanService loans;
 
     @Transactional(readOnly = true)
     public List<DigitalBookmark> list(String username, Long titleId) {
         Member member = users.requireActiveMemberForUsername(username);
-        requireEligibleTitle(titleId);
+        requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
         return bookmarks.findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(member.getId(), titleId);
     }
 
@@ -27,7 +28,7 @@ public class DigitalBookmarkService {
         if (page < 1 || page > MAX_PAGE_NUMBER) throw new IllegalArgumentException("Page number must be between 1 and 100000.");
         if (label != null && label.trim().length() > 120) throw new IllegalArgumentException("Bookmark label cannot exceed 120 characters.");
         Member member = users.requireActiveMemberForUsername(username);
-        DigitalTitle title = requireEligibleTitle(titleId);
+        DigitalTitle title = requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
         DigitalBookmark bookmark = new DigitalBookmark();
         bookmark.setMember(member);
         bookmark.setDigitalTitle(title);
@@ -39,7 +40,7 @@ public class DigitalBookmarkService {
     @Transactional(readOnly = true)
     public List<DigitalBookmark> listEpub(String username, Long titleId) {
         Member member = users.requireActiveMemberForUsername(username);
-        requireEligibleEpubTitle(titleId);
+        requireEligibleTitle(username, titleId, DigitalTitle.Format.EPUB);
         return bookmarks.findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNotNullOrderByCreatedAtAsc(member.getId(), titleId);
     }
 
@@ -50,7 +51,7 @@ public class DigitalBookmarkService {
         }
         if (label != null && label.trim().length() > 120) throw new IllegalArgumentException("Bookmark label cannot exceed 120 characters.");
         Member member = users.requireActiveMemberForUsername(username);
-        DigitalTitle title = requireEligibleEpubTitle(titleId);
+        DigitalTitle title = requireEligibleTitle(username, titleId, DigitalTitle.Format.EPUB);
         DigitalBookmark bookmark = new DigitalBookmark();
         bookmark.setMember(member);
         bookmark.setDigitalTitle(title);
@@ -60,24 +61,9 @@ public class DigitalBookmarkService {
         return bookmarks.save(bookmark);
     }
 
-    private DigitalTitle requireEligibleEpubTitle(Long titleId) {
-        DigitalTitle title = titles.getActive(titleId);
-        if (title.getRightsReviewStatus() != DigitalTitle.RightsReviewStatus.APPROVED
-                || title.getFormat() != DigitalTitle.Format.EPUB
-                || (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
-                    && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)
-                || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()
-                || title.getStorageKey() == null || title.getStorageKey().isBlank()
-                || !"application/epub+zip".equals(title.getStoredContentType())
-                || title.getStoredContentLength() == null || title.getStoredContentLength() <= 0) {
-            throw new IllegalStateException("EPUB bookmarks are unavailable until an authorized EPUB is stored.");
-        }
-        return title;
-    }
-
     public void deleteEpub(String username, Long titleId, Long bookmarkId) {
         Member member = users.requireActiveMemberForUsername(username);
-        requireEligibleEpubTitle(titleId);
+        requireEligibleTitle(username, titleId, DigitalTitle.Format.EPUB);
         DigitalBookmark bookmark = bookmarks.findByIdAndMemberIdAndDigitalTitleId(bookmarkId, member.getId(), titleId)
                 .filter(item -> item.getLocationCfi() != null)
                 .orElseThrow(() -> new IllegalArgumentException("Bookmark was not found."));
@@ -86,7 +72,7 @@ public class DigitalBookmarkService {
 
     public void delete(String username, Long titleId, Long bookmarkId) {
         Member member = users.requireActiveMemberForUsername(username);
-        requireEligibleTitle(titleId);
+        requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
         DigitalBookmark bookmark = bookmarks.findByIdAndMemberIdAndDigitalTitleId(
                         bookmarkId, member.getId(), titleId)
                 .filter(item -> item.getLocationCfi() == null)
@@ -94,18 +80,31 @@ public class DigitalBookmarkService {
         bookmarks.delete(bookmark);
     }
 
-    private DigitalTitle requireEligibleTitle(Long titleId) {
+    private DigitalTitle requireEligibleTitle(String username, Long titleId, DigitalTitle.Format expectedFormat) {
         DigitalTitle title = titles.getActive(titleId);
         if (title.getRightsReviewStatus() != DigitalTitle.RightsReviewStatus.APPROVED
-                || title.getFormat() != DigitalTitle.Format.PDF
-                || (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
-                    && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)
+                || title.getFormat() != expectedFormat
                 || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()
                 || title.getStorageKey() == null || title.getStorageKey().isBlank()
-                || !"application/pdf".equals(title.getStoredContentType())
                 || title.getStoredContentLength() == null || title.getStoredContentLength() <= 0) {
-            throw new IllegalStateException("Bookmarks are unavailable until an authorized PDF is stored.");
+            throw new IllegalStateException("Bookmarks are unavailable until an authorized digital file is stored.");
         }
-        return title;
+
+        String expectedContentType = expectedFormat == DigitalTitle.Format.PDF
+                ? "application/pdf" : "application/epub+zip";
+        if (!expectedContentType.equals(title.getStoredContentType())) {
+            throw new IllegalStateException("Stored digital content format does not match the catalogue title.");
+        }
+
+        if (title.getRightsStatus() == DigitalTitle.RightsStatus.PUBLIC_DOMAIN
+                || title.getRightsStatus() == DigitalTitle.RightsStatus.OPEN_ACCESS) {
+            return title;
+        }
+        if (title.getRightsStatus() == DigitalTitle.RightsStatus.LIBRARY_LICENSED
+                || title.getRightsStatus() == DigitalTitle.RightsStatus.LIBRARY_OWNED) {
+            loans.requireActiveLoan(username, titleId);
+            return title;
+        }
+        throw new IllegalStateException("Bookmarks are unavailable for this title's access policy.");
     }
 }

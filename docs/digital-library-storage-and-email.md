@@ -24,7 +24,7 @@ For Cloudflare R2, the endpoint format is `https://<account-id>.r2.cloudflaresto
 
 For AWS S3, keep Block Public Access enabled and use a dedicated IAM user/role restricted to the one bucket and the required object operations. Enable bucket versioning if recovery from accidental replacement is required. Never reuse an administrator/root key.
 
-The upload API accepts PDF or EPUB files up to 25 MB. It validates the file signature/container, generates opaque object keys, stores no original filename, and only allows verified `PUBLIC_DOMAIN` or `OPEN_ACCESS` titles to be uploaded/read. Licensed and library-owned titles remain blocked until loan/entitlement rules are implemented. Rights evidence is a required catalogue field but still requires librarian verification; a URL alone is not legal clearance.
+The upload API accepts PDF or EPUB files up to 25 MB. It validates the file signature/container, generates opaque object keys, stores no original filename, and requires an approved rights review plus evidence URL. `PUBLIC_DOMAIN` and `OPEN_ACCESS` titles can be read without a loan. `LIBRARY_LICENSED` and `LIBRARY_OWNED` titles require a configured loan period and concurrent-reader limit, and every content, reading-progress, and bookmark request must be backed by that member's active loan. `LINK_ONLY` titles cannot accept uploaded content. Rights evidence still requires librarian verification; a URL alone is not legal clearance.
 
 - Staff upload: `POST /api/digital-titles/{id}/content` as multipart field `file`.
 - Member reading: `GET /api/digital-titles/{id}/content`; each request is authorized server-side and streamed from private storage with `Cache-Control: no-store`.

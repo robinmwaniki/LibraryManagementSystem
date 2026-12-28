@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.service;
 import com.example.librarymanagementsystem.model.*;
 import com.example.librarymanagementsystem.repository.DigitalBookmarkRepository;
 import org.junit.jupiter.api.Test;
+import java.util.List;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -11,7 +12,8 @@ class DigitalBookmarkServiceTest {
     private final LibraryUserService users = mock(LibraryUserService.class);
     private final DigitalTitleService titles = mock(DigitalTitleService.class);
     private final DigitalBookmarkRepository bookmarks = mock(DigitalBookmarkRepository.class);
-    private final DigitalBookmarkService service = new DigitalBookmarkService(users, titles, bookmarks);
+    private final DigitalLoanService loans = mock(DigitalLoanService.class);
+    private final DigitalBookmarkService service = new DigitalBookmarkService(users, titles, bookmarks, loans);
 
     @Test
     void createsBookmarkForAuthenticatedMemberOnly() {
@@ -25,6 +27,7 @@ class DigitalBookmarkServiceTest {
         assertSame(title, saved.getDigitalTitle());
         assertEquals(6, saved.getPageNumber());
         assertEquals("Chapter 2", saved.getLabel());
+        verifyNoInteractions(loans);
     }
 
     @Test
@@ -36,26 +39,19 @@ class DigitalBookmarkServiceTest {
         when(titles.getActive(4L)).thenReturn(title);
         assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
         assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
-        verifyNoInteractions(bookmarks);
+        verifyNoInteractions(bookmarks, loans);
     }
 
     @Test
-    void rejectsEpubFromPdfPageBookmarkEndpointsUntilEpubLocationsAreSupported() {
+    void rejectsEpubFromPdfPageBookmarkEndpoints() {
         Member member = new Member(); member.setId(8L);
-        DigitalTitle title = new DigitalTitle();
-        title.setFormat(DigitalTitle.Format.EPUB);
-        title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
-        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
-        title.setRightsEvidenceUrl("https://example.org/epub-rights");
-        title.setStorageKey("digital-titles/4/test.epub");
-        title.setStoredContentType("application/epub+zip");
-        title.setStoredContentLength(4096L);
+        DigitalTitle title = eligibleEpub();
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
         when(titles.getActive(4L)).thenReturn(title);
 
         assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
         assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
-        verifyNoInteractions(bookmarks);
+        verifyNoInteractions(bookmarks, loans);
     }
 
     @Test
@@ -66,6 +62,7 @@ class DigitalBookmarkServiceTest {
         when(bookmarks.findByIdAndMemberIdAndDigitalTitleId(44L, 8L, 4L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> service.delete("reader", 4L, 44L));
         verify(bookmarks, never()).delete(any(DigitalBookmark.class));
+        verifyNoInteractions(loans);
     }
 
     @Test
@@ -79,16 +76,24 @@ class DigitalBookmarkServiceTest {
 
         verify(bookmarks).findByIdAndMemberIdAndDigitalTitleId(44L, 8L, 5L);
         verify(bookmarks, never()).delete(any(DigitalBookmark.class));
+        verifyNoInteractions(loans);
     }
 
     @Test
-    void rejectsInvalidPagesAndRestrictedTitles() {
+    void rejectsInvalidPagesAndRestrictedTitlesWithoutAnActiveLoan() {
         Member member = new Member(); member.setId(8L);
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://example.org/licence");
+        title.setStorageKey("digital-titles/4/licensed.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(2048L);
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
         when(titles.getActive(4L)).thenReturn(title);
+        doThrow(new IllegalStateException("No active loan"))
+                .when(loans).requireActiveLoan("reader", 4L);
         assertThrows(IllegalArgumentException.class, () -> service.create("reader", 4L, 0, null));
         assertThrows(IllegalArgumentException.class, () -> service.create("reader", 4L, 100001, null));
         assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
@@ -106,7 +111,53 @@ class DigitalBookmarkServiceTest {
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
         when(titles.getActive(4L)).thenReturn(title);
         assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
-        verifyNoInteractions(bookmarks);
+        verifyNoInteractions(bookmarks, loans);
+    }
+
+    @Test
+    void createsEpubBookmarksUsingValidatedCfiLocations() {
+        Member member = new Member(); member.setId(8L);
+        DigitalTitle title = eligibleEpub();
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(4L)).thenReturn(title);
+        when(bookmarks.save(any())).thenAnswer(call -> call.getArgument(0));
+        String cfi = "epubcfi(/6/4[chapter01]!/4/2/14)";
+
+        DigitalBookmark saved = service.createEpub("reader", 4L, cfi, "Chapter 1");
+
+        assertSame(member, saved.getMember());
+        assertSame(title, saved.getDigitalTitle());
+        assertEquals(cfi, saved.getLocationCfi());
+        assertEquals("Chapter 1", saved.getLabel());
+        assertThrows(IllegalArgumentException.class, () -> service.createEpub("reader", 4L, "not-a-cfi", null));
+        verifyNoInteractions(loans);
+    }
+
+    @Test
+    void allowsPdfAndEpubBookmarksForRestrictedTitlesOnlyWithActiveLoans() {
+        Member member = new Member(); member.setId(8L);
+        DigitalTitle title = eligiblePdf();
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(4L)).thenReturn(title);
+        when(bookmarks.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(bookmarks.findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(8L, 4L))
+                .thenReturn(List.of());
+
+        assertTrue(service.list("reader", 4L).isEmpty());
+        assertEquals(6, service.create("reader", 4L, 6, "Page 6").getPageNumber());
+
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setStorageKey("digital-titles/4/licensed.epub");
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(4096L);
+        when(bookmarks.findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNotNullOrderByCreatedAtAsc(8L, 4L))
+                .thenReturn(List.of());
+
+        assertTrue(service.listEpub("reader", 4L).isEmpty());
+        String cfi = "epubcfi(/6/4[chapter01]!/4/2/14)";
+        assertEquals(cfi, service.createEpub("reader", 4L, cfi, "Chapter 1").getLocationCfi());
+        verify(loans, times(4)).requireActiveLoan("reader", 4L);
     }
 
     private DigitalTitle eligiblePdf() {
@@ -121,9 +172,7 @@ class DigitalBookmarkServiceTest {
         return title;
     }
 
-    @Test
-    void createsEpubBookmarksUsingValidatedCfiLocations() {
-        Member member = new Member(); member.setId(8L);
+    private DigitalTitle eligibleEpub() {
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
@@ -132,17 +181,6 @@ class DigitalBookmarkServiceTest {
         title.setStorageKey("digital-titles/4/test.epub");
         title.setStoredContentType("application/epub+zip");
         title.setStoredContentLength(4096L);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
-        when(titles.getActive(4L)).thenReturn(title);
-        when(bookmarks.save(any())).thenAnswer(call -> call.getArgument(0));
-        String cfi = "epubcfi(/6/4[chapter01]!/4/2/14)";
-
-        DigitalBookmark saved = service.createEpub("reader", 4L, cfi, "Chapter 1");
-
-        assertSame(member, saved.getMember());
-        assertSame(title, saved.getDigitalTitle());
-        assertEquals(cfi, saved.getLocationCfi());
-        assertEquals("Chapter 1", saved.getLabel());
-        assertThrows(IllegalArgumentException.class, () -> service.createEpub("reader", 4L, "not-a-cfi", null));
+        return title;
     }
 }
