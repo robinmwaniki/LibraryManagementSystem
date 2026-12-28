@@ -78,4 +78,30 @@ class InventoryReconciliationControllerTest {
 
         verify(reconciliationService).approve(42L, "admin");
     }
+
+    @Test
+    void librarianCannotRejectInventoryReconciliation() throws Exception {
+        mockMvc.perform(post("/inventory/reconciliations/42/reject")
+                        .with(user("librarian").roles("LIBRARIAN"))
+                        .with(csrf())
+                        .param("reviewComment", "Count needs another review"))
+                .andExpect(status().isForbidden());
+
+        verify(reconciliationService, never()).reject(any(), any(), any());
+    }
+
+    @Test
+    void administratorCanRejectInventoryReconciliationWithReviewComment() throws Exception {
+        when(reconciliationService.reject(42L, "admin", "Count needs another review"))
+                .thenReturn(new InventoryReconciliation());
+
+        mockMvc.perform(post("/inventory/reconciliations/42/reject")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("reviewComment", "Count needs another review"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inventory/reconciliations/42"));
+
+        verify(reconciliationService).reject(42L, "admin", "Count needs another review");
+    }
 }
