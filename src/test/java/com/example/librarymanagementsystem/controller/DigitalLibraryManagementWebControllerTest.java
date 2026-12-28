@@ -74,8 +74,6 @@ class DigitalLibraryManagementWebControllerTest {
     void librarianCanUploadOnlyThroughTheProtectedStaffWorkflow() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf",
                 "%PDF-1.7 test".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-        when(content.upload(eq(9L), any())).thenReturn(new DigitalTitle());
-
         mockMvc.perform(multipart("/digital-library/manage/9/upload").file(file)
                         .with(user("librarian").roles("LIBRARIAN")).with(csrf()))
                 .andExpect(status().is3xxRedirection())
