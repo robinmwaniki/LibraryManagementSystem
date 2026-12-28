@@ -78,6 +78,6 @@ class DigitalLibraryManagementWebControllerTest {
                         .with(user("librarian").roles("LIBRARIAN")).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/digital-library/manage"));
-        verify(content).upload(eq(9L), any());
+        verify(content).upload(eq(9L), any(), eq("librarian"));
     }
 }
