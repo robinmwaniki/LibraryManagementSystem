@@ -166,8 +166,8 @@ public class DigitalContentService {
         if (!openAccess && !isLoanControlled(title)) {
             throw new IllegalStateException("This title does not have an approved full-text access policy.");
         }
-        if (isLoanControlled(title) && (title.getLoanPeriodDays() == null || title.getLoanPeriodDays() < 1
-                || title.getMaxConcurrentReaders() == null || title.getMaxConcurrentReaders() < 1)) {
+        if (isLoanControlled(title) && (title.getLoanPeriodDays() == null || title.getLoanPeriodDays() < 1 || title.getLoanPeriodDays() > 3650
+                || title.getMaxConcurrentReaders() == null || title.getMaxConcurrentReaders() < 1 || title.getMaxConcurrentReaders() > 1000)) {
             throw new IllegalStateException("A loan period and concurrent-reader limit must be configured for this title.");
         }
     }
