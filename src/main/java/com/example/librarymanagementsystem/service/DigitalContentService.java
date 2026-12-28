@@ -47,9 +47,13 @@ public class DigitalContentService {
     private final ObjectProvider<DigitalContentStorage> storageProvider;
     private final AuditService audit;
     private DigitalContentScanner scanner;
+    private DigitalLoanService digitalLoans;
 
     @Autowired(required = false)
     public void setScanner(DigitalContentScanner scanner) { this.scanner = scanner; }
+
+    @Autowired(required = false)
+    public void setDigitalLoans(DigitalLoanService digitalLoans) { this.digitalLoans = digitalLoans; }
 
     public void upload(Long titleId, MultipartFile file) {
         DigitalTitle title = activeTitle(titleId);
@@ -92,8 +96,17 @@ public class DigitalContentService {
 
     @Transactional
     public Content openForMember(Long titleId) {
+        return openForMember(titleId, null);
+    }
+
+    @Transactional
+    public Content openForMember(Long titleId, String username) {
         DigitalTitle title = activeTitle(titleId);
         requireDistributableRights(title);
+        if (isLoanControlled(title)) {
+            if (digitalLoans == null) throw new IllegalStateException("Digital loan access is unavailable.");
+            digitalLoans.requireActiveLoan(username, titleId);
+        }
         if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK
                 || title.getStorageKey() == null || title.getStoredContentType() == null
                 || title.getStoredContentLength() == null) {
@@ -145,13 +158,23 @@ public class DigitalContentService {
         if (title.getRightsReviewStatus() != DigitalTitle.RightsReviewStatus.APPROVED) {
             throw new IllegalStateException("Digital distribution rights must be approved by an administrator before content access.");
         }
-        if (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
-                && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS) {
-            throw new IllegalStateException("A verified public-domain or open-access title is required for file access.");
-        }
         if (title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()) {
             throw new IllegalStateException("Rights evidence is required before file access.");
         }
+        boolean openAccess = title.getRightsStatus() == DigitalTitle.RightsStatus.PUBLIC_DOMAIN
+                || title.getRightsStatus() == DigitalTitle.RightsStatus.OPEN_ACCESS;
+        if (!openAccess && !isLoanControlled(title)) {
+            throw new IllegalStateException("This title does not have an approved full-text access policy.");
+        }
+        if (isLoanControlled(title) && (title.getLoanPeriodDays() == null || title.getLoanPeriodDays() < 1
+                || title.getMaxConcurrentReaders() == null || title.getMaxConcurrentReaders() < 1)) {
+            throw new IllegalStateException("A loan period and concurrent-reader limit must be configured for this title.");
+        }
+    }
+
+    private boolean isLoanControlled(DigitalTitle title) {
+        return title.getRightsStatus() == DigitalTitle.RightsStatus.LIBRARY_LICENSED
+                || title.getRightsStatus() == DigitalTitle.RightsStatus.LIBRARY_OWNED;
     }
 
     private String validateContent(DigitalTitle.Format format, byte[] bytes) {
