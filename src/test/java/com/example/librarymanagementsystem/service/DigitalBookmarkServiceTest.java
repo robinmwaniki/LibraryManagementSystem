@@ -114,6 +114,7 @@ class DigitalBookmarkServiceTest {
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/rights");
         title.setStorageKey("digital-titles/4/test.pdf");
         title.setStoredContentType("application/pdf");
