@@ -1,6 +1,7 @@
 package com.example.librarymanagementsystem.controller;
 
 import com.example.librarymanagementsystem.config.SecurityConfig;
+import com.example.librarymanagementsystem.model.LibrarySettings;
 import com.example.librarymanagementsystem.service.BorrowingService;
 import com.example.librarymanagementsystem.service.FineLedgerService;
 import com.example.librarymanagementsystem.service.LibrarySettingsService;
@@ -74,6 +75,7 @@ class MemberWebControllerAuthorizationTest {
     void administratorsAndLibrariansCanOpenMemberAdministrationPages() throws Exception {
         when(memberService.searchMembers(isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
+        when(librarySettingsService.getSettings()).thenReturn(new LibrarySettings());
 
         mockMvc.perform(get("/members").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
