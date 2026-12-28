@@ -198,7 +198,7 @@ class PostgreSqlLiquibaseIntegrationTest {
                     }
                 }
 
-                assertThat(appliedAfterUpgrade).isEqualTo(24);
+                assertThat(appliedAfterUpgrade).isEqualTo(25);
                 assertThat(settingsAfterUpgrade).isEqualTo(settingsBeforeUpgrade);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
                 assertThat(columnExists(connection, "digital_bookmarks", "page_number")).isTrue();
@@ -283,7 +283,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(24);
+        assertThat(changesets).isEqualTo(25);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
@@ -711,6 +711,42 @@ class PostgreSqlLiquibaseIntegrationTest {
                 reservation.getStatus() == BookReservation.ReservationStatus.WAITING)
                 .hasSize(1);
         assertThat(bookRepository.findById(book.getId()).orElseThrow().getAvailableCopies()).isZero();
+    }
+
+    @Test
+    void concurrentReservationCancellationAndCollectionHaveOnlyOneWinner() throws Exception {
+        Book book = createBook("Concurrent Reservation Terminal Actions", 1, 1);
+        Member member = createMember("concurrent.reservation.terminal");
+        BookReservation reservation = reservationService.reserveBook(book.getId(), member.getId());
+        java.util.concurrent.atomic.AtomicInteger actionSequence =
+                new java.util.concurrent.atomic.AtomicInteger();
+
+        long successes = runTwoConcurrently(() -> {
+            if (actionSequence.getAndIncrement() == 0) {
+                reservationService.cancelReservation(reservation.getId(), member.getId());
+            } else {
+                reservationService.collectReservation(reservation.getId());
+            }
+        });
+
+        BookReservation finalReservation = reservationRepository.findById(reservation.getId()).orElseThrow();
+        long activeLoans = borrowingRepository.findByBookId(book.getId()).stream()
+                .filter(record -> record.getMember().getId().equals(member.getId())
+                        && record.getStatus() == BorrowingRecord.BorrowStatus.BORROWED)
+                .count();
+        int availableCopies = bookRepository.findById(book.getId()).orElseThrow().getAvailableCopies();
+
+        assertThat(successes).isEqualTo(1);
+        assertThat(finalReservation.getStatus()).isIn(
+                BookReservation.ReservationStatus.CANCELLED,
+                BookReservation.ReservationStatus.COLLECTED);
+        if (finalReservation.getStatus() == BookReservation.ReservationStatus.CANCELLED) {
+            assertThat(activeLoans).isZero();
+            assertThat(availableCopies).isEqualTo(1);
+        } else {
+            assertThat(activeLoans).isEqualTo(1);
+            assertThat(availableCopies).isZero();
+        }
     }
 
     @Test
