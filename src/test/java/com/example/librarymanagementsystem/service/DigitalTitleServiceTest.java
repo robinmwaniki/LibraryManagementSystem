@@ -56,6 +56,36 @@ class DigitalTitleServiceTest {
     }
 
     @Test
+    void requiresExplicitLoanPolicyForLicensedTitles() {
+        DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        assertThrows(IllegalArgumentException.class, () -> service.create(request));
+        verify(digitalTitles, never()).save(any());
+    }
+
+    @Test
+    void storesConfiguredLoanPeriodAndConcurrentReaderLimit() {
+        DigitalTitleRequest request = request(DigitalTitle.Format.EPUB, DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        request.setLoanPeriodDays(14);
+        request.setMaxConcurrentReaders(3);
+        when(digitalTitles.save(any(DigitalTitle.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        DigitalTitle created = service.create(request);
+
+        assertEquals(14, created.getLoanPeriodDays());
+        assertEquals(3, created.getMaxConcurrentReaders());
+        assertEquals(DigitalTitle.RightsReviewStatus.PENDING, created.getRightsReviewStatus());
+    }
+
+    @Test
+    void rejectsLoanPolicyForPublicDomainTitles() {
+        DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        request.setLoanPeriodDays(14);
+        request.setMaxConcurrentReaders(2);
+        assertThrows(IllegalArgumentException.class, () -> service.create(request));
+        verify(digitalTitles, never()).save(any());
+    }
+
+    @Test
     void requiresExternalUrlForExternalLinkFormat() {
         DigitalTitleRequest request = request(DigitalTitle.Format.EXTERNAL_LINK, DigitalTitle.RightsStatus.LINK_ONLY);
         assertThrows(IllegalArgumentException.class, () -> service.create(request));
