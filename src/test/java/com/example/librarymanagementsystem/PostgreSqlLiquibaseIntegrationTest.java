@@ -57,6 +57,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.TimeoutException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -114,6 +115,9 @@ class PostgreSqlLiquibaseIntegrationTest {
 
     @Autowired
     private DigitalLoanService digitalLoanService;
+
+    @Autowired
+    private com.example.librarymanagementsystem.service.DigitalRightsReviewService digitalRightsReviewService;
 
     @Autowired
     private com.example.librarymanagementsystem.service.DigitalBookmarkService digitalBookmarkService;
@@ -768,6 +772,50 @@ class PostgreSqlLiquibaseIntegrationTest {
                 reservation.getStatus() == BookReservation.ReservationStatus.WAITING)
                 .hasSize(1);
         assertThat(bookRepository.findById(book.getId()).orElseThrow().getAvailableCopies()).isZero();
+    }
+
+    @Test
+    void concurrentDigitalRightsReviewsAreSerializedAndAudited() throws Exception {
+        DigitalTitle title = new DigitalTitle();
+        title.setTitle("Concurrent rights review " + UUID.randomUUID());
+        title.setAuthor("Integration Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsEvidenceUrl("https://rights.example.org/concurrent-review");
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
+        title.setActive(true);
+        title = digitalTitleRepository.saveAndFlush(title);
+        Long titleId = title.getId();
+
+        AtomicInteger reviewSequence = new AtomicInteger();
+        long successfulReviews = runTwoConcurrently(() -> {
+            if (reviewSequence.getAndIncrement() == 0) {
+                digitalRightsReviewService.review(titleId,
+                        DigitalTitle.RightsReviewStatus.APPROVED, null, "reviewer-approve");
+            } else {
+                digitalRightsReviewService.review(titleId,
+                        DigitalTitle.RightsReviewStatus.REJECTED, "Evidence requires correction",
+                        "reviewer-reject");
+            }
+        });
+
+        DigitalTitle reviewed = digitalTitleRepository.findById(titleId).orElseThrow();
+        assertThat(successfulReviews).isEqualTo(2);
+        assertThat(reviewed.getRightsReviewStatus())
+                .isIn(DigitalTitle.RightsReviewStatus.APPROVED, DigitalTitle.RightsReviewStatus.REJECTED);
+        if (reviewed.getRightsReviewStatus() == DigitalTitle.RightsReviewStatus.APPROVED) {
+            assertThat(reviewed.getRightsReviewedBy()).isEqualTo("reviewer-approve");
+            assertThat(reviewed.getRightsReviewNotes()).isNull();
+        } else {
+            assertThat(reviewed.getRightsReviewedBy()).isEqualTo("reviewer-reject");
+            assertThat(reviewed.getRightsReviewNotes()).isEqualTo("Evidence requires correction");
+        }
+
+        Integer reviewAuditCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_logs WHERE action IN (?, ?) AND entity_type = ? AND entity_id = ?",
+                Integer.class, "DIGITAL_RIGHTS_APPROVED", "DIGITAL_RIGHTS_REJECTED",
+                "DIGITAL_TITLE", titleId.toString());
+        assertThat(reviewAuditCount).isEqualTo(2);
     }
 
     @Test
