@@ -4,6 +4,7 @@ import com.example.librarymanagementsystem.config.SecurityConfig;
 import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.service.LibraryUserService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -33,6 +34,11 @@ class LibraryUserControllerAuthorizationTest {
 
     @MockBean
     private LibraryUserService userService;
+
+    @BeforeEach
+    void clearBootstrapRunnerInvocation() {
+        clearInvocations(userService);
+    }
 
     @Test
     void anonymousAndNonAdminUsersCannotAccessAnyStaffAccountManagementRoute() throws Exception {
@@ -83,7 +89,7 @@ class LibraryUserControllerAuthorizationTest {
                         .param("enabled", "false"))
                 .andExpect(redirectedUrl("/users"));
 
-        verify(userService).findAll();
+        verify(userService, times(2)).findAll();
         verify(userService).create("new-librarian", "long-enough-password", LibraryUser.Role.LIBRARIAN);
         verify(userService).updateRole(1L, LibraryUser.Role.ADMIN, "admin");
         verify(userService).setEnabled(1L, false, "admin");
