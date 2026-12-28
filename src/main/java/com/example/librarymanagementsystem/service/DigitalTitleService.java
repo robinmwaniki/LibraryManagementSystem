@@ -20,6 +20,7 @@ import java.util.Objects;
 public class DigitalTitleService {
     private final DigitalTitleRepository digitalTitles;
     private final BookRepository books;
+    private final AuditService audit;
 
     @Transactional(readOnly = true)
     public Page<DigitalTitle> search(String term, Pageable pageable) {
@@ -35,14 +36,33 @@ public class DigitalTitleService {
     public DigitalTitle create(DigitalTitleRequest request) {
         DigitalTitle title = new DigitalTitle();
         apply(title, request);
-        return digitalTitles.save(title);
+        DigitalTitle saved = digitalTitles.save(title);
+        audit.record("DIGITAL_TITLE_CREATED", "DIGITAL_TITLE", saved.getId(), null,
+                "format=" + saved.getFormat() + ",rights=" + saved.getRightsStatus()
+                        + ",reviewStatus=" + saved.getRightsReviewStatus());
+        return saved;
     }
 
     public DigitalTitle update(Long id, DigitalTitleRequest request) {
         DigitalTitle title = digitalTitles.findById(id).filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
+        String previousRights = title.getRightsStatus() + ",format=" + title.getFormat()
+                + ",title=" + title.getTitle() + ",author=" + title.getAuthor()
+                + ",evidence=" + evidenceHost(title.getRightsEvidenceUrl());
+        String previousReview = String.valueOf(title.getRightsReviewStatus());
+        boolean evidenceChanged = !Objects.equals(blankToNull(title.getRightsEvidenceUrl()),
+                blankToNull(request.getRightsEvidenceUrl()));
         apply(title, request);
-        return digitalTitles.save(title);
+        DigitalTitle saved = digitalTitles.save(title);
+        String updatedRights = saved.getRightsStatus() + ",format=" + saved.getFormat()
+                + ",title=" + saved.getTitle() + ",author=" + saved.getAuthor()
+                + ",evidence=" + evidenceHost(saved.getRightsEvidenceUrl());
+        if (!previousRights.equals(updatedRights) || evidenceChanged) {
+            audit.record("DIGITAL_RIGHTS_METADATA_CHANGED", "DIGITAL_TITLE", id,
+                    "rights=" + previousRights + ",reviewStatus=" + previousReview,
+                    "rights=" + updatedRights + ",reviewStatus=" + saved.getRightsReviewStatus());
+        }
+        return saved;
     }
 
     public void archive(Long id) {
@@ -50,6 +70,7 @@ public class DigitalTitleService {
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
         title.setActive(false);
         digitalTitles.save(title);
+        audit.record("DIGITAL_TITLE_ARCHIVED", "DIGITAL_TITLE", id, "active=true", "active=false");
     }
 
     private void apply(DigitalTitle title, DigitalTitleRequest request) {
@@ -116,6 +137,15 @@ public class DigitalTitleService {
             title.setRightsReviewNotes(null);
         }
         title.setExternalUrl(blankToNull(request.getExternalUrl()));
+    }
+
+    private String evidenceHost(String value) {
+        if (value == null || value.isBlank()) return "none";
+        try {
+            return URI.create(value).getHost();
+        } catch (IllegalArgumentException ex) {
+            return "invalid";
+        }
     }
 
     private void validateHttps(String value, String label) {
