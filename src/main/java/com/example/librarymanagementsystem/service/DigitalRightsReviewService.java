@@ -59,6 +59,7 @@ public class DigitalRightsReviewService {
                 "DIGITAL_TITLE", titleId, "reviewStatus=" + previous,
                 "reviewStatus=" + decision + ",reviewer=" + reviewer.trim());
         return saved;
+    }
 
     private boolean validEvidenceUrl(String value) {
         if (value == null || value.isBlank()) return false;
@@ -69,6 +70,5 @@ public class DigitalRightsReviewService {
         } catch (IllegalArgumentException ex) {
             return false;
         }
-    }
     }
 }
