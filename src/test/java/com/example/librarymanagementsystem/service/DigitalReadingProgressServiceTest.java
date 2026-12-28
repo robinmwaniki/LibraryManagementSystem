@@ -78,6 +78,7 @@ class DigitalReadingProgressServiceTest {
     void rejectsEpubFromPdfPageProgressEndpointsUntilEpubLocationsAreSupported() {
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/epub-rights");
         title.setStorageKey("digital-titles/12/test.epub");
         title.setStoredContentType("application/epub+zip");
@@ -104,4 +105,23 @@ class DigitalReadingProgressServiceTest {
         verifyNoInteractions(progress);
     }
 
+
+    @Test
+    void persistsAndValidatesEpubCfiLocationsForTheAuthenticatedMember() {
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setStorageKey("digital-titles/12/test.epub");
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(4096L);
+        when(progress.save(any())).thenAnswer(call -> call.getArgument(0));
+        String cfi = "epubcfi(/6/4[chapter01]!/4/2/14)";
+
+        assertNull(service.getEpubLocation("reader", 12L));
+        assertEquals(cfi, service.saveEpubLocation("reader", 12L, cfi));
+        var captor = org.mockito.ArgumentCaptor.forClass(DigitalReadingProgress.class);
+        verify(progress).save(captor.capture());
+        assertEquals(cfi, captor.getValue().getLocationCfi());
+        assertSame(member, captor.getValue().getMember());
+        assertSame(title, captor.getValue().getDigitalTitle());
+        assertThrows(IllegalArgumentException.class, () -> service.saveEpubLocation("reader", 12L, "javascript:alert(1)"));
+    }
 }
