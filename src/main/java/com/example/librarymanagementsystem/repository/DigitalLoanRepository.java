@@ -25,13 +25,13 @@ public interface DigitalLoanRepository extends JpaRepository<DigitalLoan, Long> 
     long countActiveForTitle(@Param("titleId") Long titleId, @Param("now") LocalDateTime now);
 
     @Query("""
-        select count(l) > 0 from DigitalLoan l
+        select count(l) from DigitalLoan l
         where l.digitalTitle.id = :titleId
           and l.member.id = :memberId
           and l.status = com.example.librarymanagementsystem.model.DigitalLoan.Status.ACTIVE
           and l.dueAt > :now
         """)
-    boolean existsActiveForMemberAndTitle(@Param("titleId") Long titleId,
+    long countActiveForMemberAndTitle(@Param("titleId") Long titleId,
                                           @Param("memberId") Long memberId,
                                           @Param("now") LocalDateTime now);
 
