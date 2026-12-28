@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.net.URI;
 
 @Service
 @RequiredArgsConstructor
@@ -43,8 +44,8 @@ public class DigitalRightsReviewService {
         DigitalTitle title = titles.findById(titleId).filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
         if (decision == DigitalTitle.RightsReviewStatus.APPROVED
-                && (title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank())) {
-            throw new IllegalStateException("Rights evidence must be recorded before approval.");
+                && !validEvidenceUrl(title.getRightsEvidenceUrl())) {
+            throw new IllegalStateException("A valid HTTPS rights-evidence URL is required before approval.");
         }
 
         DigitalTitle.RightsReviewStatus previous = title.getRightsReviewStatus();
@@ -58,5 +59,16 @@ public class DigitalRightsReviewService {
                 "DIGITAL_TITLE", titleId, "reviewStatus=" + previous,
                 "reviewStatus=" + decision + ",reviewer=" + reviewer.trim());
         return saved;
+
+    private boolean validEvidenceUrl(String value) {
+        if (value == null || value.isBlank()) return false;
+        try {
+            URI uri = URI.create(value.trim());
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                    && uri.getUserInfo() == null;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
     }
 }
