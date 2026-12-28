@@ -83,6 +83,23 @@ class DigitalTitleLifecycleTest {
     }
 
     @Test
+    void cannotChangeFormatWhileStoredDigitalContentExists() {
+        DigitalTitle existing = title();
+        existing.setId(42L);
+        existing.setStorageKey("digital-titles/42/content.pdf");
+        existing.setStoredContentType("application/pdf");
+        existing.setStoredContentLength(1024L);
+        DigitalTitleRequest update = request();
+        update.setFormat(DigitalTitle.Format.EPUB);
+        when(digitalTitles.findById(42L)).thenReturn(Optional.of(existing));
+
+        assertThrows(IllegalArgumentException.class, () -> service.update(42L, update));
+
+        verify(digitalTitles, never()).save(any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
     void validExternalLinkRequiresHttpsAndLinkOnlyRights() {
         DigitalTitleRequest request = request();
         request.setFormat(DigitalTitle.Format.EXTERNAL_LINK);
