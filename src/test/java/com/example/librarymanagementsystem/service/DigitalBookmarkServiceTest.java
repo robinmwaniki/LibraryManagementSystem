@@ -33,6 +33,7 @@ class DigitalBookmarkServiceTest {
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/epub-rights");
         title.setStorageKey("digital-titles/4/test.epub");
         title.setStoredContentType("application/epub+zip");
@@ -89,6 +90,7 @@ class DigitalBookmarkServiceTest {
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/rights");
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
         when(titles.getActive(4L)).thenReturn(title);
