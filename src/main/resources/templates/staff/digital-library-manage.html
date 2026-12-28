@@ -120,7 +120,7 @@
                             <dt class="col-sm-3" th:if="${item.maxConcurrentReaders != null}">Concurrent readers</dt><dd class="col-sm-9" th:if="${item.maxConcurrentReaders != null}" th:text="${item.maxConcurrentReaders}">2</dd>
                         </dl>
 
-                        <div th:if="${item.active and item.rightsReviewStatus.name() == 'APPROVED' and item.rightsStatus.name() != 'LINK_ONLY' and item.format.name() != 'EXTERNAL_LINK'}" class="border rounded p-3 mb-3">
+                        <div th:if="${item.active and item.rightsReviewStatus.name() == 'APPROVED' and item.format.name() != 'EXTERNAL_LINK' and ((item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS') or ((item.rightsStatus.name() == 'LIBRARY_LICENSED' or item.rightsStatus.name() == 'LIBRARY_OWNED') and item.loanPeriodDays != null and item.maxConcurrentReaders != null))}" class="border rounded p-3 mb-3">
                             <h4 class="h6">Upload or replace private file</h4>
                             <form th:action="@{/digital-library/manage/{id}/upload(id=${item.id})}" method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center">
                                 <input class="form-control" style="max-width:360px" type="file" name="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required>
@@ -129,6 +129,7 @@
                             <p class="small text-muted mt-2 mb-0">Only approved rights records can receive a file. Files are validated and written to private object storage.</p>
                         </div>
                         <div th:if="${item.rightsReviewStatus.name() != 'APPROVED'}" class="alert alert-warning py-2 small">File upload is disabled until an administrator approves the rights evidence.</div>
+                        <div th:if="${item.rightsReviewStatus.name() == 'APPROVED' and (item.rightsStatus.name() == 'LIBRARY_LICENSED' or item.rightsStatus.name() == 'LIBRARY_OWNED') and (item.loanPeriodDays == null or item.maxConcurrentReaders == null)}" class="alert alert-warning py-2 small">Configure the licensed loan period and simultaneous-reader limit before uploading this title.</div>
 
                         <details class="mb-3">
                             <summary class="fw-semibold">Edit title and licence terms</summary>
