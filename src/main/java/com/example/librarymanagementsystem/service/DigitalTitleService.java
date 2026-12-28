@@ -29,7 +29,7 @@ public class DigitalTitleService {
 
     @Transactional(readOnly = true)
     public DigitalTitle getActive(Long id) {
-        return digitalTitles.findById(id).filter(DigitalTitle::isActive)
+        return digitalTitles.findByIdForUpdate(id).filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
     }
 
