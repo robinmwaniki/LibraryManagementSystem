@@ -44,7 +44,7 @@ public class DigitalTitleService {
     }
 
     public DigitalTitle update(Long id, DigitalTitleRequest request) {
-        DigitalTitle title = digitalTitles.findById(id).filter(DigitalTitle::isActive)
+        DigitalTitle title = digitalTitles.findByIdForUpdate(id).filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
         String previousRights = title.getRightsStatus() + ",format=" + title.getFormat()
                 + ",title=" + title.getTitle() + ",author=" + title.getAuthor()
@@ -70,7 +70,7 @@ public class DigitalTitleService {
     }
 
     public void archive(Long id) {
-        DigitalTitle title = digitalTitles.findById(id).filter(DigitalTitle::isActive)
+        DigitalTitle title = digitalTitles.findByIdForUpdate(id).filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
         title.setActive(false);
         digitalTitles.save(title);
