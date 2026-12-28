@@ -60,7 +60,7 @@ public class SerialsService {
   audit("SERIAL_ISSUE_CLAIMED",issue,"status=CLAIMED,reference="+issue.getClaimReference());
   return issueRepository.save(issue);
  }
- private SerialIssue findIssue(Long subscriptionId,Long issueId){return issueRepository.findByIdAndSubscriptionId(issueId,subscriptionId).orElseThrow(()->new ResourceNotFoundException("Serial issue not found."));}
+ private SerialIssue findIssue(Long subscriptionId,Long issueId){return issueRepository.findByIdAndSubscriptionIdForUpdate(issueId,subscriptionId).orElseThrow(()->new ResourceNotFoundException("Serial issue not found."));}
  private void audit(String action,SerialIssue issue,String after){if(auditService!=null)auditService.record(action,"SERIAL_ISSUE",issue.getId(),null,after);}
  private String required(String value,String field,int max){if(value==null||value.isBlank()||value.trim().length()>max)throw new IllegalArgumentException(field+" is required and must be at most "+max+" characters.");return value.trim();}
  private String optional(String value,int max){if(value==null||value.isBlank())return null;if(value.trim().length()>max)throw new IllegalArgumentException("Value must be at most "+max+" characters.");return value.trim();}

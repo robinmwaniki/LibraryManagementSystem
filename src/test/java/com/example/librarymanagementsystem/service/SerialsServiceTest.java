@@ -34,7 +34,7 @@ class SerialsServiceTest {
 
  @Test void missingIssueCanBeClaimedAndThenReceived(){
   SerialIssue issue=issue(SerialIssue.Status.MISSING);
-  when(issues.findByIdAndSubscriptionId(8L,4L)).thenReturn(Optional.of(issue));
+  when(issues.findByIdAndSubscriptionIdForUpdate(8L,4L)).thenReturn(Optional.of(issue));
   when(issues.save(any(SerialIssue.class))).thenAnswer(invocation->invocation.getArgument(0));
   SerialIssue claimed=service.claimMissingIssue(4L,8L,"CLAIM-001","Not received from supplier");
   assertEquals(SerialIssue.Status.CLAIMED,claimed.getStatus());
@@ -46,7 +46,7 @@ class SerialsServiceTest {
 
  @Test void cannotClaimAnIssueThatWasNotMarkedMissing(){
   SerialIssue issue=issue(SerialIssue.Status.EXPECTED);
-  when(issues.findByIdAndSubscriptionId(9L,4L)).thenReturn(Optional.of(issue));
+  when(issues.findByIdAndSubscriptionIdForUpdate(9L,4L)).thenReturn(Optional.of(issue));
   assertThrows(IllegalStateException.class,()->service.claimMissingIssue(4L,9L,"CLAIM-2",null));
  }
 
@@ -83,7 +83,7 @@ class SerialsServiceTest {
 
  @Test void marksExpectedIssueMissingAndRejectsRepeatedMissingTransition(){
   SerialIssue issue=issue(SerialIssue.Status.EXPECTED);
-  when(issues.findByIdAndSubscriptionId(8L,4L)).thenReturn(Optional.of(issue));
+  when(issues.findByIdAndSubscriptionIdForUpdate(8L,4L)).thenReturn(Optional.of(issue));
   when(issues.save(any(SerialIssue.class))).thenAnswer(invocation->invocation.getArgument(0));
 
   SerialIssue missing=service.markMissing(4L,8L,"  Supplier did not deliver  ");
@@ -96,14 +96,14 @@ class SerialsServiceTest {
 
  @Test void rejectsReceivingAnAlreadyReceivedIssueWithoutSaving(){
   SerialIssue issue=issue(SerialIssue.Status.RECEIVED);
-  when(issues.findByIdAndSubscriptionId(4L,4L)).thenReturn(Optional.of(issue));
+  when(issues.findByIdAndSubscriptionIdForUpdate(4L,4L)).thenReturn(Optional.of(issue));
 
   assertThrows(IllegalStateException.class,()->service.receiveIssue(4L,4L,LocalDate.of(2027,1,8)));
   verify(issues,never()).save(any(SerialIssue.class));
  }
 
  @Test void issueLookupIsScopedToTheRequestedSubscription(){
-  when(issues.findByIdAndSubscriptionId(8L,99L)).thenReturn(Optional.empty());
+  when(issues.findByIdAndSubscriptionIdForUpdate(8L,99L)).thenReturn(Optional.empty());
 
   assertThrows(com.example.librarymanagementsystem.exception.ResourceNotFoundException.class,
    ()->service.receiveIssue(99L,8L,LocalDate.of(2027,1,8)));

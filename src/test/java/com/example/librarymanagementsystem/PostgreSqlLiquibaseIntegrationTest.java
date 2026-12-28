@@ -33,6 +33,7 @@ import com.example.librarymanagementsystem.model.BorrowingRecord;
 import com.example.librarymanagementsystem.model.InventoryMovement;
 import com.example.librarymanagementsystem.model.AuditLog;
 import com.example.librarymanagementsystem.model.InventoryReconciliation;
+import com.example.librarymanagementsystem.model.SerialSubscription;
 import com.example.librarymanagementsystem.repository.AcquisitionFundRepository;
 import com.example.librarymanagementsystem.service.AcquisitionService;
 import com.example.librarymanagementsystem.service.ReservationService;
@@ -46,6 +47,7 @@ import com.example.librarymanagementsystem.repository.InventoryReconciliationRep
 import com.example.librarymanagementsystem.service.BorrowingService;
 import com.example.librarymanagementsystem.service.InventoryService;
 import com.example.librarymanagementsystem.service.InventoryReconciliationService;
+import com.example.librarymanagementsystem.service.SerialsService;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -151,6 +153,9 @@ class PostgreSqlLiquibaseIntegrationTest {
 
     @Autowired
     private AcquisitionFundRepository acquisitionFundRepository;
+
+    @Autowired
+    private SerialsService serialsService;
     @Autowired
     private com.example.librarymanagementsystem.service.FineLedgerService fineLedgerService;
 
@@ -632,6 +637,29 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(expired).extracting(BookReservation::getId).containsExactly(second.getId());
     }
 
+
+    @Test
+    void concurrentSerialIssueReceiptsAreSerializedAndAuditedOnce() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        SerialSubscription subscription = serialsService.createSubscription(
+                new SerialsService.SubscriptionRequest("Concurrent serial " + suffix, null, null, null,
+                        java.time.LocalDate.now(), null, SerialSubscription.Frequency.MONTHLY));
+        var issue = serialsService.scheduleIssue(subscription.getId(),
+                new SerialsService.IssueRequest("2026-" + suffix, java.time.LocalDate.now()));
+
+        long successes = runTwoConcurrently(() -> serialsService.receiveIssue(
+                subscription.getId(), issue.getId(), java.time.LocalDate.now()));
+
+        String persistedStatus = jdbcTemplate.queryForObject(
+                "SELECT status FROM serial_issues WHERE id = ?", String.class, issue.getId());
+        Integer receiptAuditCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_logs WHERE action = ? AND entity_type = ? AND entity_id = ?",
+                Integer.class, "SERIAL_ISSUE_RECEIVED", "SERIAL_ISSUE", issue.getId().toString());
+
+        assertThat(successes).isEqualTo(1);
+        assertThat(persistedStatus).isEqualTo("RECEIVED");
+        assertThat(receiptAuditCount).isEqualTo(1);
+    }
 
     @Test
     void concurrentInventoryAdjustmentsAreSerializedAndAudited() throws Exception {
