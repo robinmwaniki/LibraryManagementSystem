@@ -419,6 +419,45 @@ class DigitalContentServiceTest {
         verifyNoInteractions(audit);
     }
 
+    @Test
+    void refusesToStreamContentWhenStoredMimeTypeDoesNotMatchTheCatalogueFormat() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setStorageKey("digital-titles/12/content.pdf");
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(1024L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+
+        assertThrows(IllegalStateException.class, () -> service().openForMember(12L));
+
+        verifyNoInteractions(storageProvider, storage, audit);
+    }
+
+    @Test
+    void refusesToStreamContentWithAnEmptyOrBlankStoredObjectReference() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setStorageKey("   ");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+
+        assertThrows(IllegalStateException.class, () -> service().openForMember(12L));
+
+        verifyNoInteractions(storageProvider, storage, audit);
+    }
+
+    @Test
+    void refusesToStreamContentWithZeroOrNegativeStoredLength() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setStorageKey("digital-titles/12/content.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(0L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+
+        assertThrows(IllegalStateException.class, () -> service().openForMember(12L));
+
+        verifyNoInteractions(storageProvider, storage, audit);
+    }
+
     private byte[] validEpub() throws Exception {
         return zipWithEntries(new String[][] {
                 {"mimetype", "application/epub+zip"},
