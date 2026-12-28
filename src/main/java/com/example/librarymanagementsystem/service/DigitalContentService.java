@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.service;
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -45,6 +46,10 @@ public class DigitalContentService {
     private final DigitalTitleRepository titles;
     private final ObjectProvider<DigitalContentStorage> storageProvider;
     private final AuditService audit;
+    private DigitalContentScanner scanner;
+
+    @Autowired(required = false)
+    public void setScanner(DigitalContentScanner scanner) { this.scanner = scanner; }
 
     public void upload(Long titleId, MultipartFile file) {
         DigitalTitle title = activeTitle(titleId);
@@ -65,6 +70,7 @@ public class DigitalContentService {
             throw new IllegalArgumentException("The uploaded file must be between 1 byte and 25 MB.");
         }
         String contentType = validateContent(title.getFormat(), bytes);
+        scanBeforeStore(titleId, bytes);
         String previousKey = title.getStorageKey();
         String extension = title.getFormat() == DigitalTitle.Format.PDF ? ".pdf" : ".epub";
         String key = "digital-titles/" + titleId + "/" + UUID.randomUUID() + extension;
@@ -99,6 +105,21 @@ public class DigitalContentService {
         return new Content(stream, title.getStoredContentType(), title.getStoredContentLength(),
                 title.getFormat() == DigitalTitle.Format.PDF ? "application/pdf" : "application/epub+zip",
                 title.getId(), title.getFormat());
+    }
+
+    private void scanBeforeStore(Long titleId, byte[] bytes) {
+        if (scanner == null) {
+            log.warn("Digital content upload for title {} is proceeding without antivirus scanning because no scanner is configured.", titleId);
+            return;
+        }
+        DigitalContentScanner.ScanResult result = scanner.scan(bytes);
+        if (result == null) {
+            throw new IllegalStateException("Antivirus scanner returned no result; the upload was blocked.");
+        }
+        if (!result.clean()) {
+            log.warn("Digital content upload for title {} was blocked by antivirus scanning.", titleId);
+            throw new IllegalArgumentException("The uploaded file was flagged by antivirus scanning.");
+        }
     }
 
     private void deleteReplacedContentAfterCommit(String previousKey, String replacementKey,
