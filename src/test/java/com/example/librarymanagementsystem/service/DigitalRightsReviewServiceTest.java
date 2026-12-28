@@ -23,7 +23,7 @@ class DigitalRightsReviewServiceTest {
     @Test
     void approvalRecordsReviewerAndAuditEvent() {
         DigitalTitle title = title();
-        when(titles.findById(9L)).thenReturn(Optional.of(title));
+        when(titles.findByIdForUpdate(9L)).thenReturn(Optional.of(title));
         when(titles.save(title)).thenReturn(title);
 
         DigitalTitle reviewed = service.review(9L, DigitalTitle.RightsReviewStatus.APPROVED,
@@ -35,12 +35,14 @@ class DigitalRightsReviewServiceTest {
         assertEquals("Evidence verified", reviewed.getRightsReviewNotes());
         verify(audit).record(eq("DIGITAL_RIGHTS_APPROVED"), eq("DIGITAL_TITLE"), eq(9L),
                 eq("reviewStatus=PENDING"), contains("reviewStatus=APPROVED"));
+        verify(titles).findByIdForUpdate(9L);
+        verify(titles, never()).findById(9L);
     }
 
     @Test
     void rejectionRequiresReasonAndRecordsDecision() {
         DigitalTitle title = title();
-        when(titles.findById(9L)).thenReturn(Optional.of(title));
+        when(titles.findByIdForUpdate(9L)).thenReturn(Optional.of(title));
         when(titles.save(title)).thenReturn(title);
 
         assertThrows(IllegalArgumentException.class,
@@ -58,7 +60,7 @@ class DigitalRightsReviewServiceTest {
     void cannotApproveMissingEvidenceOrSetPendingAsDecision() {
         DigitalTitle title = title();
         title.setRightsEvidenceUrl(" ");
-        when(titles.findById(9L)).thenReturn(Optional.of(title));
+        when(titles.findByIdForUpdate(9L)).thenReturn(Optional.of(title));
 
         assertThrows(IllegalStateException.class,
                 () -> service.review(9L, DigitalTitle.RightsReviewStatus.APPROVED, null, "admin"));
@@ -70,7 +72,7 @@ class DigitalRightsReviewServiceTest {
 
     @Test
     void inactiveOrMissingTitlesCannotBeReviewed() {
-        when(titles.findById(9L)).thenReturn(Optional.empty());
+        when(titles.findByIdForUpdate(9L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class,
                 () -> service.review(9L, DigitalTitle.RightsReviewStatus.APPROVED, null, "admin"));
         verifyNoInteractions(audit);
