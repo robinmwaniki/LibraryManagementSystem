@@ -256,3 +256,15 @@ deployment only, verify the application logs report the inserted/skipped counts,
 remove both flags and allow the follow-up deployment to complete. Do not leave them enabled for
 routine restarts. Never combine this with a production database unless the owner has explicitly
 approved the data insertion.
+
+
+## Optional digital-upload antivirus scanning
+
+Digital uploads support the ClamAV TCP INSTREAM protocol. To enable scanning, provision a private ClamAV service reachable from the application and set:
+
+- `LIBRARY_ANTIVIRUS_ENABLED=true`
+- `CLAMAV_HOST=<private ClamAV hostname>`
+- `CLAMAV_PORT=3310` (or the service's configured TCP port)
+- `CLAMAV_TIMEOUT_MS=5000` (adjust to the private service's response time)
+
+When enabled, each PDF/EPUB is scanned before it is written to private object storage. An infected file is rejected, and a scanner connection/protocol failure blocks the upload. When disabled or no scanner is configured, uploads continue without antivirus scanning and the application logs a warning. The current Render deployment does not have a ClamAV service configured, so do not set the enable flag until one is provisioned and network-restricted to the application.
