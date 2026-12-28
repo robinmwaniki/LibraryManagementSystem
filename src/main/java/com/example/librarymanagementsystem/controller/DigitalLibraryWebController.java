@@ -52,7 +52,8 @@ public class DigitalLibraryWebController {
     public String reader(@PathVariable Long id, Authentication authentication, Model model) {
         Member member = users.requireActiveMemberForUsername(authentication.getName());
         DigitalTitle title = titles.getActive(id);
-        boolean rightsAllowReading = title.getRightsEvidenceUrl() != null
+        boolean rightsAllowReading = title.getRightsReviewStatus() == DigitalTitle.RightsReviewStatus.APPROVED
+                && title.getRightsEvidenceUrl() != null
                 && !title.getRightsEvidenceUrl().isBlank()
                 && (title.getRightsStatus() == DigitalTitle.RightsStatus.PUBLIC_DOMAIN
                     || title.getRightsStatus() == DigitalTitle.RightsStatus.OPEN_ACCESS);
