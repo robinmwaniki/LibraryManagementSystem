@@ -108,9 +108,15 @@ public class DigitalContentService {
             digitalLoans.requireActiveLoan(username, titleId);
         }
         if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK
-                || title.getStorageKey() == null || title.getStoredContentType() == null
-                || title.getStoredContentLength() == null) {
+                || title.getStorageKey() == null || title.getStorageKey().isBlank()
+                || title.getStoredContentType() == null || title.getStoredContentLength() == null
+                || title.getStoredContentLength() <= 0) {
             throw new IllegalStateException("Digital content is not available for this title.");
+        }
+        String expectedContentType = title.getFormat() == DigitalTitle.Format.PDF
+                ? "application/pdf" : "application/epub+zip";
+        if (!expectedContentType.equals(title.getStoredContentType())) {
+            throw new IllegalStateException("Stored digital content format does not match the catalogue title.");
         }
         audit.record("DIGITAL_CONTENT_ACCESSED", "DIGITAL_TITLE", titleId, null,
                 "format=" + title.getFormat() + ",rights=" + title.getRightsStatus());
