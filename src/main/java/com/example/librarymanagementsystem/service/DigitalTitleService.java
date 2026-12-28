@@ -55,6 +55,9 @@ public class DigitalTitleService {
     private void apply(DigitalTitle title, DigitalTitleRequest request) {
         boolean rightsChanged = title.getId() == null
                 || title.getRightsStatus() != request.getRightsStatus()
+                || title.getFormat() != request.getFormat()
+                || !Objects.equals(title.getTitle(), request.getTitle().trim())
+                || !Objects.equals(title.getAuthor(), request.getAuthor().trim())
                 || !Objects.equals(blankToNull(title.getRightsEvidenceUrl()), blankToNull(request.getRightsEvidenceUrl()));
         if (request.getRightsEvidenceUrl() == null || request.getRightsEvidenceUrl().isBlank()) {
             throw new IllegalArgumentException("Rights evidence URL is required before a digital title can be catalogued.");
