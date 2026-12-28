@@ -22,7 +22,7 @@
 <div id="epubStatus" class="small mt-2" role="status" aria-live="polite"></div>
 <section class="card mt-3"><div class="card-body"><h2 class="h5">Your EPUB bookmarks</h2><ul id="epubBookmarkList" class="list-group list-group-flush"><li class="list-group-item text-secondary">Loading bookmarks…</li></ul></div></section>
 </section>
-<script th:if="${canReadEpub}" th:src="@{/webjars/epubjs/0.4.2/dist/epub.min.js}" defer></script>
+<script th:if="${canReadEpub}" th:src="@{/webjars/epubjs/0.4.2/dist/epub.min.js}"></script>
 <script th:if="${canReadEpub}" th:inline="javascript">
 (() => {
  const titleId = /*[[${title.id}]]*/ 0;
