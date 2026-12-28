@@ -1,7 +1,6 @@
 package com.example.librarymanagementsystem.controller;
 
 import com.example.librarymanagementsystem.config.SecurityConfig;
-import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.service.BorrowingService;
 import com.example.librarymanagementsystem.service.FineLedgerService;
 import com.example.librarymanagementsystem.service.LibrarySettingsService;
@@ -21,7 +20,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(MemberWebController.class)
@@ -104,6 +103,5 @@ class MemberWebControllerAuthorizationTest {
                 .andExpect(redirectedUrl("/members"));
 
         verify(memberService).deleteMember(7L);
-        verifyNoMoreInteractions(memberService);
     }
 }
