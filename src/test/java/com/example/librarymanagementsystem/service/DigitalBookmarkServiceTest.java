@@ -160,6 +160,55 @@ class DigitalBookmarkServiceTest {
         verify(loans, times(4)).requireActiveLoan("reader", 4L);
     }
 
+    @Test
+    void refusesDeletingAnotherMembersEpubBookmark() {
+        Member member = new Member(); member.setId(8L);
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(4L)).thenReturn(eligibleEpub());
+        when(bookmarks.findByIdAndMemberIdAndDigitalTitleId(44L, 8L, 4L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> service.deleteEpub("reader", 4L, 44L));
+
+        verify(bookmarks).findByIdAndMemberIdAndDigitalTitleId(44L, 8L, 4L);
+        verify(bookmarks, never()).delete(any(DigitalBookmark.class));
+        verifyNoInteractions(loans);
+    }
+
+    @Test
+    void refusesDeletingPdfBookmarkThroughEpubEndpoint() {
+        Member member = new Member(); member.setId(8L);
+        DigitalBookmark pdfBookmark = new DigitalBookmark();
+        pdfBookmark.setPageNumber(12);
+        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(titles.getActive(4L)).thenReturn(eligibleEpub());
+        when(bookmarks.findByIdAndMemberIdAndDigitalTitleId(44L, 8L, 4L))
+                .thenReturn(Optional.of(pdfBookmark));
+
+        assertThrows(IllegalArgumentException.class, () -> service.deleteEpub("reader", 4L, 44L));
+
+        verify(bookmarks, never()).delete(any(DigitalBookmark.class));
+        verifyNoInteractions(loans);
+    }
+
+    @Test
+    void rejectsMalformedAndOversizedEpubCfisBeforeDatabaseAccess() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createEpub("reader", 4L, "epubcfi()", null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createEpub("reader", 4L, "epubcfi(" + "x".repeat(1000) + ")", null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createEpub("reader", 4L, "epubcfi(/6/" + Character.toString((char) 1) + ")", null));
+
+        verifyNoInteractions(users, titles, bookmarks, loans);
+    }
+
+    @Test
+    void rejectsOversizedBookmarkLabelsBeforeDatabaseAccess() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createEpub("reader", 4L, "epubcfi(/6/4)", "x".repeat(121)));
+        verifyNoInteractions(users, titles, bookmarks, loans);
+    }
+
     private DigitalTitle eligiblePdf() {
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.PDF);
