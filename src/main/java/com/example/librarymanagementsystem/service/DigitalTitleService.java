@@ -48,7 +48,9 @@ public class DigitalTitleService {
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
         String previousRights = title.getRightsStatus() + ",format=" + title.getFormat()
                 + ",title=" + title.getTitle() + ",author=" + title.getAuthor()
-                + ",evidence=" + evidenceHost(title.getRightsEvidenceUrl());
+                + ",evidence=" + evidenceHost(title.getRightsEvidenceUrl())
+                + ",loanPeriodDays=" + title.getLoanPeriodDays()
+                + ",maxConcurrentReaders=" + title.getMaxConcurrentReaders();
         String previousReview = String.valueOf(title.getRightsReviewStatus());
         boolean evidenceChanged = !Objects.equals(blankToNull(title.getRightsEvidenceUrl()),
                 blankToNull(request.getRightsEvidenceUrl()));
@@ -56,7 +58,9 @@ public class DigitalTitleService {
         DigitalTitle saved = digitalTitles.save(title);
         String updatedRights = saved.getRightsStatus() + ",format=" + saved.getFormat()
                 + ",title=" + saved.getTitle() + ",author=" + saved.getAuthor()
-                + ",evidence=" + evidenceHost(saved.getRightsEvidenceUrl());
+                + ",evidence=" + evidenceHost(saved.getRightsEvidenceUrl())
+                + ",loanPeriodDays=" + saved.getLoanPeriodDays()
+                + ",maxConcurrentReaders=" + saved.getMaxConcurrentReaders();
         if (!previousRights.equals(updatedRights) || evidenceChanged) {
             audit.record("DIGITAL_RIGHTS_METADATA_CHANGED", "DIGITAL_TITLE", id,
                     "rights=" + previousRights + ",reviewStatus=" + previousReview,
