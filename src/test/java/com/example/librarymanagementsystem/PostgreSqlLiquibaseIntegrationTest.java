@@ -114,6 +114,9 @@ class PostgreSqlLiquibaseIntegrationTest {
     private LibraryUserRepository libraryUserRepository;
 
     @Autowired
+    private com.example.librarymanagementsystem.service.LibraryUserService libraryUserService;
+
+    @Autowired
     private DigitalLoanService digitalLoanService;
 
     @Autowired
@@ -775,6 +778,28 @@ class PostgreSqlLiquibaseIntegrationTest {
     }
 
     @Test
+    void concurrentAdministratorDemotionsCannotRemoveTheLastEnabledAdministrator() throws Exception {
+        LibraryUser first = createAdministrator("concurrent-admin-first");
+        LibraryUser second = createAdministrator("concurrent-admin-second");
+        AtomicInteger transition = new AtomicInteger();
+
+        long successfulTransitions = runTwoConcurrently(() -> {
+            if (transition.getAndIncrement() == 0) {
+                libraryUserService.updateRole(first.getId(), LibraryUser.Role.LIBRARIAN, "root-operator");
+            } else {
+                libraryUserService.setEnabled(second.getId(), false, "root-operator");
+            }
+        });
+
+        assertThat(successfulTransitions).isEqualTo(1);
+        assertThat(libraryUserRepository.countByRoleAndEnabledTrue(LibraryUser.Role.ADMIN)).isEqualTo(1);
+        List<LibraryUser> remainingAdmins = libraryUserRepository.findAll().stream()
+                .filter(user -> user.getRole() == LibraryUser.Role.ADMIN && user.isEnabled())
+                .toList();
+        assertThat(remainingAdmins).hasSize(1);
+    }
+
+    @Test
     void concurrentDigitalRightsReviewsAreSerializedAndAudited() throws Exception {
         DigitalTitle title = new DigitalTitle();
         title.setTitle("Concurrent rights review " + UUID.randomUUID());
@@ -1083,6 +1108,15 @@ class PostgreSqlLiquibaseIntegrationTest {
         user.setMember(member);
         user.setEnabled(true);
         return libraryUserRepository.saveAndFlush(user).getUsername();
+    }
+
+    private LibraryUser createAdministrator(String usernamePrefix) {
+        LibraryUser user = new LibraryUser();
+        user.setUsername(usernamePrefix + "." + UUID.randomUUID());
+        user.setPassword("integration-test-password-hash");
+        user.setRole(LibraryUser.Role.ADMIN);
+        user.setEnabled(true);
+        return libraryUserRepository.saveAndFlush(user);
     }
 
     private Member createMember(String emailPrefix) {
