@@ -58,7 +58,9 @@ public class DigitalTitleService {
                 || title.getFormat() != request.getFormat()
                 || !Objects.equals(title.getTitle(), request.getTitle().trim())
                 || !Objects.equals(title.getAuthor(), request.getAuthor().trim())
-                || !Objects.equals(blankToNull(title.getRightsEvidenceUrl()), blankToNull(request.getRightsEvidenceUrl()));
+                || !Objects.equals(blankToNull(title.getRightsEvidenceUrl()), blankToNull(request.getRightsEvidenceUrl()))
+                || !Objects.equals(title.getLoanPeriodDays(), request.getLoanPeriodDays())
+                || !Objects.equals(title.getMaxConcurrentReaders(), request.getMaxConcurrentReaders());
         if (request.getRightsEvidenceUrl() == null || request.getRightsEvidenceUrl().isBlank()) {
             throw new IllegalArgumentException("Rights evidence URL is required before a digital title can be catalogued.");
         }
@@ -72,6 +74,17 @@ public class DigitalTitleService {
                 && request.getExternalUrl() != null && !request.getExternalUrl().isBlank()) {
             throw new IllegalArgumentException("External URL is only allowed for external-link titles.");
         }
+        boolean loanControlled = request.getRightsStatus() == DigitalTitle.RightsStatus.LIBRARY_LICENSED
+                || request.getRightsStatus() == DigitalTitle.RightsStatus.LIBRARY_OWNED;
+        if (loanControlled && (request.getLoanPeriodDays() == null || request.getLoanPeriodDays() < 1
+                || request.getLoanPeriodDays() > 3650 || request.getMaxConcurrentReaders() == null
+                || request.getMaxConcurrentReaders() < 1 || request.getMaxConcurrentReaders() > 1000)) {
+            throw new IllegalArgumentException("Licensed and library-owned titles require a loan period (1–3650 days) and a concurrent-reader limit (1–1000).");
+        }
+        if (!loanControlled && (request.getLoanPeriodDays() != null || request.getMaxConcurrentReaders() != null)) {
+            throw new IllegalArgumentException("Loan policy values are only valid for licensed or library-owned titles.");
+        }
+
         if (request.getRightsStatus() == DigitalTitle.RightsStatus.LINK_ONLY
                 && request.getFormat() != DigitalTitle.Format.EXTERNAL_LINK) {
             throw new IllegalArgumentException("LINK_ONLY rights require the EXTERNAL_LINK format.");
@@ -94,6 +107,8 @@ public class DigitalTitleService {
         title.setFormat(request.getFormat());
         title.setRightsStatus(request.getRightsStatus());
         title.setRightsEvidenceUrl(blankToNull(request.getRightsEvidenceUrl()));
+        title.setLoanPeriodDays(request.getLoanPeriodDays());
+        title.setMaxConcurrentReaders(request.getMaxConcurrentReaders());
         if (rightsChanged) {
             title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
             title.setRightsReviewedBy(null);
