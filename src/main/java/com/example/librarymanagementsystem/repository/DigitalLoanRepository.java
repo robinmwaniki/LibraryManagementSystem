@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.repository;
 import com.example.librarymanagementsystem.model.DigitalLoan;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -46,6 +47,7 @@ public interface DigitalLoanRepository extends JpaRepository<DigitalLoan, Long> 
                                                        @Param("memberId") Long memberId,
                                                        @Param("now") LocalDateTime now);
 
+    @EntityGraph(attributePaths = "digitalTitle")
     @Query("""
         select l from DigitalLoan l
         where l.member.id = :memberId
