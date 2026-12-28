@@ -20,7 +20,7 @@ public class DigitalBookmarkService {
     public List<DigitalBookmark> list(String username, Long titleId) {
         Member member = users.requireActiveMemberForUsername(username);
         requireEligibleTitle(titleId);
-        return bookmarks.findAllByMemberIdAndDigitalTitleIdOrderByPageNumberAsc(member.getId(), titleId);
+        return bookmarks.findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(member.getId(), titleId);
     }
 
     public DigitalBookmark create(String username, Long titleId, int page, String label) {
@@ -34,6 +34,44 @@ public class DigitalBookmarkService {
         bookmark.setPageNumber(page);
         bookmark.setLabel(label == null || label.isBlank() ? null : label.trim());
         return bookmarks.save(bookmark);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DigitalBookmark> listEpub(String username, Long titleId) {
+        Member member = users.requireActiveMemberForUsername(username);
+        requireEligibleEpubTitle(titleId);
+        return bookmarks.findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNotNullOrderByCreatedAtAsc(member.getId(), titleId);
+    }
+
+    public DigitalBookmark createEpub(String username, Long titleId, String cfi, String label) {
+        if (cfi == null || cfi.length() > 1000 || !cfi.matches("^epubcfi\\\\(.+\\\\)$")
+                || cfi.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("A valid EPUB CFI location is required.");
+        }
+        if (label != null && label.trim().length() > 120) throw new IllegalArgumentException("Bookmark label cannot exceed 120 characters.");
+        Member member = users.requireActiveMemberForUsername(username);
+        DigitalTitle title = requireEligibleEpubTitle(titleId);
+        DigitalBookmark bookmark = new DigitalBookmark();
+        bookmark.setMember(member);
+        bookmark.setDigitalTitle(title);
+        bookmark.setPageNumber(1);
+        bookmark.setLocationCfi(cfi);
+        bookmark.setLabel(label == null || label.isBlank() ? null : label.trim());
+        return bookmarks.save(bookmark);
+    }
+
+    private DigitalTitle requireEligibleEpubTitle(Long titleId) {
+        DigitalTitle title = titles.getActive(titleId);
+        if (title.getFormat() != DigitalTitle.Format.EPUB
+                || (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
+                    && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)
+                || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()
+                || title.getStorageKey() == null || title.getStorageKey().isBlank()
+                || !"application/epub+zip".equals(title.getStoredContentType())
+                || title.getStoredContentLength() == null || title.getStoredContentLength() <= 0) {
+            throw new IllegalStateException("EPUB bookmarks are unavailable until an authorized EPUB is stored.");
+        }
+        return title;
     }
 
     public void delete(String username, Long titleId, Long bookmarkId) {
