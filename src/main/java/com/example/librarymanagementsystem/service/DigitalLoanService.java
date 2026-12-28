@@ -1,0 +1,113 @@
+package com.example.librarymanagementsystem.service;
+
+import com.example.librarymanagementsystem.model.DigitalLoan;
+import com.example.librarymanagementsystem.model.DigitalTitle;
+import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.repository.DigitalLoanRepository;
+import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class DigitalLoanService {
+    private final DigitalLoanRepository loans;
+    private final DigitalTitleRepository titles;
+    private final LibraryUserService users;
+    private final AuditService audit;
+
+    public DigitalLoan borrow(String username, Long titleId) {
+        Member member = users.requireActiveMemberForUsername(username);
+        DigitalTitle title = titles.findByIdForUpdate(titleId).filter(DigitalTitle::isActive)
+                .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
+        requireLoanEligible(title);
+
+        LocalDateTime now = LocalDateTime.now();
+        if (loans.existsActiveForMemberAndTitle(titleId, member.getId(), now)) {
+            throw new IllegalStateException("You already have an active loan for this digital title.");
+        }
+        long activeLoans = loans.countActiveForTitle(titleId, now);
+        if (activeLoans >= title.getMaxConcurrentReaders()) {
+            throw new IllegalStateException("All licensed digital reading places are currently in use.");
+        }
+
+        DigitalLoan loan = new DigitalLoan();
+        loan.setDigitalTitle(title);
+        loan.setMember(member);
+        loan.setStatus(DigitalLoan.Status.ACTIVE);
+        loan.setBorrowedAt(now);
+        loan.setDueAt(now.plusDays(title.getLoanPeriodDays()));
+        DigitalLoan saved = loans.save(loan);
+        audit.record("DIGITAL_LOAN_CREATED", "DIGITAL_LOAN", saved.getId(), null,
+                "titleId=" + titleId + ", memberId=" + member.getId()
+                        + ", dueAt=" + saved.getDueAt());
+        return saved;
+    }
+
+    public DigitalLoan returnLoan(String username, Long loanId) {
+        Member member = users.requireActiveMemberForUsername(username);
+        DigitalLoan loan = loans.findByIdForUpdate(loanId)
+                .orElseThrow(() -> new IllegalArgumentException("Digital loan was not found."));
+        if (!loan.getMember().getId().equals(member.getId())) {
+            throw new IllegalArgumentException("Digital loan was not found.");
+        }
+        if (loan.getStatus() != DigitalLoan.Status.ACTIVE) {
+            throw new IllegalStateException("This digital loan is already closed.");
+        }
+        loan.setStatus(DigitalLoan.Status.RETURNED);
+        loan.setReturnedAt(LocalDateTime.now());
+        DigitalLoan saved = loans.save(loan);
+        audit.record("DIGITAL_LOAN_RETURNED", "DIGITAL_LOAN", saved.getId(), null,
+                "titleId=" + loan.getDigitalTitle().getId() + ", memberId=" + member.getId());
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasActiveLoan(String username, Long titleId) {
+        Member member = users.requireActiveMemberForUsername(username);
+        return loans.existsActiveForMemberAndTitle(titleId, member.getId(), LocalDateTime.now());
+    }
+
+    @Transactional(readOnly = true)
+    public List<DigitalLoan> listActive(String username) {
+        Member member = users.requireActiveMemberForUsername(username);
+        return loans.findActiveForMember(member.getId(), LocalDateTime.now());
+    }
+
+    @Transactional(readOnly = true)
+    public void requireActiveLoan(String username, Long titleId) {
+        if (username == null || username.isBlank() || !hasActiveLoan(username, titleId)) {
+            throw new IllegalStateException("An active digital loan is required to read this licensed title.");
+        }
+    }
+
+    private void requireLoanEligible(DigitalTitle title) {
+        if (title.getRightsReviewStatus() != DigitalTitle.RightsReviewStatus.APPROVED
+                || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()) {
+            throw new IllegalStateException("Approved rights evidence is required before a licensed title can be borrowed.");
+        }
+        if (title.getRightsStatus() != DigitalTitle.RightsStatus.LIBRARY_LICENSED
+                && title.getRightsStatus() != DigitalTitle.RightsStatus.LIBRARY_OWNED) {
+            throw new IllegalStateException("Only licensed or library-owned titles use the digital loan workflow.");
+        }
+        if (title.getLoanPeriodDays() == null || title.getLoanPeriodDays() < 1
+                || title.getMaxConcurrentReaders() == null || title.getMaxConcurrentReaders() < 1) {
+            throw new IllegalStateException("A loan period and concurrent-reader limit must be configured for this title.");
+        }
+        if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK
+                || title.getStorageKey() == null || title.getStorageKey().isBlank()
+                || title.getStoredContentType() == null || title.getStoredContentLength() == null
+                || title.getStoredContentLength() < 1) {
+            throw new IllegalStateException("A stored PDF or EPUB is required before this title can be borrowed.");
+        }
+        boolean validType = title.getFormat() == DigitalTitle.Format.PDF
+                ? "application/pdf".equals(title.getStoredContentType())
+                : "application/epub+zip".equals(title.getStoredContentType());
+        if (!validType) throw new IllegalStateException("Stored content format does not match the digital title.");
+    }
+}
