@@ -58,12 +58,15 @@ public class DigitalTitle {
     @Column(name = "rights_review_status", nullable = false, length = 16)
     private RightsReviewStatus rightsReviewStatus = RightsReviewStatus.PENDING;
 
+    @JsonIgnore
     @Column(name = "rights_reviewed_by", length = 120)
     private String rightsReviewedBy;
 
+    @JsonIgnore
     @Column(name = "rights_reviewed_at")
     private LocalDateTime rightsReviewedAt;
 
+    @JsonIgnore
     @Column(name = "rights_review_notes", length = 1000)
     private String rightsReviewNotes;
 
