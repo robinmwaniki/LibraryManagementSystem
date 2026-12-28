@@ -44,7 +44,7 @@ public class DigitalBookmarkService {
     }
 
     public DigitalBookmark createEpub(String username, Long titleId, String cfi, String label) {
-        if (cfi == null || cfi.length() > 1000 || !cfi.matches("^epubcfi\\\\(.+\\\\)$")
+        if (cfi == null || cfi.length() > 1000 || !cfi.matches("^epubcfi\\(.+\\)$")
                 || cfi.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("A valid EPUB CFI location is required.");
         }
