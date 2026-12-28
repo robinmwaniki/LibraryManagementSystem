@@ -52,7 +52,7 @@ class DigitalLoanServiceTest {
 
     @Test
     void createsLoanUsingConfiguredPerTitlePeriod() {
-        when(loans.countActiveForMemberAndTitle(12L, 8L, any())).thenReturn(0L);
+        when(loans.countActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
         when(loans.countActiveForTitle(eq(12L), any())).thenReturn(1L);
         when(loans.save(any())).thenAnswer(call -> {
             DigitalLoan loan = call.getArgument(0);
