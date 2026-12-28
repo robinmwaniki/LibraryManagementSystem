@@ -114,6 +114,12 @@ class PostgreSqlLiquibaseIntegrationTest {
     private DigitalLoanService digitalLoanService;
 
     @Autowired
+    private com.example.librarymanagementsystem.service.DigitalBookmarkService digitalBookmarkService;
+
+    @Autowired
+    private com.example.librarymanagementsystem.service.DigitalReadingProgressService digitalReadingProgressService;
+
+    @Autowired
     private BookReservationRepository reservationRepository;
 
     @Autowired
@@ -777,6 +783,56 @@ class PostgreSqlLiquibaseIntegrationTest {
                 .isEqualTo(com.example.librarymanagementsystem.model.DigitalLoan.Status.ACTIVE);
         assertThat(digitalLoanRepository.countActiveForTitle(
                 title.getId(), java.time.LocalDateTime.now())).isEqualTo(1);
+    }
+
+    @Test
+    void expiredActiveDigitalLoanCannotAuthorizeBookmarksOrReadingProgress() {
+        Member member = createMember("expired.digital.reader.member");
+        String username = createMemberPortalUser(member, "expired-digital-reader");
+        DigitalTitle title = new DigitalTitle();
+        title.setTitle("Expired reader entitlement title");
+        title.setAuthor("Integration Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://rights.example.org/licences/expired-reader-title");
+        title.setLoanPeriodDays(7);
+        title.setMaxConcurrentReaders(1);
+        title.setStorageKey("digital-titles/integration/expired-reader.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        title = digitalTitleRepository.saveAndFlush(title);
+
+        com.example.librarymanagementsystem.model.DigitalLoan expired =
+                new com.example.librarymanagementsystem.model.DigitalLoan();
+        expired.setDigitalTitle(title);
+        expired.setMember(member);
+        expired.setStatus(com.example.librarymanagementsystem.model.DigitalLoan.Status.ACTIVE);
+        expired.setBorrowedAt(java.time.LocalDateTime.now().minusDays(8));
+        expired.setDueAt(java.time.LocalDateTime.now().minusDays(1));
+        digitalLoanRepository.saveAndFlush(expired);
+
+        Long titleId = title.getId();
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> digitalBookmarkService.list(username, titleId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("active digital loan");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> digitalBookmarkService.create(username, titleId, 2, "Expired access"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("active digital loan");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> digitalReadingProgressService.getPage(username, titleId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("active digital loan");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> digitalReadingProgressService.savePage(username, titleId, 2))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("active digital loan");
+
+        assertThat(digitalLoanRepository.findActiveForMemberAndTitle(
+                titleId, member.getId(), java.time.LocalDateTime.now())).isEmpty();
     }
 
     @Test
