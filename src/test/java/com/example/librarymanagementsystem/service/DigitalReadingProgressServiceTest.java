@@ -15,7 +15,8 @@ class DigitalReadingProgressServiceTest {
     private final LibraryUserService users = mock(LibraryUserService.class);
     private final DigitalTitleService titles = mock(DigitalTitleService.class);
     private final DigitalReadingProgressRepository progress = mock(DigitalReadingProgressRepository.class);
-    private final DigitalReadingProgressService service = new DigitalReadingProgressService(users, titles, progress);
+    private final DigitalLoanService loans = mock(DigitalLoanService.class);
+    private final DigitalReadingProgressService service = new DigitalReadingProgressService(users, titles, progress, loans);
     private final Member member = new Member();
     private final DigitalTitle title = new DigitalTitle();
 
@@ -43,6 +44,7 @@ class DigitalReadingProgressServiceTest {
         assertSame(member, captor.getValue().getMember());
         assertSame(title, captor.getValue().getDigitalTitle());
         verify(progress, times(2)).findByMemberIdAndDigitalTitleId(7L, 12L);
+        verifyNoInteractions(loans);
     }
 
     @Test
@@ -57,10 +59,12 @@ class DigitalReadingProgressServiceTest {
     }
 
     @Test
-    void rejectsInvalidPagesAndRestrictedTitles() {
+    void rejectsInvalidPagesAndRestrictedTitlesWithoutAnActiveLoan() {
         assertThrows(IllegalArgumentException.class, () -> service.savePage("reader", 12L, 0));
         assertThrows(IllegalArgumentException.class, () -> service.savePage("reader", 12L, 100001));
         title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        doThrow(new IllegalStateException("No active loan"))
+                .when(loans).requireActiveLoan("reader", 12L);
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
         assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 2));
         verifyNoInteractions(progress);
@@ -71,11 +75,11 @@ class DigitalReadingProgressServiceTest {
         title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
         assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 3));
-        verifyNoInteractions(progress);
+        verifyNoInteractions(progress, loans);
     }
 
     @Test
-    void rejectsEpubFromPdfPageProgressEndpointsUntilEpubLocationsAreSupported() {
+    void rejectsEpubFromPdfPageProgressEndpoints() {
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
         title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
@@ -86,25 +90,25 @@ class DigitalReadingProgressServiceTest {
 
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
         assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 2));
-        verifyNoInteractions(progress);
+        verifyNoInteractions(progress, loans);
     }
 
     @Test
     void rejectsUnavailableMember() {
         when(users.requireActiveMemberForUsername("reader")).thenThrow(new IllegalStateException());
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
-        verifyNoInteractions(titles, progress);
-    } 
+        verifyNoInteractions(titles, progress, loans);
+    }
+
     @Test
-    void rejectsProgressUntilRightsEvidenceAndStoredPdfExist() {
+    void refusesProgressUntilRightsEvidenceAndStoredPdfExist() {
         title.setStorageKey(null);
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
         title.setStorageKey("digital-titles/12/test.pdf");
         title.setRightsEvidenceUrl(null);
         assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 2));
-        verifyNoInteractions(progress);
+        verifyNoInteractions(progress, loans);
     }
-
 
     @Test
     void persistsAndValidatesEpubCfiLocationsForTheAuthenticatedMember() {
@@ -123,5 +127,24 @@ class DigitalReadingProgressServiceTest {
         assertSame(member, captor.getValue().getMember());
         assertSame(title, captor.getValue().getDigitalTitle());
         assertThrows(IllegalArgumentException.class, () -> service.saveEpubLocation("reader", 12L, "javascript:alert(1)"));
+        verifyNoInteractions(loans);
+    }
+
+    @Test
+    void allowsPdfAndEpubProgressForRestrictedTitlesOnlyWithActiveLoans() {
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setFormat(DigitalTitle.Format.PDF);
+        when(progress.save(any())).thenAnswer(call -> call.getArgument(0));
+        assertEquals(1, service.getPage("reader", 12L));
+        assertEquals(6, service.savePage("reader", 12L, 6));
+        verify(loans, times(2)).requireActiveLoan("reader", 12L);
+
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(4096L);
+        String cfi = "epubcfi(/6/4[chapter01]!/4/2/14)";
+        assertNull(service.getEpubLocation("reader", 12L));
+        assertEquals(cfi, service.saveEpubLocation("reader", 12L, cfi));
+        verify(loans, times(4)).requireActiveLoan("reader", 12L);
     }
 }
