@@ -18,6 +18,18 @@ public class DigitalReadingProgressController {
 
     public record Progress(@Min(1) @Max(100000) int pageNumber) {}
 
+    public record EpubLocation(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=1000) String cfi) {}
+
+    @GetMapping("/epub")
+    public EpubLocation getEpub(@PathVariable Long titleId, Authentication auth) {
+        return new EpubLocation(service.getEpubLocation(auth.getName(), titleId));
+    }
+
+    @PutMapping("/epub")
+    public EpubLocation saveEpub(@PathVariable Long titleId, @Valid @RequestBody EpubLocation request, Authentication auth) {
+        return new EpubLocation(service.saveEpubLocation(auth.getName(), titleId, request.cfi()));
+    }
+
     @GetMapping
     public Progress get(@PathVariable Long titleId, Authentication auth) {
         return new Progress(service.getPage(auth.getName(), titleId));
