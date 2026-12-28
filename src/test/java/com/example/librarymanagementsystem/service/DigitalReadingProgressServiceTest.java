@@ -24,6 +24,7 @@ class DigitalReadingProgressServiceTest {
         member.setId(7L);
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/rights");
         title.setStorageKey("digital-titles/12/test.pdf");
         title.setStoredContentType("application/pdf");
