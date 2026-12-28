@@ -43,10 +43,33 @@ class DigitalContentControllerAuthorizationTest {
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(multipart("/api/digital-titles/12/content").file(file)
+                        .with(user("hr").roles("HR")).with(csrf()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(multipart("/api/digital-titles/12/content").file(file)
                         .with(user("librarian").roles("LIBRARIAN")).with(csrf()))
                 .andExpect(status().isNoContent());
 
-        verify(content).upload(eq(12L), any());
+        mockMvc.perform(multipart("/api/digital-titles/12/content").file(file)
+                        .with(user("admin").roles("ADMIN")).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(multipart("/api/digital-titles/12/content").file(file).with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verify(content, times(2)).upload(eq(12L), any());
+    }
+
+    @Test
+    void digitalFileUploadRequiresCsrfProtection() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "title.pdf", "application/pdf",
+                "%PDF-1.7 sample".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+
+        mockMvc.perform(multipart("/api/digital-titles/12/content").file(file)
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(content);
     }
 
     @Test
