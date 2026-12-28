@@ -1,9 +1,12 @@
 package com.example.librarymanagementsystem;
 
 import com.example.librarymanagementsystem.model.DigitalTitle;
+import com.example.librarymanagementsystem.model.DigitalLoan;
+import com.example.librarymanagementsystem.model.DigitalLoan;
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.service.DigitalReadingProgressService;
 import com.example.librarymanagementsystem.service.DigitalTitleService;
+import com.example.librarymanagementsystem.service.DigitalLoanService;
 import com.example.librarymanagementsystem.service.LibraryUserService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,6 +49,11 @@ class DigitalLibraryWebControllerTest {
 
     @MockBean
     private DigitalReadingProgressService progress;
+
+    @MockBean
+    private DigitalLoanService loans;
+
+    @MockBean
 
     @MockBean
     private LibraryUserService users;
@@ -153,6 +161,54 @@ class DigitalLibraryWebControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("savedPage", 8))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("#page=8")));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void licensedTitleOffersBorrowInsteadOfUnrestrictedReading() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(41L); title.setTitle("Licensed title"); title.setAuthor("Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://example.org/licence");
+        title.setLoanPeriodDays(14); title.setMaxConcurrentReaders(2);
+        title.setStorageKey("digital-titles/41/licensed.pdf");
+        title.setStoredContentType("application/pdf"); title.setStoredContentLength(1024L);
+        when(titles.getActive(41L)).thenReturn(title);
+        when(loans.activeLoan(anyString(), eq(41L))).thenReturn(java.util.Optional.empty());
+
+        mockMvc.perform(get("/member/digital-library/41/reader"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("canBorrow", true))
+                .andExpect(model().attribute("canRead", false));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void activeLicensedLoanEnablesReaderAndReturnControl() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(42L); title.setTitle("Borrowed title"); title.setAuthor("Author");
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://example.org/licence");
+        title.setLoanPeriodDays(14); title.setMaxConcurrentReaders(1);
+        title.setStorageKey("digital-titles/42/licensed.epub");
+        title.setStoredContentType("application/epub+zip"); title.setStoredContentLength(2048L);
+        when(titles.getActive(42L)).thenReturn(title);
+        DigitalLoan active = new DigitalLoan(); active.setId(77L);
+        active.setDueAt(java.time.LocalDateTime.now().plusDays(14));
+        when(loans.activeLoan(anyString(), eq(42L))).thenReturn(java.util.Optional.of(active));
+        when(progress.getEpubLocation(anyString(), eq(42L))).thenReturn(null);
+
+        mockMvc.perform(get("/member/digital-library/42/reader"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("canReadEpub", true))
+                .andExpect(model().attribute("activeLoanId", 77L))
+                .andExpect(model().attribute("canBorrow", false));
     }
 
     @Test
