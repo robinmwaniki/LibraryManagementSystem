@@ -40,7 +40,8 @@ public class DigitalReadingProgressService {
     private DigitalTitle requireEligibleTitle(Long titleId) {
         DigitalTitle title = titles.getActive(titleId);
         // Reading progress is available only when a PDF can actually be streamed.
-        if (title.getFormat() != DigitalTitle.Format.PDF
+        if (title.getRightsReviewStatus() != DigitalTitle.RightsReviewStatus.APPROVED
+                || title.getFormat() != DigitalTitle.Format.PDF
                 || (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
                     && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)
                 || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()
