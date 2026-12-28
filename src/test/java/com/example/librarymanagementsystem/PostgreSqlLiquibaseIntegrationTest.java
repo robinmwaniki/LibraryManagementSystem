@@ -23,6 +23,12 @@ import org.springframework.data.domain.Sort;
 import com.example.librarymanagementsystem.model.Book;
 import com.example.librarymanagementsystem.model.BookReservation;
 import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.LibraryUser;
+import com.example.librarymanagementsystem.model.DigitalTitle;
+import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
+import com.example.librarymanagementsystem.repository.DigitalLoanRepository;
+import com.example.librarymanagementsystem.repository.LibraryUserRepository;
+import com.example.librarymanagementsystem.service.DigitalLoanService;
 import com.example.librarymanagementsystem.model.BorrowingRecord;
 import com.example.librarymanagementsystem.model.InventoryMovement;
 import com.example.librarymanagementsystem.model.AuditLog;
@@ -94,6 +100,18 @@ class PostgreSqlLiquibaseIntegrationTest {
 
     @Autowired
     private MemberRepository memberRepository;
+
+    @Autowired
+    private DigitalTitleRepository digitalTitleRepository;
+
+    @Autowired
+    private DigitalLoanRepository digitalLoanRepository;
+
+    @Autowired
+    private LibraryUserRepository libraryUserRepository;
+
+    @Autowired
+    private DigitalLoanService digitalLoanService;
 
     @Autowired
     private BookReservationRepository reservationRepository;
@@ -719,6 +737,39 @@ class PostgreSqlLiquibaseIntegrationTest {
     }
 
     @Test
+    void concurrentLicensedDigitalLoansRespectTheConfiguredReaderLimit() throws Exception {
+        Member firstMember = createMember("concurrent.digital.loan.first");
+        Member secondMember = createMember("concurrent.digital.loan.second");
+        String firstUsername = createMemberPortalUser(firstMember, "digital-loan-first");
+        String secondUsername = createMemberPortalUser(secondMember, "digital-loan-second");
+
+        DigitalTitle title = new DigitalTitle();
+        title.setTitle("Concurrent licensed digital title");
+        title.setAuthor("Integration Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://rights.example.org/licences/concurrent-title");
+        title.setLoanPeriodDays(7);
+        title.setMaxConcurrentReaders(1);
+        title.setStorageKey("digital-titles/integration/concurrent.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        title = digitalTitleRepository.saveAndFlush(title);
+        Long titleId = title.getId();
+
+        java.util.concurrent.atomic.AtomicInteger userSequence = new java.util.concurrent.atomic.AtomicInteger();
+        long successfulLoans = runTwoConcurrently(() -> {
+            String username = userSequence.getAndIncrement() == 0 ? firstUsername : secondUsername;
+            digitalLoanService.borrow(username, titleId);
+        });
+
+        assertThat(successfulLoans).isEqualTo(1);
+        assertThat(digitalLoanRepository.countActiveForTitle(titleId, java.time.LocalDateTime.now())).isEqualTo(1);
+    }
+
+    @Test
     void concurrentReservationCancellationAndCollectionHaveOnlyOneWinner() throws Exception {
         Book book = createBook("Concurrent Reservation Terminal Actions", 1, 1);
         Member member = createMember("concurrent.reservation.terminal");
@@ -847,6 +898,16 @@ class PostgreSqlLiquibaseIntegrationTest {
         book.setTotalCopies(totalCopies);
         book.setAvailableCopies(availableCopies);
         return bookRepository.saveAndFlush(book);
+    }
+
+    private String createMemberPortalUser(Member member, String prefix) {
+        LibraryUser user = new LibraryUser();
+        user.setUsername(prefix + "." + UUID.randomUUID());
+        user.setPassword("integration-test-password-hash");
+        user.setRole(LibraryUser.Role.MEMBER);
+        user.setMember(member);
+        user.setEnabled(true);
+        return libraryUserRepository.saveAndFlush(user).getUsername();
     }
 
     private Member createMember(String emailPrefix) {
