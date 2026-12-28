@@ -120,6 +120,9 @@ class PostgreSqlLiquibaseIntegrationTest {
     private DigitalLoanService digitalLoanService;
 
     @Autowired
+    private com.example.librarymanagementsystem.service.DigitalContentService digitalContentService;
+
+    @Autowired
     private com.example.librarymanagementsystem.service.DigitalRightsReviewService digitalRightsReviewService;
 
     @Autowired
@@ -938,6 +941,66 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         assertThat(digitalLoanRepository.findActiveForMemberAndTitle(
                 titleId, member.getId(), java.time.LocalDateTime.now())).isEmpty();
+    }
+
+    @Test
+    void rejectedRightsRevokeExistingDigitalLoanReaderEntitlementsInPostgreSql() {
+        Member member = createMember("revoked.digital.rights.member");
+        String username = createMemberPortalUser(member, "revoked-digital-rights");
+        DigitalTitle title = new DigitalTitle();
+        title.setTitle("Rights revocation integration title");
+        title.setAuthor("Integration Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://rights.example.org/licences/revocation-test");
+        title.setLoanPeriodDays(7);
+        title.setMaxConcurrentReaders(1);
+        title.setStorageKey("digital-titles/integration/rights-revocation.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        title = digitalTitleRepository.saveAndFlush(title);
+        Long titleId = title.getId();
+
+        com.example.librarymanagementsystem.model.DigitalLoan activeLoan =
+                new com.example.librarymanagementsystem.model.DigitalLoan();
+        activeLoan.setDigitalTitle(title);
+        activeLoan.setMember(member);
+        activeLoan.setStatus(com.example.librarymanagementsystem.model.DigitalLoan.Status.ACTIVE);
+        activeLoan.setBorrowedAt(java.time.LocalDateTime.now().minusDays(1));
+        activeLoan.setDueAt(java.time.LocalDateTime.now().plusDays(6));
+        digitalLoanRepository.saveAndFlush(activeLoan);
+
+        digitalBookmarkService.create(username, titleId, 5, "Before rights revocation");
+        digitalReadingProgressService.savePage(username, titleId, 5);
+
+        digitalRightsReviewService.review(titleId, DigitalTitle.RightsReviewStatus.REJECTED,
+                "The distribution licence has been revoked.", "integration-admin");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> digitalContentService.openForMember(titleId, username))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("rights");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> digitalBookmarkService.list(username, titleId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Bookmarks are unavailable");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> digitalBookmarkService.create(username, titleId, 6, "After revocation"))
+                .isInstanceOf(IllegalStateException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> digitalReadingProgressService.getPage(username, titleId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Reading progress is unavailable");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> digitalReadingProgressService.savePage(username, titleId, 6))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(digitalLoanRepository.findActiveForMemberAndTitle(
+                titleId, member.getId(), java.time.LocalDateTime.now())).isPresent();
+        assertThat(digitalTitleRepository.findById(titleId).orElseThrow().getRightsReviewStatus())
+                .isEqualTo(DigitalTitle.RightsReviewStatus.REJECTED);
     }
 
     @Test
