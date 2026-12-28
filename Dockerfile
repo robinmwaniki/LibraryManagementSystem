@@ -2,8 +2,9 @@
 FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
 COPY src ./src
+# Resolve dependencies during the package build; dependency:go-offline also
+# resolves optional transitive WebJar metadata that is not required at runtime.
 RUN mvn -B -DskipTests clean package
 
 # Run the packaged Spring Boot application on a slim JRE.
