@@ -90,7 +90,9 @@ public class DigitalLibraryManagementWebController {
     private void populate(Model model, int page) {
         model.addAttribute("titles", digitalTitles.findAll(PageRequest.of(Math.max(0, page), 50,
                 Sort.by(Sort.Direction.DESC, "createdAt"))));
-        model.addAttribute("titleForm", new DigitalTitleRequest());
+        DigitalTitleRequest titleForm = new DigitalTitleRequest();
+        titleForm.setLanguage("en");
+        model.addAttribute("titleForm", titleForm);
         model.addAttribute("formats", DigitalTitle.Format.values());
         model.addAttribute("rightsStatuses", DigitalTitle.RightsStatus.values());
     }
