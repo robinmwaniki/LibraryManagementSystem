@@ -38,7 +38,7 @@ class LibraryUserControllerAuthorizationTest {
     void anonymousAndNonAdminUsersCannotAccessAnyStaffAccountManagementRoute() throws Exception {
         List<MockHttpServletRequestBuilder> requests = managementRequests();
         for (MockHttpServletRequestBuilder request : requests) {
-            mockMvc.perform(request.with(csrf()))
+            mockMvc.perform(request.accept(MediaType.APPLICATION_JSON).with(csrf()))
                     .andExpect(status().isUnauthorized());
         }
 
@@ -46,7 +46,8 @@ class LibraryUserControllerAuthorizationTest {
                 {"member", "MEMBER"}, {"librarian", "LIBRARIAN"}, {"hr", "HR"}
         }) {
             for (MockHttpServletRequestBuilder request : managementRequests()) {
-                mockMvc.perform(request.with(user(identity[0]).roles(identity[1])).with(csrf()))
+                mockMvc.perform(request.accept(MediaType.APPLICATION_JSON)
+                                .with(user(identity[0]).roles(identity[1])).with(csrf()))
                         .andExpect(status().isForbidden());
             }
         }
