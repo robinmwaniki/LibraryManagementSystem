@@ -369,6 +369,7 @@ class SecurityIntegrationTest {
         title.setAuthor("Test Author");
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://rights.example.org/ownership/" + suffix);
         title.setStorageKey("digital-titles/test/ownership-" + suffix + ".pdf");
         title.setStoredContentType("application/pdf");
