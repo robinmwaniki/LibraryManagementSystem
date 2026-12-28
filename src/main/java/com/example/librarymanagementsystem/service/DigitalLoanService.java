@@ -96,8 +96,8 @@ public class DigitalLoanService {
                 && title.getRightsStatus() != DigitalTitle.RightsStatus.LIBRARY_OWNED) {
             throw new IllegalStateException("Only licensed or library-owned titles use the digital loan workflow.");
         }
-        if (title.getLoanPeriodDays() == null || title.getLoanPeriodDays() < 1
-                || title.getMaxConcurrentReaders() == null || title.getMaxConcurrentReaders() < 1) {
+        if (title.getLoanPeriodDays() == null || title.getLoanPeriodDays() < 1 || title.getLoanPeriodDays() > 3650
+                || title.getMaxConcurrentReaders() == null || title.getMaxConcurrentReaders() < 1 || title.getMaxConcurrentReaders() > 1000) {
             throw new IllegalStateException("A loan period and concurrent-reader limit must be configured for this title.");
         }
         if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK
