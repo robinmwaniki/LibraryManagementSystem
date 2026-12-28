@@ -36,7 +36,7 @@ class ClamAvDigitalContentScannerTest {
     @Test
     void failsClosedWhenClamAvCannotBeReached() throws Exception {
         int port;
-        try (ServerSocket reservation = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+        try (ServerSocket reservation = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             port = reservation.getLocalPort();
         }
         ClamAvDigitalContentScanner scanner = new ClamAvDigitalContentScanner("127.0.0.1", port, 200);
