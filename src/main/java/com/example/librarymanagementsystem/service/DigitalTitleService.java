@@ -65,7 +65,7 @@ public class DigitalTitleService {
         DigitalTitle title = digitalTitles.findById(id).filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
         title.setActive(false);
-        DigitalTitle saved = digitalTitles.save(title);
+        digitalTitles.save(title);
         audit.record("DIGITAL_TITLE_ARCHIVED", "DIGITAL_TITLE", id, "active=true", "active=false");
     }
 
