@@ -19,6 +19,7 @@ import static org.mockito.Mockito.*;
 class DigitalTitleLifecycleTest {
     @Mock private DigitalTitleRepository digitalTitles;
     @Mock private BookRepository books;
+    @Mock private AuditService audit;
     @InjectMocks private DigitalTitleService service;
 
     @Test
