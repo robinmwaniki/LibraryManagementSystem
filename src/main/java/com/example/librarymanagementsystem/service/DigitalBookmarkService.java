@@ -74,6 +74,15 @@ public class DigitalBookmarkService {
         return title;
     }
 
+    public void deleteEpub(String username, Long titleId, Long bookmarkId) {
+        Member member = users.requireActiveMemberForUsername(username);
+        requireEligibleEpubTitle(titleId);
+        DigitalBookmark bookmark = bookmarks.findByIdAndMemberIdAndDigitalTitleId(bookmarkId, member.getId(), titleId)
+                .filter(item -> item.getLocationCfi() != null)
+                .orElseThrow(() -> new IllegalArgumentException("Bookmark was not found."));
+        bookmarks.delete(bookmark);
+    }
+
     public void delete(String username, Long titleId, Long bookmarkId) {
         Member member = users.requireActiveMemberForUsername(username);
         requireEligibleTitle(titleId);
