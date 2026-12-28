@@ -237,7 +237,7 @@ class DigitalContentServiceTest {
         title.setStorageKey("digital-titles/12/licensed.pdf");
         title.setStoredContentType("application/pdf"); title.setStoredContentLength(10L);
         when(titles.findById(12L)).thenReturn(Optional.of(title));
-        when(digitalLoans.requireActiveLoan("reader", 12L)).thenThrow(new IllegalStateException("loan required"));
+        doThrow(new IllegalStateException("loan required")).when(digitalLoans).requireActiveLoan("reader", 12L);
 
         assertThrows(IllegalStateException.class, () -> serviceWithLoans().openForMember(12L, "reader"));
         verify(digitalLoans).requireActiveLoan("reader", 12L);
