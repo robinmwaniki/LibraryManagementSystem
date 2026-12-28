@@ -72,7 +72,7 @@ public class DigitalReadingProgressService {
     }
 
     private String validateEpubCfi(String cfi) {
-        if (cfi == null || cfi.length() > 1000 || !cfi.matches("^epubcfi\\\\(.+\\\\)$")
+        if (cfi == null || cfi.length() > 1000 || !cfi.matches("^epubcfi\\(.+\\)$")
                 || cfi.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("A valid EPUB CFI location is required.");
         }
