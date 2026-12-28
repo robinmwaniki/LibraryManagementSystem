@@ -268,3 +268,13 @@ Digital uploads support the ClamAV TCP INSTREAM protocol. To enable scanning, pr
 - `CLAMAV_TIMEOUT_MS=5000` (adjust to the private service's response time)
 
 When enabled, each PDF/EPUB is scanned before it is written to private object storage. An infected file is rejected, and a scanner connection/protocol failure blocks the upload. When disabled or no scanner is configured, uploads continue without antivirus scanning and the application logs a warning. The current Render deployment does not have a ClamAV service configured, so do not set the enable flag until one is provisioned and network-restricted to the application.
+
+
+## Licensed digital-title loans
+
+Titles with `LIBRARY_LICENSED` or `LIBRARY_OWNED` rights require explicit per-title policy values when creating or updating the digital-title record:
+
+- `loanPeriodDays`: 1–3650 days
+- `maxConcurrentReaders`: 1–1000 simultaneous active loans
+
+There are no implicit loan defaults. Borrowing is blocked until both values are configured, rights evidence is administrator-approved, and a verified PDF/EPUB is stored. The member loan API serializes allocation on the digital-title row, enforces the concurrent-reader limit, prevents duplicate active loans for the same member/title, and requires an active loan on every restricted content request. Returning a loan releases its reading place immediately; expired loans stop counting at their due time.

@@ -76,6 +76,44 @@
  if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',startReader,{once:true}); else startReader();
 })();
 </script>
+<section th:if="${loanControlled and !loanPolicyConfigured}" class="alert alert-warning">
+<strong>Borrowing policy not configured.</strong> The library must record this title's licensed loan period and concurrent-reader limit before members can borrow it.
+</section>
+<section th:if="${canBorrow}" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-3">
+<div><strong>Digital loan required</strong><div class="small">Loan period: <span th:text="${title.loanPeriodDays}">0</span> days. Concurrent-reader limit: <span th:text="${title.maxConcurrentReaders}">0</span>.</div></div>
+<button id="borrowDigitalTitle" class="btn btn-primary" type="button">Borrow and read</button>
+</section>
+<section th:if="${activeLoanId != null}" class="alert alert-success d-flex flex-wrap align-items-center justify-content-between gap-3">
+<div><strong>You have an active digital loan.</strong><div class="small">Due: <span th:text="${activeLoanDueAt}">Due date</span></div></div>
+<button id="returnDigitalTitle" class="btn btn-outline-secondary" type="button">Return digital copy</button>
+</section>
+<script th:if="${canBorrow or activeLoanId != null}" th:inline="javascript">
+(() => {
+ const titleId = /*[[${title.id}]]*/ 0;
+ const loanId = /*[[${activeLoanId}]]*/ null;
+ const csrf = document.querySelector('meta[name="_csrf"]')?.content;
+ const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+ async function send(url) {
+   const headers = {};
+   if (csrf) headers[csrfHeader] = csrf;
+   const response = await fetch(url, {method:'POST',credentials:'same-origin',headers});
+   if (!response.ok) throw new Error('The digital loan action could not be completed. Check availability and try again.');
+   window.location.reload();
+ }
+ const borrow = document.getElementById('borrowDigitalTitle');
+ if (borrow) borrow.addEventListener('click', async () => {
+   borrow.disabled = true;
+   try { await send('/api/digital-loans/' + titleId); }
+   catch (error) { borrow.disabled = false; borrow.textContent = error.message; }
+ });
+ const giveBack = document.getElementById('returnDigitalTitle');
+ if (giveBack) giveBack.addEventListener('click', async () => {
+   giveBack.disabled = true;
+   try { await send('/api/digital-loans/' + loanId + '/return'); }
+   catch (error) { giveBack.disabled = false; giveBack.textContent = error.message; }
+ });
+})();
+</script>
 <div th:if="${canRead}">
 <div class="card mb-3"><div class="card-body d-flex flex-wrap justify-content-between align-items-end gap-3">
 <div><label for="pageNumber" class="form-label">Current page</label><input class="form-control" style="max-width:150px" type="number" min="1" max="100000" id="pageNumber" th:value="${savedPage}"></div>

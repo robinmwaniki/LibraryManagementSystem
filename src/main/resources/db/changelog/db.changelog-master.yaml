@@ -707,3 +707,43 @@ databaseChangeLog:
               - column: { name: active }
               - column: { name: rights_review_status }
               - column: { name: created_at }
+
+  - changeSet:
+      id: 026-licensed-digital-loans
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: digital_titles
+            columns:
+              - column: { name: loan_period_days, type: INTEGER }
+              - column: { name: max_concurrent_readers, type: INTEGER }
+        - sql:
+            sql: ALTER TABLE digital_titles ADD CONSTRAINT ck_digital_loan_policy_pair CHECK ((loan_period_days IS NULL AND max_concurrent_readers IS NULL) OR (rights_status IN ('LIBRARY_LICENSED','LIBRARY_OWNED') AND loan_period_days BETWEEN 1 AND 3650 AND max_concurrent_readers BETWEEN 1 AND 1000))
+        - createTable:
+            tableName: digital_loans
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: digital_title_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_digital_loan_title, references: digital_titles(id) } }
+              - column: { name: member_id, type: BIGINT, constraints: { nullable: false, foreignKeyName: fk_digital_loan_member, references: members(id) } }
+              - column: { name: status, type: VARCHAR(16), defaultValue: ACTIVE, constraints: { nullable: false } }
+              - column: { name: borrowed_at, type: TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: due_at, type: TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: returned_at, type: TIMESTAMP }
+        - sql:
+            sql: ALTER TABLE digital_loans ADD CONSTRAINT ck_digital_loan_status CHECK (status IN ('ACTIVE','RETURNED'))
+        - sql:
+            sql: ALTER TABLE digital_loans ADD CONSTRAINT ck_digital_loan_dates CHECK (due_at > borrowed_at AND (status = 'ACTIVE' AND returned_at IS NULL OR status = 'RETURNED' AND returned_at IS NOT NULL))
+        - createIndex:
+            tableName: digital_loans
+            indexName: idx_digital_loans_title_active
+            columns:
+              - column: { name: digital_title_id }
+              - column: { name: status }
+              - column: { name: due_at }
+        - createIndex:
+            tableName: digital_loans
+            indexName: idx_digital_loans_member_active
+            columns:
+              - column: { name: member_id }
+              - column: { name: status }
+              - column: { name: due_at }
