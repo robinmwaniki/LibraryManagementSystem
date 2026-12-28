@@ -45,6 +45,7 @@ class DigitalBookmarkServiceTest {
         DigitalTitle title = new DigitalTitle();
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/epub-rights");
         title.setStorageKey("digital-titles/4/test.epub");
         title.setStoredContentType("application/epub+zip");
