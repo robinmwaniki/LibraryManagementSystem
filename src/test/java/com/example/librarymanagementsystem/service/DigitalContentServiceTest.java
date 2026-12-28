@@ -176,7 +176,6 @@ class DigitalContentServiceTest {
         when(titles.findById(12L)).thenReturn(Optional.of(title));
         MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf",
                 "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII));
-
         assertThrows(IllegalStateException.class, () -> service().upload(12L, file));
         assertThrows(IllegalStateException.class, () -> service().openForMember(12L));
         verifyNoInteractions(storageProvider, storage, audit);
@@ -188,7 +187,7 @@ class DigitalContentServiceTest {
         DigitalTitle title = title(DigitalTitle.RightsStatus.OPEN_ACCESS, DigitalTitle.Format.PDF);
         title.setStorageKey("digital-titles/12/content.pdf");
         title.setStoredContentType("application/pdf");
-        title.setStoredContentLength(8L);
+        title.setStoredContentLength(9L);
         when(titles.findById(12L)).thenReturn(Optional.of(title));
         when(storageProvider.getIfAvailable()).thenReturn(storage);
         when(storage.open("digital-titles/12/content.pdf"))
@@ -197,24 +196,31 @@ class DigitalContentServiceTest {
         DigitalContentService.Content result = service().openForMember(12L);
 
         assertEquals("application/pdf", result.responseType());
-        assertEquals(8L, result.contentLength());
+        assertEquals(9L, result.contentLength());
         assertEquals("PDF data", new String(result.stream().readAllBytes(), StandardCharsets.UTF_8));
         verify(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
                 isNull(), contains("format=PDF"));
     }
 
     @Test
-    void refusesRawEpubStreamingUntilTheProtectedEpubReaderIsAvailable() {
+    void streamsVerifiedEpubThroughTheAuthenticatedReaderTransport() throws Exception {
         DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.EPUB);
         title.setStorageKey("digital-titles/12/content.epub");
         title.setStoredContentType("application/epub+zip");
-        title.setStoredContentLength(2048L);
+        title.setStoredContentLength(8L);
         when(titles.findById(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        when(storage.open("digital-titles/12/content.epub"))
+                .thenReturn(new ByteArrayInputStream("EPUB data".getBytes(StandardCharsets.UTF_8)));
 
-        assertThrows(IllegalStateException.class, () -> service().openForMember(12L));
+        DigitalContentService.Content result = service().openForMember(12L);
 
-        verifyNoInteractions(storageProvider, storage);
-        verifyNoInteractions(audit);
+        assertEquals("application/epub+zip", result.responseType());
+        assertEquals(8L, result.contentLength());
+        assertEquals(DigitalTitle.Format.EPUB, result.format());
+        assertEquals("EPUB data", new String(result.stream().readAllBytes(), StandardCharsets.UTF_8));
+        verify(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
+                isNull(), contains("format=EPUB"));
     }
 
     @Test
