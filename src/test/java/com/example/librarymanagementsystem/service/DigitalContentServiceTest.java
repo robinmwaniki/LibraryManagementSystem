@@ -31,9 +31,16 @@ class DigitalContentServiceTest {
     @Mock private DigitalContentStorage storage;
     @Mock private AuditService audit;
     @Mock private DigitalContentScanner scanner;
+    @Mock private DigitalLoanService digitalLoans;
 
     private DigitalContentService service() {
         return new DigitalContentService(titles, storageProvider, audit);
+    }
+
+    private DigitalContentService serviceWithLoans() {
+        DigitalContentService service = service();
+        service.setDigitalLoans(digitalLoans);
+        return service;
     }
 
     private DigitalContentService serviceWithScanner() {
@@ -221,6 +228,37 @@ class DigitalContentServiceTest {
         verify(scanner).scan(any(byte[].class));
         verifyNoInteractions(storageProvider, storage);
         verify(titles, never()).save(any());
+    }
+
+    @Test
+    void licensedContentRequiresAnActiveMemberLoan() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.LIBRARY_LICENSED, DigitalTitle.Format.PDF);
+        title.setLoanPeriodDays(14); title.setMaxConcurrentReaders(2);
+        title.setStorageKey("digital-titles/12/licensed.pdf");
+        title.setStoredContentType("application/pdf"); title.setStoredContentLength(10L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        when(digitalLoans.requireActiveLoan("reader", 12L)).thenThrow(new IllegalStateException("loan required"));
+
+        assertThrows(IllegalStateException.class, () -> serviceWithLoans().openForMember(12L, "reader"));
+        verify(digitalLoans).requireActiveLoan("reader", 12L);
+        verifyNoInteractions(storageProvider, storage, audit);
+    }
+
+    @Test
+    void activeLoanAllowsLicensedContentStreaming() throws Exception {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.LIBRARY_LICENSED, DigitalTitle.Format.PDF);
+        title.setLoanPeriodDays(14); title.setMaxConcurrentReaders(2);
+        title.setStorageKey("digital-titles/12/licensed.pdf");
+        title.setStoredContentType("application/pdf"); title.setStoredContentLength(10L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        when(storage.open("digital-titles/12/licensed.pdf")).thenReturn(new ByteArrayInputStream(new byte[10]));
+
+        DigitalContentService.Content content = serviceWithLoans().openForMember(12L, "reader");
+
+        assertEquals(DigitalTitle.Format.PDF, content.format());
+        verify(digitalLoans).requireActiveLoan("reader", 12L);
+        verify(storage).open("digital-titles/12/licensed.pdf");
     }
 
     @Test
