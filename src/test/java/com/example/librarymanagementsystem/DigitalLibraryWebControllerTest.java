@@ -114,6 +114,7 @@ class DigitalLibraryWebControllerTest {
         title.setAuthor("Test Author");
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/rights");
         title.setStorageKey("digital-titles/12/test.pdf");
         title.setStoredContentType("application/pdf");
@@ -192,6 +193,7 @@ class DigitalLibraryWebControllerTest {
         title.setAuthor("Test Author");
         title.setFormat(DigitalTitle.Format.EPUB);
         title.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
         title.setRightsEvidenceUrl("https://example.org/rights");
         title.setStorageKey("digital-titles/15/test.epub");
         title.setStoredContentType("application/epub+zip");
