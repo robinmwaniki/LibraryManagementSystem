@@ -37,6 +37,49 @@ public class DigitalReadingProgressService {
         return progress.save(entry).getPageNumber();
     }
 
+    @Transactional(readOnly = true)
+    public String getEpubLocation(String username, Long titleId) {
+        Member member = users.requireActiveMemberForUsername(username);
+        requireEligibleEpubTitle(titleId);
+        return progress.findByMemberIdAndDigitalTitleId(member.getId(), titleId)
+                .map(DigitalReadingProgress::getLocationCfi).orElse(null);
+    }
+
+    public String saveEpubLocation(String username, Long titleId, String cfi) {
+        String normalized = validateEpubCfi(cfi);
+        Member member = users.requireActiveMemberForUsername(username);
+        DigitalTitle title = requireEligibleEpubTitle(titleId);
+        DigitalReadingProgress entry = progress.findByMemberIdAndDigitalTitleId(member.getId(), titleId)
+                .orElseGet(DigitalReadingProgress::new);
+        entry.setMember(member);
+        entry.setDigitalTitle(title);
+        entry.setLocationCfi(normalized);
+        return progress.save(entry).getLocationCfi();
+    }
+
+    private DigitalTitle requireEligibleEpubTitle(Long titleId) {
+        DigitalTitle title = titles.getActive(titleId);
+        if (title.getRightsReviewStatus() != DigitalTitle.RightsReviewStatus.APPROVED
+                || title.getFormat() != DigitalTitle.Format.EPUB
+                || (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
+                    && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS)
+                || title.getRightsEvidenceUrl() == null || title.getRightsEvidenceUrl().isBlank()
+                || title.getStorageKey() == null || title.getStorageKey().isBlank()
+                || !"application/epub+zip".equals(title.getStoredContentType())
+                || title.getStoredContentLength() == null || title.getStoredContentLength() <= 0) {
+            throw new IllegalStateException("EPUB progress is unavailable until an authorized EPUB is stored.");
+        }
+        return title;
+    }
+
+    private String validateEpubCfi(String cfi) {
+        if (cfi == null || cfi.length() > 1000 || !cfi.matches("^epubcfi\\(.+\\)$")
+                || cfi.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("A valid EPUB CFI location is required.");
+        }
+        return cfi;
+    }
+
     private DigitalTitle requireEligibleTitle(Long titleId) {
         DigitalTitle title = titles.getActive(titleId);
         // Reading progress is available only when a PDF can actually be streamed.
