@@ -669,3 +669,20 @@ databaseChangeLog:
             unique: true
             columns:
               - column: { name: storage_key }
+
+  - changeSet:
+      id: 024-epub-reading-locations
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: digital_reading_progress
+            columns:
+              - column: { name: location_cfi, type: VARCHAR(1000) }
+        - addColumn:
+            tableName: digital_bookmarks
+            columns:
+              - column: { name: location_cfi, type: VARCHAR(1000) }
+        - sql:
+            sql: ALTER TABLE digital_reading_progress ADD CONSTRAINT ck_digital_progress_cfi CHECK (location_cfi IS NULL OR (length(location_cfi) <= 1000 AND location_cfi LIKE 'epubcfi(%'))
+        - sql:
+            sql: ALTER TABLE digital_bookmarks ADD CONSTRAINT ck_digital_bookmark_cfi CHECK (location_cfi IS NULL OR (length(location_cfi) <= 1000 AND location_cfi LIKE 'epubcfi(%'))
