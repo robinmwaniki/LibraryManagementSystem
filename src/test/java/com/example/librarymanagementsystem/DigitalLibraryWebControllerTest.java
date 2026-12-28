@@ -2,7 +2,6 @@ package com.example.librarymanagementsystem;
 
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import com.example.librarymanagementsystem.model.DigitalLoan;
-import com.example.librarymanagementsystem.model.DigitalLoan;
 import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.service.DigitalReadingProgressService;
 import com.example.librarymanagementsystem.service.DigitalTitleService;
@@ -15,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
@@ -50,7 +50,7 @@ class DigitalLibraryWebControllerTest {
     @MockBean
     private DigitalReadingProgressService progress;
 
-    @MockBean
+    @MockitoBean
     private DigitalLoanService loans;
 
     @MockBean
