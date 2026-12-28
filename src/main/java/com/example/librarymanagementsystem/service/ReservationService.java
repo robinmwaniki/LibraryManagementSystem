@@ -10,6 +10,8 @@ import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BookReservationRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,6 +40,9 @@ public class ReservationService {
     private final BorrowingRepository borrowingRepository;
     private final LibrarySettingsService librarySettingsService;
     private AuditService auditService;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Autowired(required = false)
     public void setAuditService(AuditService auditService) { this.auditService = auditService; }
@@ -90,8 +95,7 @@ public class ReservationService {
         lockBook(bookId);
         expireReservationsForBook(bookId, LocalDateTime.now());
 
-        BookReservation reservation = reservationRepository.findByIdForUpdate(reservationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
+        BookReservation reservation = findReservationForUpdateFresh(reservationId);
         if (!reservation.getMember().getId().equals(memberId)) {
             throw new IllegalArgumentException("Reservation does not belong to this member.");
         }
@@ -300,8 +304,7 @@ public class ReservationService {
 
         Book book = lockBook(bookId);
         for (BookReservation candidate : expired) {
-            BookReservation reservation = reservationRepository.findByIdForUpdate(candidate.getId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
+            BookReservation reservation = findReservationForUpdateFresh(candidate.getId());
             // Re-check after obtaining the row lock because collection/cancellation may have won the race.
             if (reservation.getStatus() != ReservationStatus.READY
                     || reservation.getExpiresAt() == null
@@ -321,6 +324,18 @@ public class ReservationService {
         book.setAvailableCopies(safe(book.getAvailableCopies()) + 1);
         bookRepository.save(book);
         allocateWaitingReservations(bookId);
+    }
+
+    /**
+     * A reservation may have been read before waiting for the book lock. JPA's
+     * first-level cache can otherwise return that stale instance after another
+     * transaction has changed its state. Refresh after acquiring the row lock.
+     */
+    private BookReservation findReservationForUpdateFresh(Long reservationId) {
+        BookReservation reservation = reservationRepository.findByIdForUpdate(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
+        entityManager.refresh(reservation);
+        return reservation;
     }
 
     private Book lockBook(Long bookId) {

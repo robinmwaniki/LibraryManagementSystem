@@ -10,6 +10,8 @@ import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.BookReservationRepository;
 import com.example.librarymanagementsystem.repository.BorrowingRepository;
 import com.example.librarymanagementsystem.repository.MemberRepository;
+import jakarta.persistence.EntityManager;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,10 +35,14 @@ class ReservationServiceTest {
     @Mock private BorrowingRepository borrowingRepository;
     @Mock private LibrarySettingsService librarySettingsService;
     @Mock private AuditService auditService;
+    @Mock private EntityManager entityManager;
     @InjectMocks private ReservationService reservationService;
 
     @BeforeEach
-    void injectAuditService() { reservationService.setAuditService(auditService); }
+    void injectAuditService() {
+        reservationService.setAuditService(auditService);
+        ReflectionTestUtils.setField(reservationService, "entityManager", entityManager);
+    }
 
     @Test
     void reservesAvailableCopyImmediatelyAndHoldsInventory() {
