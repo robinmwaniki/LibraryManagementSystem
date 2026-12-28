@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital rights review</title>
+<link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
+<link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div th:replace="~{fragments/shell :: admin-navbar}"></div>
+<main class="container py-4 py-lg-5">
+<header class="mb-4"><p class="text-uppercase small text-secondary mb-1">DIGITAL LIBRARY ADMINISTRATION</p><h1 class="h2">Rights review queue</h1><p class="text-secondary">Review the evidence and distribution rights before any uploaded full text becomes available to members.</p></header>
+<div class="alert alert-warning">Approving evidence does not grant permission to distribute licensed or library-owned works. Full-text streaming remains restricted to public-domain and open-access titles until their access rules are implemented.</div>
+<div class="card" th:if="${titles.hasContent()}"><div class="table-responsive"><table class="table align-middle mb-0">
+<thead><tr><th>Title</th><th>Format</th><th>Rights claim</th><th>Evidence</th><th>Decision</th></tr></thead>
+<tbody><tr th:each="item : ${titles.content}">
+<td><strong th:text="${item.title}">Title</strong><div class="small text-secondary" th:text="${item.author}">Author</div><div class="small text-secondary" th:text="${item.createdAt}">Submitted</div></td>
+<td th:text="${item.format}">PDF</td><td><span class="badge text-bg-light border" th:text="${item.rightsStatus}">OPEN_ACCESS</span></td>
+<td><a th:if="${item.rightsEvidenceUrl != null}" th:href="${item.rightsEvidenceUrl}" target="_blank" rel="noopener noreferrer">Open evidence</a><span th:unless="${item.rightsEvidenceUrl != null}">Missing</span></td>
+<td style="min-width:260px"><form method="post" th:action="@{/digital-library/rights-review/{id}(id=${item.id})}">
+<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+<label class="form-label small" th:for="'decision-'+${item.id}">Decision</label>
+<select class="form-select form-select-sm mb-2" name="decision" th:id="'decision-'+${item.id}" required><option value="APPROVED">Approve evidence</option><option value="REJECTED">Reject evidence</option></select>
+<label class="form-label small" th:for="'notes-'+${item.id}">Review notes (required for rejection)</label>
+<textarea class="form-control form-control-sm mb-2" name="notes" maxlength="1000" rows="2" th:id="'notes-'+${item.id}" placeholder="Record the basis for your decision"></textarea>
+<button class="btn btn-sm btn-primary" type="submit">Save review</button>
+</form></td>
+</tr></tbody></table></div></div>
+<div class="card" th:unless="${titles.hasContent()}"><div class="card-body text-center py-5"><h2 class="h5">No titles awaiting review</h2><p class="text-secondary mb-0">New and changed rights claims will appear here.</p></div></div>
+</main>
+</body></html>
