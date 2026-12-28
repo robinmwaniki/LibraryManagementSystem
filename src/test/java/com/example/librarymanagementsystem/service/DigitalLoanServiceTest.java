@@ -47,11 +47,11 @@ class DigitalLoanServiceTest {
         title.setStoredContentType("application/pdf");
         title.setStoredContentLength(2048L);
         when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
-        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
     }
 
     @Test
     void createsLoanUsingConfiguredPerTitlePeriod() {
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
         when(loans.countActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
         when(loans.countActiveForTitle(eq(12L), any())).thenReturn(1L);
         when(loans.save(any())).thenAnswer(call -> {
@@ -74,6 +74,7 @@ class DigitalLoanServiceTest {
 
     @Test
     void enforcesConcurrentReaderLimitUnderTitleLock() {
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
         when(loans.countActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
         when(loans.countActiveForTitle(eq(12L), any())).thenReturn(2L);
 
@@ -85,6 +86,7 @@ class DigitalLoanServiceTest {
 
     @Test
     void preventsDuplicateActiveLoanForSameMemberAndTitle() {
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
         when(loans.countActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(1L);
 
         assertThrows(IllegalStateException.class, () -> service.borrow("reader", 12L));
@@ -95,6 +97,7 @@ class DigitalLoanServiceTest {
 
     @Test
     void refusesLicensedTitlesWithoutConfiguredPolicyOrApprovedEvidence() {
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
         title.setLoanPeriodDays(null);
         assertThrows(IllegalStateException.class, () -> service.borrow("reader", 12L));
         title.setLoanPeriodDays(14);
