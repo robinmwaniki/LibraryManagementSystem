@@ -45,7 +45,7 @@ class DigitalTitleServiceTest {
         existing.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
         existing.setRightsEvidenceUrl("https://rights.example.org/old");
         existing.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
-        when(digitalTitles.findById(21L)).thenReturn(java.util.Optional.of(existing));
+        when(digitalTitles.findByIdForUpdate(21L)).thenReturn(java.util.Optional.of(existing));
         when(digitalTitles.save(existing)).thenReturn(existing);
         DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
         request.setRightsEvidenceUrl("https://rights.example.org/new");
@@ -70,7 +70,7 @@ class DigitalTitleServiceTest {
         existing.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
         existing.setRightsEvidenceUrl("https://rights.example.org/record/22");
         existing.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
-        when(digitalTitles.findById(22L)).thenReturn(java.util.Optional.of(existing));
+        when(digitalTitles.findByIdForUpdate(22L)).thenReturn(java.util.Optional.of(existing));
         when(digitalTitles.save(existing)).thenReturn(existing);
         DigitalTitleRequest request = request(DigitalTitle.Format.PDF, DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
         request.setTitle("Updated title");
@@ -87,7 +87,7 @@ class DigitalTitleServiceTest {
         DigitalTitle existing = new DigitalTitle();
         existing.setId(33L);
         existing.setActive(true);
-        when(digitalTitles.findById(33L)).thenReturn(java.util.Optional.of(existing));
+        when(digitalTitles.findByIdForUpdate(33L)).thenReturn(java.util.Optional.of(existing));
         when(digitalTitles.save(existing)).thenReturn(existing);
 
         service.archive(33L);
