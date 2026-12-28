@@ -3,6 +3,8 @@ package com.example.librarymanagementsystem.dto;
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -40,4 +42,10 @@ public class DigitalTitleRequest {
 
     @Size(max = 1000)
     private String externalUrl;
+
+    @Min(1) @Max(3650)
+    private Integer loanPeriodDays;
+
+    @Min(1) @Max(1000)
+    private Integer maxConcurrentReaders;
 }
