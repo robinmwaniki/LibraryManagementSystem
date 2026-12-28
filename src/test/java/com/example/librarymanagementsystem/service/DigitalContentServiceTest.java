@@ -280,6 +280,23 @@ class DigitalContentServiceTest {
     }
 
     @Test
+    void rejectedRightsImmediatelyBlockPreviouslyLoanedDigitalContent() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.LIBRARY_LICENSED, DigitalTitle.Format.PDF);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.REJECTED);
+        title.setLoanPeriodDays(14);
+        title.setMaxConcurrentReaders(2);
+        title.setStorageKey("digital-titles/12/licensed.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(10L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+
+        assertThrows(IllegalStateException.class,
+                () -> serviceWithLoans().openForMember(12L, "reader"));
+
+        verifyNoInteractions(digitalLoans, storageProvider, storage, audit);
+    }
+
+    @Test
     void refusesContentUntilAnAdministratorApprovesRightsEvidence() {
         DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
         title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
