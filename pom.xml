@@ -28,7 +28,18 @@
     <dependency><groupId>net.logstash.logback</groupId><artifactId>logstash-logback-encoder</artifactId><version>8.1</version></dependency>
     <dependency><groupId>io.micrometer</groupId><artifactId>micrometer-registry-prometheus</artifactId></dependency>
     <dependency><groupId>org.webjars</groupId><artifactId>bootstrap</artifactId><version>5.3.2</version></dependency>
-    <dependency><groupId>org.webjars.npm</groupId><artifactId>epubjs</artifactId><version>0.4.2</version></dependency>
+    <dependency>
+      <groupId>org.webjars.npm</groupId><artifactId>epubjs</artifactId><version>0.4.2</version>
+      <exclusions>
+        <exclusion><groupId>org.webjars.npm</groupId><artifactId>jszip</artifactId></exclusion>
+        <exclusion><groupId>org.webjars.npm</groupId><artifactId>path-webpack</artifactId></exclusion>
+        <exclusion><groupId>org.webjars.npm</groupId><artifactId>xmldom</artifactId></exclusion>
+        <exclusion><groupId>org.webjars.npm</groupId><artifactId>marks-pane</artifactId></exclusion>
+        <exclusion><groupId>org.webjars.npm</groupId><artifactId>stream-browserify</artifactId></exclusion>
+        <exclusion><groupId>org.webjars.npm</groupId><artifactId>event-emitter</artifactId></exclusion>
+        <exclusion><groupId>org.webjars.npm</groupId><artifactId>lodash</artifactId></exclusion>
+      </exclusions>
+    </dependency>
     <dependency><groupId>org.webjars</groupId><artifactId>webjars-locator-core</artifactId><version>0.55</version></dependency>
     <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><optional>true</optional></dependency>
     <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
