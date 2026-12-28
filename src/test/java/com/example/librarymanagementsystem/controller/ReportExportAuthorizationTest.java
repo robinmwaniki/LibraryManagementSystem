@@ -73,13 +73,13 @@ class ReportExportAuthorizationTest {
 
         mockMvc.perform(get("/reports/overdue.csv").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType("text/csv"))
+                .andExpect(content().contentTypeCompatibleWith("text/csv"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "Borrowing ID,Book,Member,Email,Due Date,Fine")));
 
         mockMvc.perform(get("/reports/overdue.csv").with(user("librarian").roles("LIBRARIAN")))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType("text/csv"));
+                .andExpect(content().contentTypeCompatibleWith("text/csv"));
 
         verify(borrowingService, times(2)).getOverdueBorrowings();
         verifyNoInteractions(bookRepository, memberRepository, borrowingRepository, librarySettingsService);
