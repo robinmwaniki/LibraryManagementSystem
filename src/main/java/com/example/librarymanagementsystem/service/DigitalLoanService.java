@@ -28,7 +28,7 @@ public class DigitalLoanService {
         requireLoanEligible(title);
 
         LocalDateTime now = LocalDateTime.now();
-        if (loans.existsActiveForMemberAndTitle(titleId, member.getId(), now)) {
+        if (loans.countActiveForMemberAndTitle(titleId, member.getId(), now) > 0) {
             throw new IllegalStateException("You already have an active loan for this digital title.");
         }
         long activeLoans = loans.countActiveForTitle(titleId, now);
