@@ -7,7 +7,6 @@ import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.service.DigitalReadingProgressService;
 import com.example.librarymanagementsystem.service.DigitalTitleService;
 import com.example.librarymanagementsystem.service.DigitalLoanService;
-import com.example.librarymanagementsystem.service.DigitalLoanService;
 import com.example.librarymanagementsystem.service.LibraryUserService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -55,7 +54,6 @@ class DigitalLibraryWebControllerTest {
     private DigitalLoanService loans;
 
     @MockBean
-    private DigitalLoanService loans;
 
     @MockBean
     private LibraryUserService users;
