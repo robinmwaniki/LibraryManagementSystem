@@ -70,8 +70,13 @@ public class DigitalLoanService {
 
     @Transactional(readOnly = true)
     public boolean hasActiveLoan(String username, Long titleId) {
+        return activeLoan(username, titleId).isPresent();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<DigitalLoan> activeLoan(String username, Long titleId) {
         Member member = users.requireActiveMemberForUsername(username);
-        return loans.existsActiveForMemberAndTitle(titleId, member.getId(), LocalDateTime.now());
+        return loans.findActiveForMemberAndTitle(titleId, member.getId(), LocalDateTime.now());
     }
 
     @Transactional(readOnly = true)
