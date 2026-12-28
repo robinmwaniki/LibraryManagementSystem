@@ -57,7 +57,7 @@ class DigitalContentServiceTest {
         byte[] pdf = "%PDF-1.7 sample".getBytes(StandardCharsets.US_ASCII);
         MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf", pdf);
 
-        service().upload(12L, file);
+        service().upload(12L, file, "librarian");
 
         assertNotNull(title.getStorageKey());
         assertTrue(title.getStorageKey().startsWith("digital-titles/12/"));
@@ -67,7 +67,7 @@ class DigitalContentServiceTest {
         verify(storage).put(eq(title.getStorageKey()), aryEq(pdf), eq("application/pdf"));
         verify(titles).save(title);
         verify(audit).record(eq("DIGITAL_CONTENT_UPLOADED"), eq("DIGITAL_TITLE"), eq(12L),
-                isNull(), contains("format=PDF"));
+                eq("librarian"), contains("format=PDF"));
     }
 
     @Test
@@ -275,6 +275,8 @@ class DigitalContentServiceTest {
         assertEquals(DigitalTitle.Format.PDF, content.format());
         verify(digitalLoans).requireActiveLoan("reader", 12L);
         verify(storage).open("digital-titles/12/licensed.pdf");
+        verify(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
+                eq("reader"), contains("format=PDF"));
     }
 
     @Test

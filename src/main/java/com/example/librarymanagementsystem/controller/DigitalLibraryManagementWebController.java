@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -66,9 +67,9 @@ public class DigitalLibraryManagementWebController {
 
     @PostMapping("/digital-library/manage/{id}/upload")
     public String upload(@PathVariable Long id, @RequestParam("file") MultipartFile file,
-                         RedirectAttributes redirect) {
+                         Authentication authentication, RedirectAttributes redirect) {
         try {
-            content.upload(id, file);
+            content.upload(id, file, authentication.getName());
             redirect.addFlashAttribute("success", "Digital file uploaded to private storage.");
         } catch (IllegalArgumentException | IllegalStateException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());

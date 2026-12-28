@@ -56,6 +56,10 @@ public class DigitalContentService {
     public void setDigitalLoans(DigitalLoanService digitalLoans) { this.digitalLoans = digitalLoans; }
 
     public void upload(Long titleId, MultipartFile file) {
+        upload(titleId, file, null);
+    }
+
+    public void upload(Long titleId, MultipartFile file, String actor) {
         DigitalTitle title = activeTitleForUpdate(titleId);
         requireDistributableRights(title);
         if (title.getFormat() == DigitalTitle.Format.EXTERNAL_LINK) {
@@ -85,7 +89,7 @@ public class DigitalContentService {
             title.setStoredContentType(contentType);
             title.setStoredContentLength((long) bytes.length);
             titles.save(title);
-            audit.record("DIGITAL_CONTENT_UPLOADED", "DIGITAL_TITLE", titleId, null,
+            audit.record("DIGITAL_CONTENT_UPLOADED", "DIGITAL_TITLE", titleId, actor,
                     "format=" + title.getFormat() + ",bytes=" + bytes.length + ",rights=" + title.getRightsStatus());
             deleteReplacedContentAfterCommit(previousKey, key, storage);
         } catch (RuntimeException ex) {
@@ -118,7 +122,7 @@ public class DigitalContentService {
         if (!expectedContentType.equals(title.getStoredContentType())) {
             throw new IllegalStateException("Stored digital content format does not match the catalogue title.");
         }
-        audit.record("DIGITAL_CONTENT_ACCESSED", "DIGITAL_TITLE", titleId, null,
+        audit.record("DIGITAL_CONTENT_ACCESSED", "DIGITAL_TITLE", titleId, username,
                 "format=" + title.getFormat() + ",rights=" + title.getRightsStatus());
         InputStream stream = requireStorage().open(title.getStorageKey());
         return new Content(stream, title.getStoredContentType(), title.getStoredContentLength(),
