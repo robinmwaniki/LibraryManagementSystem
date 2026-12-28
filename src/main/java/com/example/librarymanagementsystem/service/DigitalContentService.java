@@ -121,6 +121,9 @@ public class DigitalContentService {
     }
 
     private void requireDistributableRights(DigitalTitle title) {
+        if (title.getRightsReviewStatus() != DigitalTitle.RightsReviewStatus.APPROVED) {
+            throw new IllegalStateException("Digital distribution rights must be approved by an administrator before content access.");
+        }
         if (title.getRightsStatus() != DigitalTitle.RightsStatus.PUBLIC_DOMAIN
                 && title.getRightsStatus() != DigitalTitle.RightsStatus.OPEN_ACCESS) {
             throw new IllegalStateException("A verified public-domain or open-access title is required for file access.");
