@@ -174,7 +174,7 @@ class DigitalContentServiceTest {
         DigitalTitle title = title(DigitalTitle.RightsStatus.OPEN_ACCESS, DigitalTitle.Format.PDF);
         title.setStorageKey("digital-titles/12/content.pdf");
         title.setStoredContentType("application/pdf");
-        title.setStoredContentLength(8L);
+        title.setStoredContentLength(9L);
         when(titles.findById(12L)).thenReturn(Optional.of(title));
         when(storageProvider.getIfAvailable()).thenReturn(storage);
         when(storage.open("digital-titles/12/content.pdf"))
@@ -183,7 +183,7 @@ class DigitalContentServiceTest {
         DigitalContentService.Content result = service().openForMember(12L);
 
         assertEquals("application/pdf", result.responseType());
-        assertEquals(8L, result.contentLength());
+        assertEquals(9L, result.contentLength());
         assertEquals("PDF data", new String(result.stream().readAllBytes(), StandardCharsets.UTF_8));
         verify(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
                 isNull(), contains("format=PDF"));
