@@ -43,7 +43,7 @@ public class ClamAvDigitalContentScanner implements DigitalContentScanner {
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress(host, port), timeoutMillis);
             socket.setSoTimeout(timeoutMillis);
-            try (OutputStream output = socket.getOutputStream()) {
+            OutputStream output = socket.getOutputStream();
                 output.write("zINSTREAM\0".getBytes(StandardCharsets.US_ASCII));
                 int offset = 0;
                 while (offset < content.length) {
@@ -54,7 +54,6 @@ public class ClamAvDigitalContentScanner implements DigitalContentScanner {
                 }
                 output.write(new byte[Integer.BYTES]);
                 output.flush();
-            }
             String response = readResponse(socket.getInputStream());
             if (response.endsWith(" OK")) return new ScanResult(true, "OK");
             if (response.endsWith(" FOUND")) {
