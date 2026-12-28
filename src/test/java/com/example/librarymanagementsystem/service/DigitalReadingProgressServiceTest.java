@@ -71,6 +71,16 @@ class DigitalReadingProgressServiceTest {
     }
 
     @Test
+    void rejectedRightsBlockExistingLoanReadingProgress() {
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.REJECTED);
+
+        assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
+        assertThrows(IllegalStateException.class, () -> service.savePage("reader", 12L, 3));
+
+        verifyNoInteractions(progress, loans);
+    }
+
+    @Test
     void refusesProgressUntilRightsEvidenceHasBeenApproved() {
         title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));

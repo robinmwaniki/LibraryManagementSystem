@@ -322,6 +322,35 @@ class DigitalLibraryWebControllerTest {
 
     @Test
     @WithMockUser(roles = "MEMBER")
+    void rejectedRightsNeverEnableMemberReaderEvenWhenAStoredFileExists() throws Exception {
+        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(24L);
+        title.setTitle("Rights-rejected title");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.REJECTED);
+        title.setRightsEvidenceUrl("https://example.org/rights");
+        title.setStorageKey("digital-titles/24/rejected.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        when(titles.getActive(24L)).thenReturn(title);
+
+        mockMvc.perform(get("/member/digital-library/24/reader").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/digital-reader"))
+                .andExpect(model().attribute("canRead", false))
+                .andExpect(model().attribute("canReadEpub", false));
+
+        verify(loans, never()).activeLoan(anyString(), eq(24L));
+        verify(progress, never()).getPage(anyString(), eq(24L));
+        verify(progress, never()).getEpubLocation(anyString(), eq(24L));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
     void readerRequiresRightsEvidenceEvenForOpenAccessPdf() throws Exception {
         when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
         DigitalTitle title = new DigitalTitle();
