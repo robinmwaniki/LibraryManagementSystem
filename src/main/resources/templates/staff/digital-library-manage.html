@@ -141,7 +141,7 @@
                                 <div class="col-md-3"><label class="form-label">Concurrent readers</label><input class="form-control" type="number" name="maxConcurrentReaders" min="1" max="1000" th:value="${item.maxConcurrentReaders}"></div>
                                 <div class="col-md-6"><label class="form-label">Rights evidence URL</label><input class="form-control" type="url" name="rightsEvidenceUrl" th:value="${item.rightsEvidenceUrl}" required></div>
                                 <div class="col-md-6"><label class="form-label">External URL</label><input class="form-control" type="url" name="externalUrl" th:value="${item.externalUrl}"></div>
-                                <div class="col-md-6"><label class="form-label">Language</label><input class="form-control" name="language" th:value="${item.language}"></div>
+                                <div class="col-md-6"><label class="form-label">Language</label><input class="form-control" name="language" th:value="${item.language != null ? item.language : 'en'}"></div>
                                 <div class="col-md-6"><label class="form-label">Description</label><input class="form-control" name="description" th:value="${item.description}"></div>
                                 <input type="hidden" name="bookId" th:value="${item.book != null ? item.book.id : ''}">
                                 <div class="col-12"><button class="btn btn-outline-primary btn-sm" type="submit">Save changes</button></div>
