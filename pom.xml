@@ -31,6 +31,7 @@
     <dependency>
       <groupId>org.webjars.npm</groupId><artifactId>epubjs</artifactId><version>0.4.2</version>
       <exclusions>
+        <exclusion><groupId>org.webjars.npm</groupId><artifactId>es5-ext</artifactId></exclusion>
         <exclusion><groupId>org.webjars.npm</groupId><artifactId>jszip</artifactId></exclusion>
         <exclusion><groupId>org.webjars.npm</groupId><artifactId>path-webpack</artifactId></exclusion>
         <exclusion><groupId>org.webjars.npm</groupId><artifactId>xmldom</artifactId></exclusion>
