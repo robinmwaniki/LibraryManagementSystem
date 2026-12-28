@@ -18,11 +18,11 @@ import java.util.List;
 public class DigitalLoanController {
     private final DigitalLoanService loans;
 
-    public record LoanResponse(Long id, Long titleId, String title, LocalDateTime borrowedAt,
+    public record LoanResponse(Long id, Long titleId, LocalDateTime borrowedAt,
                                LocalDateTime dueAt, DigitalLoan.Status status) {
         static LoanResponse from(DigitalLoan loan) {
             return new LoanResponse(loan.getId(), loan.getDigitalTitle().getId(),
-                    loan.getDigitalTitle().getTitle(), loan.getBorrowedAt(), loan.getDueAt(), loan.getStatus());
+                    loan.getBorrowedAt(), loan.getDueAt(), loan.getStatus());
         }
     }
 
