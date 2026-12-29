@@ -120,6 +120,26 @@ class AcquisitionServiceTest {
   verifyNoInteractions(fundRepository,inventoryService);
  }
 
+
+ @Test
+ void inventoryFailureDoesNotPersistReceiptOrConsumeFund(){
+  AcquisitionOrder order=order();order.setStatus(AcquisitionOrder.Status.APPROVED);
+  AcquisitionOrderLine line=line(order,3,"5.00");line.setId(9L);line.setReceivedQuantity(0);
+  order.getLines().add(line);
+  when(orderRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(order));
+  when(lineRepository.findByIdAndOrderId(9L,7L)).thenReturn(Optional.of(line));
+  doThrow(new IllegalStateException("Inventory unavailable")).when(inventoryService)
+          .adjustStock(3L,1,InventoryMovement.Reason.PURCHASE,"librarian","PO:PO-2026-001");
+
+  assertThrows(IllegalStateException.class,()->service.receiveLine(7L,9L,1,"librarian"));
+
+  assertEquals(0,line.getReceivedQuantity());
+  assertEquals(AcquisitionOrder.Status.APPROVED,order.getStatus());
+  verifyNoInteractions(fundRepository);
+  verify(lineRepository,never()).save(any(AcquisitionOrderLine.class));
+  verify(orderRepository,never()).save(any(AcquisitionOrder.class));
+ }
+
  private AcquisitionOrder order(){
   AcquisitionFund fund=fund("100.00","0.00");fund.setId(2L);
   AcquisitionOrder order=new AcquisitionOrder();order.setId(7L);order.setOrderNumber("PO-2026-001");order.setFund(fund);return order;
