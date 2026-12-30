@@ -28,7 +28,7 @@ class GoogleAccountProvisioningServiceTest {
         when(encoder.encode(anyString())).thenReturn("bcrypt-generated");
         when(users.save(any(LibraryUser.class))).thenAnswer(invocation -> {
             LibraryUser user = invocation.getArgument(0);
-            user.setId(42L);
+            if (user.getId() == null) user.setId(42L);
             return user;
         });
     }
