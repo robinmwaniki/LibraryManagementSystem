@@ -17,7 +17,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
@@ -46,10 +45,7 @@ public class DigitalLibraryWebController {
         }
         int boundedPage = Math.max(0, Math.min(page, MAX_CATALOGUE_PAGE));
         boolean digitalReaderOnly = member == null;
-        boolean digitalReaderOnly = member == null;
         model.addAttribute("member", member);
-        model.addAttribute("digitalReaderOnly", digitalReaderOnly);
-        model.addAttribute("catalogueUrl", digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library");
         model.addAttribute("digitalReaderOnly", digitalReaderOnly);
         model.addAttribute("catalogueUrl", digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library");
         model.addAttribute("readerBasePath", digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library");
@@ -93,7 +89,10 @@ public class DigitalLibraryWebController {
         boolean epubAvailable = (rightsAllowReading || loanAccess) && storedContentAvailable
                 && title.getFormat() == DigitalTitle.Format.EPUB
                 && "application/epub+zip".equals(title.getStoredContentType());
+        boolean digitalReaderOnly = member == null;
         model.addAttribute("member", member);
+        model.addAttribute("digitalReaderOnly", digitalReaderOnly);
+        model.addAttribute("catalogueUrl", digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library");
         model.addAttribute("title", title);
         model.addAttribute("canRead", pdfAvailable);
         model.addAttribute("canBorrow", canBorrow);
