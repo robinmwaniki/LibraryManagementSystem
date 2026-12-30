@@ -13,7 +13,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/digital-loans")
-@PreAuthorize("hasRole('MEMBER')")
+@PreAuthorize("hasAnyRole('MEMBER', 'DIGITAL_READER')")
 @RequiredArgsConstructor
 public class DigitalLoanController {
     private final DigitalLoanService loans;
