@@ -89,6 +89,11 @@ public class DigitalContentService {
             title.setStoredContentType(contentType);
             title.setStoredContentLength((long) bytes.length);
             titles.save(title);
+            if (previousKey != null && !previousKey.isBlank()) {
+                audit.record("DIGITAL_CONTENT_REPLACED", "DIGITAL_TITLE", titleId,
+                        "object=private,format=" + title.getFormat(),
+                        "object=replaced,format=" + title.getFormat());
+            }
             audit.record("DIGITAL_CONTENT_UPLOADED", "DIGITAL_TITLE", titleId, actor,
                     "format=" + title.getFormat() + ",bytes=" + bytes.length + ",rights=" + title.getRightsStatus());
             deleteReplacedContentAfterCommit(previousKey, key, storage);
