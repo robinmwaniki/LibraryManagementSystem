@@ -45,6 +45,32 @@ class PublicExperienceIntegrationTest {
     }
 
     @Test
+    void memberRegistrationPageIsPublicAndExplainsAdministratorApproval() throws Exception {
+        mockMvc.perform(get("/register"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("register"))
+                .andExpect(content().string(containsString("Library membership ID")))
+                .andExpect(content().string(containsString("administrator must approve")));
+    }
+
+    @Test
+    void signInPageLinksToMemberRegistration() throws Exception {
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Request member portal access")))
+                .andExpect(content().string(containsString("/register")));
+    }
+
+    @Test
+    void digitalLibraryStylesheetIsPubliclyServedWithMemberPageRules() throws Exception {
+        mockMvc.perform(get("/css/style.css").param("v", "20261230"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(".member-page")))
+                .andExpect(content().string(containsString(".member-self-service")))
+                .andExpect(content().string(containsString(".member-page-heading")));
+    }
+
+    @Test
     void staffDashboardRemainsProtectedFromAnonymousVisitors() throws Exception {
         mockMvc.perform(get("/dashboard"))
                 .andExpect(status().isUnauthorized());
