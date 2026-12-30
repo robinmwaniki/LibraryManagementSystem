@@ -17,6 +17,10 @@ public class LibraryUser {
     private String username;
     @Column(nullable = false, length = 100)
     private String password;
+    @Column(unique = true, length = 254)
+    private String email;
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = true;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Role role = Role.LIBRARIAN;

@@ -747,3 +747,41 @@ databaseChangeLog:
               - column: { name: member_id }
               - column: { name: status }
               - column: { name: due_at }
+
+  - changeSet:
+      id: 027-digital-reader-email-verification
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: library_users
+            columns:
+              - column: { name: email, type: VARCHAR(254) }
+              - column: { name: email_verified, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: library_users
+            columnNames: email
+            constraintName: uk_library_users_email
+        - sql:
+            sql: ALTER TABLE library_users DROP CONSTRAINT ck_library_users_role
+        - sql:
+            sql: ALTER TABLE library_users ADD CONSTRAINT ck_library_users_role CHECK ((role IN ('ADMIN', 'LIBRARIAN') AND member_id IS NULL) OR (role = 'MEMBER' AND (member_id IS NOT NULL OR (member_id IS NULL AND email IS NOT NULL))))
+        - createTable:
+            tableName: digital_reader_email_tokens
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_digital_reader_email_tokens, nullable: false } }
+              - column: { name: user_id, type: BIGINT, constraints: { nullable: false, unique: true, uniqueConstraintName: uk_digital_reader_email_token_user } }
+              - column: { name: token_hash, type: VARCHAR(64), constraints: { nullable: false, unique: true, uniqueConstraintName: uk_digital_reader_email_token_hash } }
+              - column: { name: expires_at, type: TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            baseTableName: digital_reader_email_tokens
+            baseColumnNames: user_id
+            referencedTableName: library_users
+            referencedColumnNames: id
+            constraintName: fk_digital_reader_email_token_user
+            onDelete: CASCADE
+        - createIndex:
+            tableName: digital_reader_email_tokens
+            indexName: idx_digital_reader_email_tokens_expiry
+            columns:
+              - column: { name: expires_at }

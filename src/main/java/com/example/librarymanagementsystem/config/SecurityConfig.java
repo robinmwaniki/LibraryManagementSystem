@@ -42,26 +42,34 @@ public class SecurityConfig {
         return username -> users.findByUsernameIgnoreCase(username)
                 .filter(LibraryUser::isEnabled)
                 .filter(account -> account.getRole() != LibraryUser.Role.MEMBER
-                        || (account.getMember() != null && account.getMember().getStatus() == Member.MembershipStatus.ACTIVE))
-                .map(account -> User.withUsername(account.getUsername())
-                        .password(account.getPassword()).roles(account.getRole().name()).build())
+                        || (account.getMember() != null && account.getMember().getStatus() == Member.MembershipStatus.ACTIVE)
+                        || (account.getMember() == null && account.getEmail() != null && account.isEmailVerified()))
+                .map(account -> {
+                    User.UserBuilder builder = User.withUsername(account.getUsername()).password(account.getPassword());
+                    return account.getRole() == LibraryUser.Role.MEMBER && account.getMember() == null
+                            ? builder.roles("DIGITAL_READER").build()
+                            : builder.roles(account.getRole().name()).build();
+                })
                 .orElseThrow(() -> new UsernameNotFoundException("Account is unavailable."));
     }
 
     @Bean
     AuthenticationSuccessHandler authenticationSuccessHandler() {
         return (request, response, authentication) -> {
+            boolean digitalReader = authentication.getAuthorities().stream()
+                    .anyMatch(authority -> authority.getAuthority().equals("ROLE_DIGITAL_READER"));
             boolean member = authentication.getAuthorities().stream()
                     .anyMatch(authority -> authority.getAuthority().equals("ROLE_MEMBER"));
-            response.sendRedirect(request.getContextPath() + (member ? "/member/dashboard" : "/dashboard"));
+            response.sendRedirect(request.getContextPath() + (digitalReader ? "/reader/dashboard" : (member ? "/member/dashboard" : "/dashboard")));
         };
     }
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationSuccessHandler successHandler) throws Exception {
         http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/", "/login", "/register", "/explore", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
+                    .requestMatchers("/", "/login", "/register", "/register/reader", "/verify-email", "/explore", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
                     .requestMatchers("/member/**").hasRole("MEMBER")
+                    .requestMatchers("/reader/**").hasRole("DIGITAL_READER")
                     .requestMatchers("/audit/**", "/api/audit/**", "/settings/**", "/users/**", "/api/fines/**").hasRole("ADMIN")
                     .requestMatchers("/api/acquisitions/**", "/members/**", "/borrowings/**", "/reservations/**", "/reports/**",
                             "/inventory/**", "/notifications/**", "/api/members/**", "/api/borrowings/**",

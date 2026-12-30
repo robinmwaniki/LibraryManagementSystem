@@ -93,6 +93,25 @@ class LibraryUserServiceInvariantTest {
                 "enabled=true", "enabled=false, actor=another-admin");
     }
 
+    @Test
+    void administratorCannotActivateDigitalReaderBeforeEmailVerification() {
+        LibraryUser reader = new LibraryUser();
+        reader.setId(9L);
+        reader.setUsername("reader");
+        reader.setRole(LibraryUser.Role.MEMBER);
+        reader.setEmail("reader@example.com");
+        reader.setEmailVerified(false);
+        reader.setEnabled(false);
+        when(users.findEnabledByRoleForUpdate(LibraryUser.Role.ADMIN)).thenReturn(List.of());
+        when(users.findByIdForUpdate(9L)).thenReturn(Optional.of(reader));
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> service.setEnabled(9L, true, "admin"));
+
+        assertTrue(error.getMessage().contains("verify their email"));
+        verify(users, never()).save(any());
+    }
+
     private static LibraryUser administrator(Long id, String username) {
         LibraryUser user = new LibraryUser();
         user.setId(id);
