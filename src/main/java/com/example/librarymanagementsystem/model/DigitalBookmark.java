@@ -7,14 +7,17 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "digital_bookmarks", indexes = @Index(name = "idx_digital_bookmarks_member_title", columnList = "member_id,digital_title_id"))
+@Table(name = "digital_bookmarks", indexes = {@Index(name = "idx_digital_bookmarks_member_title", columnList = "member_id,digital_title_id"), @Index(name = "idx_digital_bookmarks_user_title", columnList = "library_user_id,digital_title_id")})
 @Getter @Setter @NoArgsConstructor
 public class DigitalBookmark {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "member_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "member_id")
     private Member member;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "library_user_id")
+    private LibraryUser libraryUser;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "digital_title_id", nullable = false)
     private DigitalTitle digitalTitle;
