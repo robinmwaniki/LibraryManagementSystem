@@ -95,6 +95,42 @@ public class LibraryUserService implements CommandLineRunner {
         return saved;
     }
 
+    /** Public self-service registration: verify an existing membership and queue the portal account for admin approval. */
+    public LibraryUser requestMemberAccount(Long memberId, String email, String username, String rawPassword) {
+        if (memberId == null || memberId <= 0) {
+            throw new IllegalArgumentException("Membership details could not be verified.");
+        }
+        Member member = members.findByIdForUpdate(memberId)
+                .orElseThrow(() -> new IllegalArgumentException("Membership details could not be verified."));
+        if (!StringUtils.hasText(email) || !member.getEmail().equalsIgnoreCase(email.trim())
+                || member.getStatus() != Member.MembershipStatus.ACTIVE) {
+            throw new IllegalArgumentException("Membership details could not be verified.");
+        }
+        if (users.findByMemberId(memberId).isPresent()) {
+            throw new IllegalArgumentException("A portal account already exists or is awaiting approval for this membership.");
+        }
+        String normalized = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+        if (!StringUtils.hasText(normalized) || normalized.length() > 80 || !normalized.matches("[a-z0-9._-]+")) {
+            throw new IllegalArgumentException("Username must use letters, numbers, dots, underscores or hyphens (maximum 80 characters).");
+        }
+        if (rawPassword == null || rawPassword.length() < 12 || rawPassword.length() > 100) {
+            throw new IllegalArgumentException("Password must contain 12 to 100 characters.");
+        }
+        if (users.findByUsernameIgnoreCase(normalized).isPresent()) {
+            throw new IllegalArgumentException("That username is already in use.");
+        }
+        LibraryUser account = new LibraryUser();
+        account.setUsername(normalized);
+        account.setPassword(passwordEncoder.encode(rawPassword));
+        account.setRole(LibraryUser.Role.MEMBER);
+        account.setMember(member);
+        account.setEnabled(false);
+        LibraryUser saved = users.save(account);
+        auditService.record("MEMBER_PORTAL_REGISTRATION_REQUESTED", "LIBRARY_USER", saved.getId(), null,
+                "memberId=" + memberId + ", username=" + normalized);
+        return saved;
+    }
+
     @Transactional(readOnly = true)
     public Member requireActiveMemberForUsername(String username) {
         LibraryUser account = users.findByUsernameIgnoreCase(username)
@@ -128,6 +164,9 @@ public class LibraryUserService implements CommandLineRunner {
         if (role == null || role == LibraryUser.Role.MEMBER) throw new IllegalArgumentException("Member roles are assigned only through linked portal-account provisioning.");
         List<LibraryUser> activeAdmins = users.findEnabledByRoleForUpdate(LibraryUser.Role.ADMIN);
         LibraryUser user = users.findByIdForUpdate(id).orElseThrow(() -> new IllegalArgumentException("Account not found."));
+        if (user.getMember() != null || user.getRole() == LibraryUser.Role.MEMBER) {
+            throw new IllegalStateException("Member portal accounts cannot be converted into staff accounts.");
+        }
         if (user.getUsername().equalsIgnoreCase(actor) && role != LibraryUser.Role.ADMIN) {
             throw new IllegalStateException("You cannot remove administrator access from your own account.");
         }
@@ -146,6 +185,10 @@ public class LibraryUserService implements CommandLineRunner {
     public LibraryUser setEnabled(Long id, boolean enabled, String actor) {
         List<LibraryUser> activeAdmins = users.findEnabledByRoleForUpdate(LibraryUser.Role.ADMIN);
         LibraryUser user = users.findByIdForUpdate(id).orElseThrow(() -> new IllegalArgumentException("Account not found."));
+        if (enabled && user.getMember() != null
+                && user.getMember().getStatus() != Member.MembershipStatus.ACTIVE) {
+            throw new IllegalStateException("Only active library members can have portal access enabled.");
+        }
         if (!enabled && user.isEnabled() && user.getRole() == LibraryUser.Role.ADMIN
                 && activeAdmins.size() <= 1) {
             throw new IllegalStateException("The last active administrator cannot be disabled.");
