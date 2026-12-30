@@ -141,11 +141,14 @@ class InventoryReconciliationControllerTest {
     }
 
     @Test
-    void librarianCannotApproveInventoryReconciliation() throws Exception {
-        mockMvc.perform(get("/inventory/reconciliations")
-                        .with(user("employee").roles("EMPLOYEE")))
-                .andExpect(status().isForbidden());
-
+    void nonLibraryStaffCannotViewReconciliationQueue() throws Exception {
+        mockMvc.perform(get("/inventory/reconciliations"))
+                .andExpect(status().isUnauthorized());
+        for (var identity : List.of(user("member").roles("MEMBER"),
+                user("hr").roles("HR"), user("employee").roles("EMPLOYEE"))) {
+            mockMvc.perform(get("/inventory/reconciliations").with(identity))
+                    .andExpect(status().isForbidden());
+        }
         verifyNoInteractions(reconciliationService, bookService);
     }
 
