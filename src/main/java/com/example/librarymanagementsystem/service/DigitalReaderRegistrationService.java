@@ -26,7 +26,7 @@ public class DigitalReaderRegistrationService {
  @Value("${library.registration.public-base-url:http://localhost:8080}") private String publicBaseUrl;
  public void register(String email,String username,String password){
   String e=email==null?"":email.trim().toLowerCase(Locale.ROOT), u=username==null?"":username.trim().toLowerCase(Locale.ROOT);
-  if(!StringUtils.hasText(e)||e.length()>254||!e.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))throw new IllegalArgumentException("Enter a valid email address.");
+  if(!isValidEmail(e))throw new IllegalArgumentException("Enter a valid email address.");
   if(!StringUtils.hasText(u)||u.length()>80||!u.matches("[a-z0-9._-]+"))throw new IllegalArgumentException("Username must use letters, numbers, dots, underscores or hyphens (maximum 80 characters).");
   if(password==null||password.length()<12||password.length()>100)throw new IllegalArgumentException("Password must contain 12 to 100 characters.");
   if(users.findByEmailIgnoreCase(e).isPresent()||users.findByUsernameIgnoreCase(u).isPresent())throw new IllegalArgumentException("An account may already exist with those details. Try signing in or contact the library.");
@@ -43,6 +43,16 @@ public class DigitalReaderRegistrationService {
   if(reader.getRole()!=LibraryUser.Role.MEMBER||reader.getMember()!=null||reader.getEmail()==null)throw invalid();
   reader.setEmailVerified(true);reader.setEnabled(true);users.save(reader);tokens.delete(token);
   audit.record("DIGITAL_READER_EMAIL_VERIFIED","LIBRARY_USER",reader.getId(),null,"emailVerification=VERIFIED");
+ }
+ private boolean isValidEmail(String email){
+  if(!StringUtils.hasText(email)||email.length()>254)return false;
+  int at=email.indexOf('@');
+  if(at<=0||at!=email.lastIndexOf('@')||at>=email.length()-3)return false;
+  String local=email.substring(0,at),domain=email.substring(at+1);
+  if(local.length()>64||local.startsWith(".")||local.endsWith(".")||local.contains("..")||domain.startsWith(".")||domain.endsWith(".")||domain.contains("..")||domain.indexOf('.')<1)return false;
+  for(int i=0;i<local.length();i++){char ch=local.charAt(i);if(!(ch>='a'&&ch<='z'||ch>='0'&&ch<='9'||"._%+-".indexOf(ch)>=0))return false;}
+  for(int i=0;i<domain.length();i++){char ch=domain.charAt(i);if(!(ch>='a'&&ch<='z'||ch>='0'&&ch<='9'||ch=='.'||ch=='-'))return false;if(ch=='-'&&(i==0||i==domain.length()-1||domain.charAt(i-1)=='.'||(i+1<domain.length()&&domain.charAt(i+1)=='.')))return false;}
+  return true;
  }
  private void sendEmail(String to,String raw){
   if(!StringUtils.hasText(mailHost))throw new IllegalStateException("Email verification is temporarily unavailable. Please try again later.");
