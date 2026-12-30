@@ -35,7 +35,7 @@ class DigitalBookmarkServiceTest {
         Member member = new Member(); member.setId(8L);
         DigitalTitle title = eligiblePdf();
         title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.REJECTED);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(title);
 
         assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
@@ -49,7 +49,7 @@ class DigitalBookmarkServiceTest {
         Member member = new Member(); member.setId(8L);
         DigitalTitle title = eligiblePdf();
         title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(title);
         assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
         assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
@@ -60,7 +60,7 @@ class DigitalBookmarkServiceTest {
     void rejectsEpubFromPdfPageBookmarkEndpoints() {
         Member member = new Member(); member.setId(8L);
         DigitalTitle title = eligibleEpub();
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(title);
 
         assertThrows(IllegalStateException.class, () -> service.list("reader", 4L));
@@ -71,7 +71,7 @@ class DigitalBookmarkServiceTest {
     @Test
     void refusesDeletingAnotherMembersBookmark() {
         Member member = new Member(); member.setId(8L);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(eligiblePdf());
         when(bookmarks.findByIdAndLibraryUserIdAndDigitalTitleId(44L, 71L, 4L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> service.delete("reader", 4L, 44L));
@@ -82,7 +82,7 @@ class DigitalBookmarkServiceTest {
     @Test
     void refusesDeletingOwnBookmarkThroughAnotherTitlesNestedUrl() {
         Member member = new Member(); member.setId(8L);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(5L)).thenReturn(eligiblePdf());
         when(bookmarks.findByIdAndLibraryUserIdAndDigitalTitleId(44L, 71L, 5L)).thenReturn(Optional.empty());
 
@@ -104,7 +104,7 @@ class DigitalBookmarkServiceTest {
         title.setStorageKey("digital-titles/4/licensed.pdf");
         title.setStoredContentType("application/pdf");
         title.setStoredContentLength(2048L);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(title);
         doThrow(new IllegalStateException("No active loan"))
                 .when(loans).requireActiveLoan("reader", 4L);
@@ -122,7 +122,7 @@ class DigitalBookmarkServiceTest {
         title.setFormat(DigitalTitle.Format.PDF);
         title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
         title.setRightsEvidenceUrl("https://example.org/rights");
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(title);
         assertThrows(IllegalStateException.class, () -> service.create("reader", 4L, 2, null));
         verifyNoInteractions(bookmarks, loans);
@@ -132,7 +132,7 @@ class DigitalBookmarkServiceTest {
     void createsEpubBookmarksUsingValidatedCfiLocations() {
         Member member = new Member(); member.setId(8L);
         DigitalTitle title = eligibleEpub();
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(title);
         when(bookmarks.save(any())).thenAnswer(call -> call.getArgument(0));
         String cfi = "epubcfi(/6/4[chapter01]!/4/2/14)";
@@ -152,7 +152,7 @@ class DigitalBookmarkServiceTest {
         Member member = new Member(); member.setId(8L);
         DigitalTitle title = eligiblePdf();
         title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(title);
         when(bookmarks.save(any())).thenAnswer(call -> call.getArgument(0));
         when(bookmarks.findAllByLibraryUserIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(71L, 4L))
@@ -177,7 +177,7 @@ class DigitalBookmarkServiceTest {
     @Test
     void refusesDeletingAnotherMembersEpubBookmark() {
         Member member = new Member(); member.setId(8L);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(eligibleEpub());
         when(bookmarks.findByIdAndLibraryUserIdAndDigitalTitleId(44L, 71L, 4L)).thenReturn(Optional.empty());
 
@@ -193,7 +193,7 @@ class DigitalBookmarkServiceTest {
         Member member = new Member(); member.setId(8L);
         DigitalBookmark pdfBookmark = new DigitalBookmark();
         pdfBookmark.setPageNumber(12);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(accountFor(member));
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(4L)).thenReturn(eligibleEpub());
         when(bookmarks.findByIdAndLibraryUserIdAndDigitalTitleId(44L, 71L, 4L))
                 .thenReturn(Optional.of(pdfBookmark));
