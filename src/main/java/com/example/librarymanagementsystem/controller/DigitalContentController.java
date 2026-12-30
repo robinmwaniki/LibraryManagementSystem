@@ -30,7 +30,7 @@ public class DigitalContentController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('MEMBER')")
+    @PreAuthorize("hasAnyRole('MEMBER', 'DIGITAL_READER')")
     public ResponseEntity<StreamingResponseBody> read(@PathVariable Long titleId, Authentication authentication) {
         DigitalContentService.Content item = content.openForMember(titleId, authentication.getName());
         StreamingResponseBody body = output -> {
