@@ -71,6 +71,23 @@ class DigitalLibraryManagementWebControllerTest {
     }
 
     @Test
+    void librarianCanRemoveStoredDigitalContentThroughTheProtectedWorkflow() throws Exception {
+        mockMvc.perform(post("/digital-library/manage/9/remove-content")
+                        .with(user("librarian").roles("LIBRARIAN")).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/digital-library/manage"));
+        verify(content).remove(9L, "librarian");
+    }
+
+    @Test
+    void membersCannotRemoveStoredDigitalContent() throws Exception {
+        mockMvc.perform(post("/digital-library/manage/9/remove-content")
+                        .with(user("reader").roles("MEMBER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        verify(content, never()).remove(anyLong(), anyString());
+    }
+
+    @Test
     void librarianCanUploadOnlyThroughTheProtectedStaffWorkflow() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "book.pdf", "application/pdf",
                 "%PDF-1.7 test".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
