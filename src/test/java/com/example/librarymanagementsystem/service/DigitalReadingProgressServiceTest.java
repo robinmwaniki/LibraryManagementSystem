@@ -30,7 +30,7 @@ class DigitalReadingProgressServiceTest {
         title.setStorageKey("digital-titles/12/test.pdf");
         title.setStoredContentType("application/pdf");
         title.setStoredContentLength(1024L);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(accountFor(member));
         when(titles.getActive(12L)).thenReturn(title);
     }
 
@@ -42,6 +42,7 @@ class DigitalReadingProgressServiceTest {
         var captor = org.mockito.ArgumentCaptor.forClass(DigitalReadingProgress.class);
         verify(progress).save(captor.capture());
         assertSame(member, captor.getValue().getMember());
+        assertEquals(71L, captor.getValue().getLibraryUser().getId());
         assertSame(title, captor.getValue().getDigitalTitle());
         verify(progress, times(2)).findByMemberIdAndDigitalTitleId(7L, 12L);
         verifyNoInteractions(loans);
@@ -138,6 +139,34 @@ class DigitalReadingProgressServiceTest {
         assertSame(title, captor.getValue().getDigitalTitle());
         assertThrows(IllegalArgumentException.class, () -> service.saveEpubLocation("reader", 12L, "javascript:alert(1)"));
         verifyNoInteractions(loans);
+    }
+
+    @Test
+    void digitalOnlyReaderCanSaveAndRetrievePdfProgressWithoutMember() {
+        var digitalOnly = new com.example.librarymanagementsystem.model.LibraryUser();
+        digitalOnly.setId(92L);
+        digitalOnly.setRole(com.example.librarymanagementsystem.model.LibraryUser.Role.MEMBER);
+        digitalOnly.setEnabled(true);
+        digitalOnly.setEmail("digital-reader@example.test");
+        digitalOnly.setEmailVerified(true);
+        when(users.requireDigitalReaderAccountForUsername("digital-reader")).thenReturn(digitalOnly);
+        when(titles.getActive(12L)).thenReturn(title);
+        when(progress.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        assertEquals(5, service.savePage("digital-reader", 12L, 5));
+        var captor = org.mockito.ArgumentCaptor.forClass(DigitalReadingProgress.class);
+        verify(progress).save(captor.capture());
+        assertNull(captor.getValue().getMember());
+        assertSame(digitalOnly, captor.getValue().getLibraryUser());
+    }
+
+    private com.example.librarymanagementsystem.model.LibraryUser accountFor(Member member) {
+        var account = new com.example.librarymanagementsystem.model.LibraryUser();
+        account.setId(71L);
+        account.setRole(com.example.librarymanagementsystem.model.LibraryUser.Role.MEMBER);
+        account.setEnabled(true);
+        account.setMember(member);
+        return account;
     }
 
     @Test
