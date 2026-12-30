@@ -98,6 +98,28 @@ public class DigitalContentService {
         }
     }
 
+    /**
+     * Remove a private object without exposing its key. The database reference and audit
+     * event commit first; object deletion runs only after commit so a failed database
+     * transaction cannot leave a live catalogue record pointing at a deleted object.
+     */
+    public void remove(Long titleId, String actor) {
+        DigitalTitle title = titleForUpdate(titleId);
+        String previousKey = title.getStorageKey();
+        if (previousKey == null || previousKey.isBlank()) {
+            throw new IllegalStateException("This digital title has no stored file to remove.");
+        }
+        DigitalContentStorage storage = requireStorage();
+        String format = String.valueOf(title.getFormat());
+        title.setStorageKey(null);
+        title.setStoredContentType(null);
+        title.setStoredContentLength(null);
+        titles.save(title);
+        audit.record("DIGITAL_CONTENT_REMOVED", "DIGITAL_TITLE", titleId,
+                "object=private,format=" + format, "object=removed,format=" + format);
+        deleteReplacedContentAfterCommit(previousKey, null, storage);
+    }
+
     @Transactional
     public Content openForMember(Long titleId) {
         return openForMember(titleId, null);
@@ -170,6 +192,11 @@ public class DigitalContentService {
      * The fallback preserves compatibility with repositories/test doubles that do not
      * provide a row for the locking query.
      */
+    private DigitalTitle titleForUpdate(Long id) {
+        return titles.findByIdForUpdate(id).or(() -> titles.findById(id))
+                .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
+    }
+
     private DigitalTitle activeTitleForUpdate(Long id) {
         return titles.findByIdForUpdate(id).or(() -> titles.findById(id))
                 .filter(DigitalTitle::isActive)
