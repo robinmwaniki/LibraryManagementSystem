@@ -798,3 +798,34 @@ databaseChangeLog:
             tableName: library_users
             columnNames: google_subject
             constraintName: uk_library_users_google_subject
+
+  - changeSet:
+      id: 029-digital-loans-owned-by-library-user
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: digital_loans
+            columns:
+              - column: { name: library_user_id, type: BIGINT }
+        - addForeignKeyConstraint:
+            baseTableName: digital_loans
+            baseColumnNames: library_user_id
+            referencedTableName: library_users
+            referencedColumnNames: id
+            constraintName: fk_digital_loan_library_user
+            onDelete: CASCADE
+        - sql:
+            sql: UPDATE digital_loans dl SET library_user_id = lu.id FROM library_users lu WHERE lu.member_id = dl.member_id AND lu.role = 'MEMBER'
+        - dropNotNullConstraint:
+            tableName: digital_loans
+            columnName: member_id
+            columnDataType: BIGINT
+        - sql:
+            sql: ALTER TABLE digital_loans ADD CONSTRAINT ck_digital_loan_owner CHECK (member_id IS NOT NULL OR library_user_id IS NOT NULL)
+        - createIndex:
+            tableName: digital_loans
+            indexName: idx_digital_loans_library_user_active
+            columns:
+              - column: { name: library_user_id }
+              - column: { name: status }
+              - column: { name: due_at }
