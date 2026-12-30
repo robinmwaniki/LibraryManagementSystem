@@ -18,13 +18,14 @@ public class GoogleOAuthClientConfiguration {
     @Bean
     ClientRegistrationRepository clientRegistrationRepository(
             @Value("${GOOGLE_CLIENT_ID}") String clientId,
-            @Value("${GOOGLE_CLIENT_SECRET}") String clientSecret) {
+            @Value("${GOOGLE_CLIENT_SECRET}") String clientSecret,
+            @Value("${library.registration.public-base-url:http://localhost:8080}") String publicBaseUrl) {
         ClientRegistration google = ClientRegistration.withRegistrationId("google")
                 .clientId(clientId)
                 .clientSecret(clientSecret)
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
+                .redirectUri(publicBaseUrl.replaceAll("/+$", "") + "/login/oauth2/code/google")
                 .scope("openid", "email", "profile")
                 .authorizationUri("https://accounts.google.com/o/oauth2/v2/auth")
                 .tokenUri("https://oauth2.googleapis.com/token")
