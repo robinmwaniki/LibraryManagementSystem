@@ -44,7 +44,7 @@ class DigitalReadingProgressServiceTest {
         assertSame(member, captor.getValue().getMember());
         assertEquals(71L, captor.getValue().getLibraryUser().getId());
         assertSame(title, captor.getValue().getDigitalTitle());
-        verify(progress, times(2)).findByMemberIdAndDigitalTitleId(7L, 12L);
+        verify(progress, times(2)).findByLibraryUserIdAndDigitalTitleId(71L, 12L);
         verifyNoInteractions(loans);
     }
 
@@ -52,7 +52,7 @@ class DigitalReadingProgressServiceTest {
     void updatesExistingProgress() {
         var existing = new DigitalReadingProgress();
         existing.setPageNumber(3);
-        when(progress.findByMemberIdAndDigitalTitleId(7L, 12L)).thenReturn(Optional.of(existing));
+        when(progress.findByLibraryUserIdAndDigitalTitleId(71L, 12L)).thenReturn(Optional.of(existing));
         when(progress.save(existing)).thenReturn(existing);
         assertEquals(3, service.getPage("reader", 12L));
         assertEquals(9, service.savePage("reader", 12L, 9));
@@ -106,7 +106,7 @@ class DigitalReadingProgressServiceTest {
 
     @Test
     void rejectsUnavailableMember() {
-        when(users.requireActiveMemberForUsername("reader")).thenThrow(new IllegalStateException());
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenThrow(new IllegalStateException());
         assertThrows(IllegalStateException.class, () -> service.getPage("reader", 12L));
         verifyNoInteractions(titles, progress, loans);
     }
