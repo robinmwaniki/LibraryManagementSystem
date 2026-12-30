@@ -70,6 +70,24 @@ class DigitalReadingProgressControllerAuthorizationTest {
     }
 
     @Test
+    void verifiedDigitalReaderCanReadAndSaveOwnProgress() throws Exception {
+        when(service.getPage("digital-reader", 12L)).thenReturn(5);
+        when(service.savePage("digital-reader", 12L, 9)).thenReturn(9);
+        mockMvc.perform(get("/api/digital-titles/12/progress")
+                        .with(user("digital-reader").roles("DIGITAL_READER")))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"pageNumber\":5}"));
+        mockMvc.perform(put("/api/digital-titles/12/progress")
+                        .with(user("digital-reader").roles("DIGITAL_READER")).with(csrf())
+                        .contentType("application/json")
+                        .content("{\"pageNumber\":9}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"pageNumber\":9}"));
+        verify(service).getPage("digital-reader", 12L);
+        verify(service).savePage("digital-reader", 12L, 9);
+    }
+
+    @Test
     void authenticatedMemberCanReadOwnProgress() throws Exception {
         when(service.getPage("member", 12L)).thenReturn(7);
 

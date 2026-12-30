@@ -237,13 +237,15 @@ class PostgreSqlLiquibaseIntegrationTest {
                     }
                 }
 
-                assertThat(appliedAfterUpgrade).isEqualTo(29);
+                assertThat(appliedAfterUpgrade).isEqualTo(30);
                 assertThat(settingsAfterUpgrade).isEqualTo(settingsBeforeUpgrade);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
                 assertThat(tableExists(connection, "digital_reader_email_tokens")).isTrue();
                 assertThat(columnExists(connection, "library_users", "email_verified")).isTrue();
                 assertThat(columnExists(connection, "library_users", "google_subject")).isTrue();
                 assertThat(columnExists(connection, "digital_loans", "library_user_id")).isTrue();
+                assertThat(columnExists(connection, "digital_reading_progress", "library_user_id")).isTrue();
+                assertThat(columnExists(connection, "digital_bookmarks", "library_user_id")).isTrue();
                 assertThat(columnExists(connection, "digital_bookmarks", "page_number")).isTrue();
                 assertThat(columnExists(connection, "digital_titles", "storage_key")).isTrue();
             }
@@ -319,6 +321,11 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(indexExists("idx_digital_titles_rights_review")).isTrue();
         assertThat(tableExists("digital_reading_progress")).isTrue();
         assertThat(tableExists("digital_bookmarks")).isTrue();
+        assertThat(columnExists("digital_reading_progress", "library_user_id")).isTrue();
+        assertThat(columnExists("digital_bookmarks", "library_user_id")).isTrue();
+        assertThat(indexExists("idx_digital_bookmarks_user_title")).isTrue();
+        assertThat(checkConstraintExists("ck_digital_progress_owner")).isTrue();
+        assertThat(checkConstraintExists("ck_digital_bookmark_owner")).isTrue();
         assertThat(columnExists("digital_bookmarks", "page_number")).isTrue();
         assertThat(indexExists("idx_digital_bookmarks_member_title")).isTrue();
         assertThat(columnExists("digital_reading_progress", "page_number")).isTrue();
@@ -349,7 +356,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(29);
+        assertThat(changesets).isEqualTo(30);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
@@ -960,6 +967,60 @@ class PostgreSqlLiquibaseIntegrationTest {
     }
 
     @Test
+    void digitalOnlyReadersCanPersistPrivateProgressAndBookmarksWithoutPhysicalMembers() {
+        LibraryUser first = createDigitalOnlyReader("reading-state-first");
+        LibraryUser second = createDigitalOnlyReader("reading-state-second");
+
+        DigitalTitle pdf = new DigitalTitle();
+        pdf.setTitle("Digital-only reading-state PDF");
+        pdf.setAuthor("Integration Author");
+        pdf.setFormat(DigitalTitle.Format.PDF);
+        pdf.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        pdf.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        pdf.setRightsEvidenceUrl("https://rights.example.org/public-domain/reading-state-pdf");
+        pdf.setStorageKey("digital-titles/integration/reading-state.pdf");
+        pdf.setStoredContentType("application/pdf");
+        pdf.setStoredContentLength(2048L);
+        pdf.setActive(true);
+        pdf = digitalTitleRepository.saveAndFlush(pdf);
+
+        DigitalTitle epub = new DigitalTitle();
+        epub.setTitle("Digital-only reading-state EPUB");
+        epub.setAuthor("Integration Author");
+        epub.setFormat(DigitalTitle.Format.EPUB);
+        epub.setRightsStatus(DigitalTitle.RightsStatus.OPEN_ACCESS);
+        epub.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        epub.setRightsEvidenceUrl("https://rights.example.org/open-access/reading-state-epub");
+        epub.setStorageKey("digital-titles/integration/reading-state.epub");
+        epub.setStoredContentType("application/epub+zip");
+        epub.setStoredContentLength(4096L);
+        epub.setActive(true);
+        epub = digitalTitleRepository.saveAndFlush(epub);
+
+        assertThat(digitalReadingProgressService.savePage(first.getUsername(), pdf.getId(), 8)).isEqualTo(8);
+        assertThat(digitalReadingProgressService.getPage(first.getUsername(), pdf.getId())).isEqualTo(8);
+        assertThat(digitalReadingProgressService.getPage(second.getUsername(), pdf.getId())).isEqualTo(1);
+
+        com.example.librarymanagementsystem.model.DigitalBookmark pdfBookmark =
+                digitalBookmarkService.create(first.getUsername(), pdf.getId(), 8, "Private PDF bookmark");
+        assertThat(pdfBookmark.getMember()).isNull();
+        assertThat(pdfBookmark.getLibraryUser().getId()).isEqualTo(first.getId());
+        assertThat(digitalBookmarkService.list(first.getUsername(), pdf.getId())).hasSize(1);
+        assertThat(digitalBookmarkService.list(second.getUsername(), pdf.getId())).isEmpty();
+
+        String cfi = "epubcfi(/6/4[chapter01]!/4/2/14)";
+        assertThat(digitalReadingProgressService.saveEpubLocation(first.getUsername(), epub.getId(), cfi))
+                .isEqualTo(cfi);
+        assertThat(digitalReadingProgressService.getEpubLocation(first.getUsername(), epub.getId()))
+                .isEqualTo(cfi);
+        com.example.librarymanagementsystem.model.DigitalBookmark epubBookmark =
+                digitalBookmarkService.createEpub(first.getUsername(), epub.getId(), cfi, "Private EPUB bookmark");
+        assertThat(epubBookmark.getLibraryUser().getId()).isEqualTo(first.getId());
+        assertThat(digitalBookmarkService.listEpub(first.getUsername(), epub.getId())).hasSize(1);
+        assertThat(digitalBookmarkService.listEpub(second.getUsername(), epub.getId())).isEmpty();
+    }
+
+    @Test
     void expiredActiveDigitalLoanCannotAuthorizeBookmarksOrReadingProgress() {
         Member member = createMember("expired.digital.reader.member");
         String username = createMemberPortalUser(member, "expired-digital-reader");
@@ -1233,6 +1294,18 @@ class PostgreSqlLiquibaseIntegrationTest {
         return bookRepository.saveAndFlush(book);
     }
 
+    private LibraryUser createDigitalOnlyReader(String usernamePrefix) {
+        String unique = usernamePrefix + "-" + UUID.randomUUID();
+        LibraryUser reader = new LibraryUser();
+        reader.setUsername(unique);
+        reader.setPassword("integration-test-password-hash");
+        reader.setRole(LibraryUser.Role.MEMBER);
+        reader.setEmail(unique + "@example.test");
+        reader.setEmailVerified(true);
+        reader.setEnabled(true);
+        return libraryUserRepository.saveAndFlush(reader);
+    }
+
     private String createMemberPortalUser(Member member, String prefix) {
         LibraryUser user = new LibraryUser();
         user.setUsername(prefix + "." + UUID.randomUUID());
@@ -1309,7 +1382,7 @@ class PostgreSqlLiquibaseIntegrationTest {
     private boolean checkConstraintExists(String constraintName) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.table_constraints "
-                        + "WHERE table_schema = current_schema() AND table_name = 'books' AND constraint_name = ?",
+                        + "WHERE table_schema = current_schema() AND constraint_name = ?",
                 Integer.class, constraintName);
         return count != null && count == 1;
     }

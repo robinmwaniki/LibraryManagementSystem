@@ -7,4 +7,5 @@ import java.util.Optional;
 
 public interface DigitalReadingProgressRepository extends JpaRepository<DigitalReadingProgress, Long> {
     Optional<DigitalReadingProgress> findByMemberIdAndDigitalTitleId(Long memberId, Long digitalTitleId);
+    Optional<DigitalReadingProgress> findByLibraryUserIdAndDigitalTitleId(Long userId, Long digitalTitleId);
 }

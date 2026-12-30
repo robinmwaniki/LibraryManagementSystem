@@ -2,7 +2,7 @@ package com.example.librarymanagementsystem.service;
 
 import com.example.librarymanagementsystem.model.DigitalReadingProgress;
 import com.example.librarymanagementsystem.model.DigitalTitle;
-import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.repository.DigitalReadingProgressRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,19 +20,22 @@ public class DigitalReadingProgressService {
 
     @Transactional(readOnly = true)
     public int getPage(String username, Long titleId) {
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
-        return progress.findByMemberIdAndDigitalTitleId(member.getId(), titleId)
+        return progress.findByLibraryUserIdAndDigitalTitleId(account.getId(), titleId)
                 .map(DigitalReadingProgress::getPageNumber).orElse(1);
     }
 
     public int savePage(String username, Long titleId, int page) {
-        if (page < 1 || page > MAX_PAGE_NUMBER) throw new IllegalArgumentException("Page number must be between 1 and 100000.");
-        Member member = users.requireActiveMemberForUsername(username);
+        if (page < 1 || page > MAX_PAGE_NUMBER) {
+            throw new IllegalArgumentException("Page number must be between 1 and 100000.");
+        }
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         DigitalTitle title = requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
-        DigitalReadingProgress entry = progress.findByMemberIdAndDigitalTitleId(member.getId(), titleId)
+        DigitalReadingProgress entry = progress.findByLibraryUserIdAndDigitalTitleId(account.getId(), titleId)
                 .orElseGet(DigitalReadingProgress::new);
-        entry.setMember(member);
+        entry.setLibraryUser(account);
+        entry.setMember(account.getMember());
         entry.setDigitalTitle(title);
         entry.setPageNumber(page);
         return progress.save(entry).getPageNumber();
@@ -40,19 +43,20 @@ public class DigitalReadingProgressService {
 
     @Transactional(readOnly = true)
     public String getEpubLocation(String username, Long titleId) {
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         requireEligibleTitle(username, titleId, DigitalTitle.Format.EPUB);
-        return progress.findByMemberIdAndDigitalTitleId(member.getId(), titleId)
+        return progress.findByLibraryUserIdAndDigitalTitleId(account.getId(), titleId)
                 .map(DigitalReadingProgress::getLocationCfi).orElse(null);
     }
 
     public String saveEpubLocation(String username, Long titleId, String cfi) {
         String normalized = validateEpubCfi(cfi);
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         DigitalTitle title = requireEligibleTitle(username, titleId, DigitalTitle.Format.EPUB);
-        DigitalReadingProgress entry = progress.findByMemberIdAndDigitalTitleId(member.getId(), titleId)
+        DigitalReadingProgress entry = progress.findByLibraryUserIdAndDigitalTitleId(account.getId(), titleId)
                 .orElseGet(DigitalReadingProgress::new);
-        entry.setMember(member);
+        entry.setLibraryUser(account);
+        entry.setMember(account.getMember());
         entry.setDigitalTitle(title);
         entry.setLocationCfi(normalized);
         return progress.save(entry).getLocationCfi();
