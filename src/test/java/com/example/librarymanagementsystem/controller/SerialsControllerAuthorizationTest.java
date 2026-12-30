@@ -122,6 +122,7 @@ class SerialsControllerAuthorizationTest {
     void anonymousVisitorCannotAccessSerialIssueEndpoint() throws Exception {
         mockMvc.perform(get(ISSUE_LIST))
                 .andExpect(status().isUnauthorized());
+        verifyNoInteractions(serialsService, issueRepository);
     }
 
     @Test
