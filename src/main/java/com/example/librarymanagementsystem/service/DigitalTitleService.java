@@ -30,7 +30,11 @@ public class DigitalTitleService {
     /** Public discovery is limited to active titles with an approved public-domain/open-access rights review. */
     @Transactional(readOnly = true)
     public Page<DigitalTitle> searchPubliclyDiscoverable(String term, Pageable pageable) {
-        return digitalTitles.searchPubliclyDiscoverable(term == null ? "" : term.trim(), pageable);
+        return digitalTitles.searchPubliclyDiscoverable(term == null ? "" : term.trim(),
+                DigitalTitle.RightsReviewStatus.APPROVED,
+                DigitalTitle.RightsStatus.PUBLIC_DOMAIN,
+                DigitalTitle.RightsStatus.OPEN_ACCESS,
+                pageable);
     }
 
     @Transactional(readOnly = true)
