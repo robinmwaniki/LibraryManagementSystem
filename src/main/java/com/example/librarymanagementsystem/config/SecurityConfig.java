@@ -69,6 +69,7 @@ public class SecurityConfig {
             ObjectProvider<com.example.librarymanagementsystem.service.GoogleOidcUserService> googleServices) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                     .requestMatchers("/", "/login", "/register", "/register/reader", "/verify-email", "/explore", "/oauth2/**", "/login/oauth2/**", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
+                    .requestMatchers("/member/digital-loans/**").hasAnyRole("MEMBER", "DIGITAL_READER")
                     .requestMatchers("/member/**").hasRole("MEMBER")
                     .requestMatchers("/reader/**").hasRole("DIGITAL_READER")
                     .requestMatchers("/audit/**", "/api/audit/**", "/settings/**", "/users/**", "/api/fines/**").hasRole("ADMIN")

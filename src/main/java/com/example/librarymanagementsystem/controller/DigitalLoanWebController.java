@@ -11,17 +11,19 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('MEMBER')")
+@PreAuthorize("hasAnyRole('MEMBER', 'DIGITAL_READER')")
 public class DigitalLoanWebController {
     private final DigitalLoanService loans;
 
-    @GetMapping("/member/digital-loans")
+    @GetMapping({"/member/digital-loans", "/reader/digital-loans"})
     public String myLoans(Authentication authentication, Model model) {
         model.addAttribute("loans", loans.listActive(authentication.getName()));
-        return "member/digital-loans";
+        boolean digitalReader = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_DIGITAL_READER"));
+        return digitalReader ? "reader/digital-loans" : "member/digital-loans";
     }
 
-    @PostMapping("/member/digital-loans/{loanId}/return")
+    @PostMapping({"/member/digital-loans/{loanId}/return", "/reader/digital-loans/{loanId}/return"})
     public String returnLoan(@PathVariable Long loanId, Authentication authentication,
                              RedirectAttributes redirect) {
         try {
@@ -30,6 +32,7 @@ public class DigitalLoanWebController {
         } catch (IllegalArgumentException | IllegalStateException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
         }
-        return "redirect:/member/digital-loans";
+        return authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_DIGITAL_READER"))
+                ? "redirect:/reader/digital-loans" : "redirect:/member/digital-loans";
     }
 }

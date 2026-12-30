@@ -237,12 +237,13 @@ class PostgreSqlLiquibaseIntegrationTest {
                     }
                 }
 
-                assertThat(appliedAfterUpgrade).isEqualTo(28);
+                assertThat(appliedAfterUpgrade).isEqualTo(29);
                 assertThat(settingsAfterUpgrade).isEqualTo(settingsBeforeUpgrade);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
                 assertThat(tableExists(connection, "digital_reader_email_tokens")).isTrue();
                 assertThat(columnExists(connection, "library_users", "email_verified")).isTrue();
                 assertThat(columnExists(connection, "library_users", "google_subject")).isTrue();
+                assertThat(columnExists(connection, "digital_loans", "library_user_id")).isTrue();
                 assertThat(columnExists(connection, "digital_bookmarks", "page_number")).isTrue();
                 assertThat(columnExists(connection, "digital_titles", "storage_key")).isTrue();
             }
@@ -303,6 +304,14 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("digital_loans")).isTrue();
         assertThat(indexExists("idx_digital_loans_title_active")).isTrue();
         assertThat(indexExists("idx_digital_loans_member_active")).isTrue();
+        assertThat(columnExists("digital_loans", "library_user_id")).isTrue();
+        assertThat(indexExists("idx_digital_loans_library_user_active")).isTrue();
+        Integer digitalLoanOwnerConstraint = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.table_constraints "
+                        + "WHERE table_schema = current_schema() AND table_name = 'digital_loans' "
+                        + "AND constraint_name = 'ck_digital_loan_owner' AND constraint_type = 'CHECK'",
+                Integer.class);
+        assertThat(digitalLoanOwnerConstraint).isEqualTo(1);
         assertThat(columnExists("digital_titles", "rights_review_status")).isTrue();
         assertThat(columnExists("digital_titles", "rights_reviewed_by")).isTrue();
         assertThat(columnExists("digital_titles", "rights_reviewed_at")).isTrue();
@@ -340,7 +349,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(28);
+        assertThat(changesets).isEqualTo(29);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
@@ -861,6 +870,50 @@ class PostgreSqlLiquibaseIntegrationTest {
                 Integer.class, "DIGITAL_RIGHTS_APPROVED", "DIGITAL_RIGHTS_REJECTED",
                 "DIGITAL_TITLE", titleId.toString());
         assertThat(reviewAuditCount).isEqualTo(2);
+    }
+
+    @Test
+    void digitalOnlyReaderCanBorrowAndReturnLicensedTitleWithoutPhysicalMembership() {
+        LibraryUser account = new LibraryUser();
+        account.setUsername("digital-only-" + UUID.randomUUID());
+        account.setPassword("integration-test-password-hash");
+        account.setRole(LibraryUser.Role.MEMBER);
+        account.setEmail("digital-only-" + UUID.randomUUID() + "@example.test");
+        account.setEmailVerified(true);
+        account.setEnabled(true);
+        account = libraryUserRepository.saveAndFlush(account);
+
+        DigitalTitle title = new DigitalTitle();
+        title.setTitle("Digital-only licensed integration title");
+        title.setAuthor("Integration Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://rights.example.org/licences/digital-only");
+        title.setLoanPeriodDays(7);
+        title.setMaxConcurrentReaders(1);
+        title.setStorageKey("digital-titles/integration/digital-only.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        title = digitalTitleRepository.saveAndFlush(title);
+
+        com.example.librarymanagementsystem.model.DigitalLoan loan =
+                digitalLoanService.borrow(account.getUsername(), title.getId());
+
+        assertThat(loan.getMember()).isNull();
+        assertThat(loan.getLibraryUser().getId()).isEqualTo(account.getId());
+        assertThat(digitalLoanRepository.countActiveForTitle(
+                title.getId(), java.time.LocalDateTime.now())).isEqualTo(1);
+
+        com.example.librarymanagementsystem.model.DigitalLoan returned =
+                digitalLoanService.returnLoan(account.getUsername(), loan.getId());
+
+        assertThat(returned.getStatus())
+                .isEqualTo(com.example.librarymanagementsystem.model.DigitalLoan.Status.RETURNED);
+        assertThat(returned.getReturnedAt()).isNotNull();
+        assertThat(digitalLoanRepository.countActiveForTitle(
+                title.getId(), java.time.LocalDateTime.now())).isZero();
     }
 
     @Test
