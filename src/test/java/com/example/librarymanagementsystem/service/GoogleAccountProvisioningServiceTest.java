@@ -92,6 +92,34 @@ class GoogleAccountProvisioningServiceTest {
     }
 
     @Test
+    void rejectsPhysicalMemberAccountEvenWhenEmailIsVerified() {
+        LibraryUser physicalMember = new LibraryUser();
+        physicalMember.setRole(LibraryUser.Role.MEMBER);
+        physicalMember.setEmail("reader@example.com");
+        physicalMember.setEmailVerified(true);
+        physicalMember.setEnabled(true);
+        physicalMember.setMember(new Member());
+        when(users.findByGoogleSubject("google-subject-physical")).thenReturn(Optional.empty());
+        when(users.findByEmailIgnoreCase("reader@example.com")).thenReturn(Optional.of(physicalMember));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.provision("google-subject-physical", "reader@example.com", true));
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void rejectsDisabledOrUnverifiedExistingDigitalReader() {
+        LibraryUser pendingReader = digitalReader();
+        pendingReader.setEnabled(false);
+        when(users.findByGoogleSubject("google-subject-pending")).thenReturn(Optional.empty());
+        when(users.findByEmailIgnoreCase("reader@example.com")).thenReturn(Optional.of(pendingReader));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.provision("google-subject-pending", "reader@example.com", true));
+        verify(users, never()).save(any());
+    }
+
+    @Test
     void rejectsAnIdentityAlreadyLinkedToAnotherGoogleSubject() {
         LibraryUser existing = digitalReader();
         existing.setGoogleSubject("different-subject");
