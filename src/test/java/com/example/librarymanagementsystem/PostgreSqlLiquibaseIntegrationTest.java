@@ -237,7 +237,7 @@ class PostgreSqlLiquibaseIntegrationTest {
                     }
                 }
 
-                assertThat(appliedAfterUpgrade).isEqualTo(28);
+                assertThat(appliedAfterUpgrade).isEqualTo(29);
                 assertThat(settingsAfterUpgrade).isEqualTo(settingsBeforeUpgrade);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
                 assertThat(tableExists(connection, "digital_reader_email_tokens")).isTrue();
@@ -340,7 +340,7 @@ class PostgreSqlLiquibaseIntegrationTest {
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(28);
+        assertThat(changesets).isEqualTo(29);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
