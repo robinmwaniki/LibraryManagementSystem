@@ -26,8 +26,12 @@ class DigitalReaderRegistrationControllerTest {
   mvc.perform(post("/register/reader").param("email","reader@example.com").param("username","reader1").param("password","LongPassword#2026").param("confirmPassword","DifferentPassword#2026").with(csrf()))
    .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/register/reader"));verifyNoInteractions(registration);
  }
- @Test void verificationEndpointDelegatesTokenValidation()throws Exception{
-  mvc.perform(get("/verify-email").param("token","opaque-token")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login?verified"));
+ @Test void openingVerificationLinkDoesNotActivateAccountUntilUserConfirms()throws Exception{
+  mvc.perform(get("/verify-email").param("token","opaque-token")).andExpect(status().isOk()).andExpect(view().name("verify-email"));
+  verifyNoInteractions(registration);
+ }
+ @Test void deliberatePostConfirmsEmailVerification()throws Exception{
+  mvc.perform(post("/verify-email").param("token","opaque-token").with(csrf())).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login?verified"));
   verify(registration).verify("opaque-token");
  }
 }
