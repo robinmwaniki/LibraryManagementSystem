@@ -5,6 +5,7 @@ import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
@@ -29,7 +30,12 @@ public class GoogleOidcUserService implements OAuth2UserService<OidcUserRequest,
     public OidcUser loadUser(OidcUserRequest request) throws OAuth2AuthenticationException {
         OidcUser googleUser = delegate.loadUser(request);
         Boolean verified = googleUser.getClaimAsBoolean("email_verified");
-        accounts.provision(googleUser.getSubject(), googleUser.getEmail(), Boolean.TRUE.equals(verified));
+        try {
+            accounts.provision(googleUser.getSubject(), googleUser.getEmail(), Boolean.TRUE.equals(verified));
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            throw new OAuth2AuthenticationException(new OAuth2Error("invalid_user_info"),
+                    "Google sign-in could not be completed for this account.");
+        }
         return new DefaultOidcUser(
                 Set.of(new SimpleGrantedAuthority("ROLE_DIGITAL_READER")),
                 googleUser.getIdToken());
