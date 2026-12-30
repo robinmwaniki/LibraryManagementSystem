@@ -15,7 +15,17 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class GoogleOidcUserService implements OAuth2UserService<OidcUserRequest, OidcUser> {
     private final GoogleAccountProvisioningService accounts;
-    private final OidcUserService delegate = new OidcUserService();
+    private final OAuth2UserService<OidcUserRequest, OidcUser> delegate;
+
+    public GoogleOidcUserService(GoogleAccountProvisioningService accounts) {
+        this(accounts, new OidcUserService());
+    }
+
+    GoogleOidcUserService(GoogleAccountProvisioningService accounts,
+            OAuth2UserService<OidcUserRequest, OidcUser> delegate) {
+        this.accounts = accounts;
+        this.delegate = delegate;
+    }
 
     @Override
     public OidcUser loadUser(OidcUserRequest request) throws OAuth2AuthenticationException {
