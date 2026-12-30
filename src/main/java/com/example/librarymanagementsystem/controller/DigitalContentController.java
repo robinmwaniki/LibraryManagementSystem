@@ -31,8 +31,20 @@ public class DigitalContentController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('MEMBER', 'DIGITAL_READER')")
-    public ResponseEntity<StreamingResponseBody> read(@PathVariable Long titleId, Authentication authentication) {
-        DigitalContentService.Content item = content.openForMember(titleId, authentication.getName());
+    public ResponseEntity<StreamingResponseBody> read(@PathVariable Long titleId,
+            @RequestHeader(value = HttpHeaders.RANGE, required = false) String range,
+            Authentication authentication) {
+        DigitalContentService.Content item;
+        try {
+            item = range == null
+                    ? content.openForMember(titleId, authentication.getName())
+                    : content.openForMember(titleId, authentication.getName(), range);
+        } catch (DigitalContentService.InvalidByteRangeException ex) {
+            return ResponseEntity.status(416)
+                    .header(HttpHeaders.CONTENT_RANGE, "bytes */" + ex.getTotalLength())
+                    .header(HttpHeaders.ACCEPT_RANGES, "bytes")
+                    .build();
+        }
         StreamingResponseBody body = output -> {
             try (var input = item.stream()) {
                 input.transferTo(output);
@@ -41,12 +53,19 @@ public class DigitalContentController {
             }
         };
         String filename = "digital-title-" + titleId + (item.format().name().equals("PDF") ? ".pdf" : ".epub");
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(item.responseType()))
+        ResponseEntity.BodyBuilder response = item.partial()
+                ? ResponseEntity.status(206)
+                : ResponseEntity.ok();
+        response.contentType(MediaType.parseMediaType(item.responseType()))
                 .contentLength(item.contentLength())
                 .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(filename).build().toString())
-                .header("X-Content-Type-Options", "nosniff")
-                .body(body);
+                .header("X-Content-Type-Options", "nosniff");
+        if (item.partial()) {
+            response.header(HttpHeaders.CONTENT_RANGE,
+                    "bytes " + item.rangeStart() + "-" + item.rangeEnd() + "/" + item.totalLength());
+        }
+        return response.body(body);
     }
 }
