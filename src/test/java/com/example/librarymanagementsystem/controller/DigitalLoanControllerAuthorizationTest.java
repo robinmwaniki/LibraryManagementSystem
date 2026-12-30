@@ -44,6 +44,14 @@ class DigitalLoanControllerAuthorizationTest {
     }
 
     @Test
+    void digitalReaderCanViewDigitalLoans() throws Exception {
+        when(loans.listActive("digital-reader")).thenReturn(List.of());
+        mockMvc.perform(get("/api/digital-loans/mine").with(user("digital-reader").roles("DIGITAL_READER")))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        verify(loans).listActive("digital-reader");
+    }
+
+    @Test
     void memberCanBorrowAndReturnOnlyThroughAuthenticatedEndpoints() throws Exception {
         DigitalTitle title = new DigitalTitle(); title.setId(12L);
         Member member = new Member(); member.setId(8L);
