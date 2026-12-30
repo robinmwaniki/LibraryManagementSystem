@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/digital-titles/{titleId}/progress")
-@PreAuthorize("hasAnyRole('MEMBER', 'DIGITAL_READER')")
+@PreAuthorize("hasRole('MEMBER')")
 @RequiredArgsConstructor
 public class DigitalReadingProgressController {
     private final DigitalReadingProgressService service;
