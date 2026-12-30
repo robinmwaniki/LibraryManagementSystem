@@ -331,6 +331,12 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(columnExists("library_users", "email")).isTrue();
         assertThat(columnExists("library_users", "email_verified")).isTrue();
         assertThat(columnExists("library_users", "google_subject")).isTrue();
+        Integer googleSubjectUniqueConstraint = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.table_constraints "
+                        + "WHERE table_schema = current_schema() AND table_name = 'library_users' "
+                        + "AND constraint_name = 'uk_library_users_google_subject' "
+                        + "AND constraint_type = 'UNIQUE'", Integer.class);
+        assertThat(googleSubjectUniqueConstraint).isEqualTo(1);
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
