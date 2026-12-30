@@ -5,6 +5,9 @@ import com.example.librarymanagementsystem.model.DigitalTitle;
 import com.example.librarymanagementsystem.repository.BookRepository;
 import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -19,6 +22,20 @@ class DigitalTitleServiceTest {
     @Mock private BookRepository books;
     @Mock private AuditService audit;
     @InjectMocks private DigitalTitleService service;
+
+    @Test
+    void publicDiscoveryPassesOnlyApprovedOpenRightsStatusesToRepository() {
+        Page<DigitalTitle> expected = Page.empty();
+        Pageable pageable = PageRequest.of(0, 12);
+        when(digitalTitles.searchPubliclyDiscoverable("open", DigitalTitle.RightsReviewStatus.APPROVED,
+                DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.RightsStatus.OPEN_ACCESS, pageable))
+                .thenReturn(expected);
+
+        assertSame(expected, service.searchPubliclyDiscoverable("  open  ", pageable));
+
+        verify(digitalTitles).searchPubliclyDiscoverable("open", DigitalTitle.RightsReviewStatus.APPROVED,
+                DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.RightsStatus.OPEN_ACCESS, pageable);
+    }
 
     @Test
     void createsMetadataOnlyPublicDomainPdfTitle() {
