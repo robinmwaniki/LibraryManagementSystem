@@ -7,9 +7,10 @@
 <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}"><link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body class="member-page">
-<div th:replace="~{fragments/shell :: member-navbar}"></div>
+<nav th:if="${digitalReaderOnly}" class="navbar navbar-dark" style="background:#101d2c"><div class="container"><a class="navbar-brand" th:href="@{/reader/dashboard}">LibrarySpace</a><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-light btn-sm" th:href="@{/reader/digital-loans}">My digital loans</a><form th:action="@{/logout}" method="post"><button class="btn btn-outline-light btn-sm" type="submit">Sign out</button></form></div></div></nav>
+<th:block th:unless="${digitalReaderOnly}"><div th:replace="~{fragments/shell :: member-navbar}"></div></th:block>
 <main class="container py-4 py-lg-5 member-self-service">
-<a class="small text-decoration-none" th:href="@{/member/digital-library}">← Back to digital library</a>
+<a class="small text-decoration-none" th:href="${catalogueUrl}">← Back to digital library</a>
 <header class="member-page-heading mt-3 mb-4"><p class="member-eyebrow mb-2">DIGITAL READER</p><h1 class="h2" th:text="${title.title}">Title</h1><p class="mb-0 text-secondary" th:text="${title.author}">Author</p></header>
 <div class="alert alert-info" th:if="${epubAvailable and !canReadEpub}">The EPUB is not currently available for online reading.</div>
 <div class="alert alert-warning" th:unless="${canRead or epubAvailable}">Online reading is not enabled for this title. The library must verify public-domain or open-access distribution rights and upload the approved file before full-text access is available.</div>
@@ -120,7 +121,7 @@
 <div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-primary" id="saveProgress" type="button">Save progress</button><button class="btn btn-primary" id="addBookmark" type="button">Add bookmark</button></div>
 </div></div>
 <div class="ratio" style="--bs-aspect-ratio: 75%;"><iframe id="pdfReader" class="w-100 h-100 border rounded" style="min-height:70vh" th:src="@{/api/digital-titles/{id}/content(id=${title.id})} + '#page=' + ${savedPage}" title="PDF document reader"></iframe></div>
-<section class="card mt-3"><div class="card-body"><h2 class="h5">Your bookmarks</h2><p class="small text-secondary">Bookmarks are private to your member account.</p><div id="bookmarkStatus" class="small mb-2" role="status" aria-live="polite"></div><ul id="bookmarkList" class="list-group list-group-flush"><li class="list-group-item text-secondary">Loading bookmarks…</li></ul></div></section>
+<section class="card mt-3"><div class="card-body"><h2 class="h5">Your bookmarks</h2><p class="small text-secondary">Bookmarks and reading progress are private to your library account.</p><div id="bookmarkStatus" class="small mb-2" role="status" aria-live="polite"></div><ul id="bookmarkList" class="list-group list-group-flush"><li class="list-group-item text-secondary">Loading bookmarks…</li></ul></div></section>
 </div>
 </main>
 <div th:replace="~{fragments/shell :: footer}"></div>

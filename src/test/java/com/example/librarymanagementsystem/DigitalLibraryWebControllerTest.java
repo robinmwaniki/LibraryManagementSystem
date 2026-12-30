@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem;
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import com.example.librarymanagementsystem.model.DigitalLoan;
 import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.service.DigitalReadingProgressService;
 import com.example.librarymanagementsystem.service.DigitalTitleService;
 import com.example.librarymanagementsystem.service.DigitalLoanService;
@@ -66,7 +67,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void memberCanOpenDigitalCatalogue() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         when(titles.search(anyString(), any())).thenReturn(Page.empty());
 
         mockMvc.perform(get("/member/digital-library"))
@@ -77,7 +78,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void catalogueBoundsSearchLengthAndPageOffset() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         when(titles.search(anyString(), any(Pageable.class))).thenReturn(Page.empty());
         String oversizedSearch = "x".repeat(200);
 
@@ -96,7 +97,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void catalogueTrimsSearchAndClampsNegativePage() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         when(titles.search(anyString(), any(Pageable.class))).thenReturn(Page.empty());
 
         mockMvc.perform(get("/member/digital-library")
@@ -126,7 +127,7 @@ class DigitalLibraryWebControllerTest {
         title.setStoredContentType("application/pdf");
         title.setStoredContentLength(1024L);
         title.setActive(true);
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(member);
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(member));
         when(titles.getActive(12L)).thenReturn(title);
         when(progress.getPage(anyString(), any(Long.class))).thenReturn(1);
 
@@ -139,7 +140,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void readerRestoresTheSavedPdfPageInTheEmbeddedViewer() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         DigitalTitle title = new DigitalTitle();
         title.setId(23L);
         title.setTitle("Saved-page test title");
@@ -164,7 +165,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void licensedTitleOffersBorrowInsteadOfUnrestrictedReading() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         DigitalTitle title = new DigitalTitle();
         title.setId(41L); title.setTitle("Licensed title"); title.setAuthor("Author");
         title.setFormat(DigitalTitle.Format.PDF);
@@ -186,7 +187,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void activeLicensedLoanEnablesReaderAndReturnControl() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         DigitalTitle title = new DigitalTitle();
         title.setId(42L); title.setTitle("Borrowed title"); title.setAuthor("Author");
         title.setFormat(DigitalTitle.Format.EPUB);
@@ -212,7 +213,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void readerPageDoesNotEnablePdfWithoutStoredContent() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         DigitalTitle title = new DigitalTitle();
         title.setId(13L);
         title.setTitle("Not yet uploaded");
@@ -242,7 +243,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void memberCanSeeEpubAvailabilityOnlyWhenRightsAndStoredContentAreVerified() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         DigitalTitle title = new DigitalTitle();
         title.setId(15L);
         title.setTitle("Open-access EPUB");
@@ -270,7 +271,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void readerDoesNotExposeEpubWhenRightsEvidenceIsMissingOrContentTypeIsWrong() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         DigitalTitle title = new DigitalTitle();
         title.setId(16L);
         title.setTitle("Unverified EPUB");
@@ -297,7 +298,7 @@ class DigitalLibraryWebControllerTest {
     @WithMockUser(roles = "MEMBER")
     void readerNeverEnablesFullTextForRightsThatNeedAdditionalEntitlements(
             DigitalTitle.RightsStatus rightsStatus) throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         DigitalTitle title = new DigitalTitle();
         title.setId(21L);
         title.setTitle("Restricted title");
@@ -323,7 +324,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void rejectedRightsNeverEnableMemberReaderEvenWhenAStoredFileExists() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         DigitalTitle title = new DigitalTitle();
         title.setId(24L);
         title.setTitle("Rights-rejected title");
@@ -352,7 +353,7 @@ class DigitalLibraryWebControllerTest {
     @Test
     @WithMockUser(roles = "MEMBER")
     void readerRequiresRightsEvidenceEvenForOpenAccessPdf() throws Exception {
-        when(users.requireActiveMemberForUsername(anyString())).thenReturn(new Member());
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(accountWithMember(new Member()));
         DigitalTitle title = new DigitalTitle();
         title.setId(22L);
         title.setTitle("Open access without evidence");
@@ -372,6 +373,133 @@ class DigitalLibraryWebControllerTest {
                 .andExpect(model().attribute("canRead", false));
 
         verify(progress, never()).getPage(anyString(), any(Long.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "DIGITAL_READER")
+    void digitalOnlyReaderCanOpenCatalogueWithoutPhysicalMember() throws Exception {
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(digitalOnlyAccount());
+        when(titles.search(anyString(), any(Pageable.class))).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/reader/digital-library"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/digital-library"))
+                .andExpect(model().attribute("digitalReaderOnly", true))
+                .andExpect(model().attribute("catalogueUrl", "/reader/digital-library"));
+    }
+
+    @Test
+    @WithMockUser(roles = "DIGITAL_READER")
+    void digitalReaderCatalogueLinksTitlesToReaderNamespace() throws Exception {
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(digitalOnlyAccount());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(56L);
+        title.setTitle("Licensed catalogue item");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://example.org/licence/56");
+        when(titles.search(anyString(), any(Pageable.class))).thenReturn(
+                new org.springframework.data.domain.PageImpl<>(
+                        java.util.List.of(title), org.springframework.data.domain.PageRequest.of(0, 12), 1));
+
+        mockMvc.perform(get("/reader/digital-library"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "/reader/digital-library/56/reader")));
+    }
+
+    @Test
+    @WithMockUser(roles = "DIGITAL_READER")
+    void digitalOnlyReaderCanOpenPublicPdfAndRestoreAccountOwnedProgress() throws Exception {
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(digitalOnlyAccount());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(31L);
+        title.setTitle("Digital-only open PDF");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.PUBLIC_DOMAIN);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://example.org/digital-reader-rights");
+        title.setStorageKey("digital-titles/31/open.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(1024L);
+        title.setActive(true);
+        when(titles.getActive(31L)).thenReturn(title);
+        when(progress.getPage(anyString(), eq(31L))).thenReturn(6);
+
+        mockMvc.perform(get("/reader/digital-library/31/reader"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/digital-reader"))
+                .andExpect(model().attribute("digitalReaderOnly", true))
+                .andExpect(model().attribute("canRead", true))
+                .andExpect(model().attribute("savedPage", 6))
+                .andExpect(model().attribute("catalogueUrl", "/reader/digital-library"));
+
+        verify(progress).getPage(anyString(), eq(31L));
+    }
+
+    @Test
+    @WithMockUser(roles = "DIGITAL_READER")
+    void digitalOnlyReaderCanBorrowLicensedTitleFromBrowserReader() throws Exception {
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(digitalOnlyAccount());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(32L);
+        title.setTitle("Digital-only licensed title");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.EPUB);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://example.org/licence/32");
+        title.setLoanPeriodDays(14);
+        title.setMaxConcurrentReaders(1);
+        title.setStorageKey("digital-titles/32/licensed.epub");
+        title.setStoredContentType("application/epub+zip");
+        title.setStoredContentLength(2048L);
+        title.setActive(true);
+        when(titles.getActive(32L)).thenReturn(title);
+        when(loans.activeLoan(anyString(), eq(32L))).thenReturn(java.util.Optional.empty());
+
+        mockMvc.perform(get("/reader/digital-library/32/reader"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("digitalReaderOnly", true))
+                .andExpect(model().attribute("canBorrow", true))
+                .andExpect(model().attribute("canReadEpub", false));
+    }
+
+    @Test
+    @WithMockUser(roles = "MEMBER")
+    void physicalMemberCannotUseDigitalReaderOnlyRoute() throws Exception {
+        mockMvc.perform(get("/reader/digital-library"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "DIGITAL_READER")
+    void digitalReaderCannotOpenPhysicalMemberRoute() throws Exception {
+        mockMvc.perform(get("/member/digital-library"))
+                .andExpect(status().isForbidden());
+    }
+
+    private LibraryUser accountWithMember(Member member) {
+        LibraryUser account = new LibraryUser();
+        account.setId(71L);
+        account.setRole(LibraryUser.Role.MEMBER);
+        account.setEnabled(true);
+        account.setMember(member);
+        return account;
+    }
+
+    private LibraryUser digitalOnlyAccount() {
+        LibraryUser account = new LibraryUser();
+        account.setId(92L);
+        account.setUsername("digital-reader");
+        account.setRole(LibraryUser.Role.MEMBER);
+        account.setEnabled(true);
+        account.setEmail("digital-reader@example.test");
+        account.setEmailVerified(true);
+        return account;
     }
 
     @Test

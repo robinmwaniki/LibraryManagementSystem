@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.controller;
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import com.example.librarymanagementsystem.model.DigitalLoan;
 import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.service.DigitalReadingProgressService;
 import com.example.librarymanagementsystem.service.DigitalTitleService;
 import com.example.librarymanagementsystem.service.DigitalLoanService;
@@ -16,12 +17,12 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 @Controller
-@RequestMapping("/member/digital-library")
-@PreAuthorize("hasRole('MEMBER')")
+@PreAuthorize("hasAnyRole('MEMBER', 'DIGITAL_READER')")
 @RequiredArgsConstructor
 public class DigitalLibraryWebController {
     private static final int MAX_SEARCH_LENGTH = 120;
@@ -33,27 +34,43 @@ public class DigitalLibraryWebController {
     private final DigitalLoanService loans;
     private final LibraryUserService users;
 
-    @GetMapping
+    @GetMapping({"/member/digital-library", "/reader/digital-library"})
     public String catalogue(@RequestParam(defaultValue = "") String search,
                             @RequestParam(defaultValue = "0") int page,
                             Authentication authentication,
                             Model model) {
-        Member member = users.requireActiveMemberForUsername(authentication.getName());
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(authentication.getName());
+        Member member = account.getMember();
         String normalizedSearch = search == null ? "" : search.trim();
         if (normalizedSearch.length() > MAX_SEARCH_LENGTH) {
             normalizedSearch = normalizedSearch.substring(0, MAX_SEARCH_LENGTH);
         }
         int boundedPage = Math.max(0, Math.min(page, MAX_CATALOGUE_PAGE));
+        boolean digitalReaderOnly = member == null;
         model.addAttribute("member", member);
+        model.addAttribute("digitalReaderOnly", digitalReaderOnly);
+        model.addAttribute("catalogueUrl", digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library");
+        model.addAttribute("readerBasePath", digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library");
         model.addAttribute("search", normalizedSearch);
-        model.addAttribute("titles", titles.search(normalizedSearch,
-                PageRequest.of(boundedPage, PAGE_SIZE, Sort.by(Sort.Direction.ASC, "title"))));
+        var titlePage = titles.search(normalizedSearch,
+                PageRequest.of(boundedPage, PAGE_SIZE, Sort.by(Sort.Direction.ASC, "title")));
+        model.addAttribute("titles", titlePage);
+        String encodedSearch = URLEncoder.encode(normalizedSearch, StandardCharsets.UTF_8);
+        if (titlePage.hasPrevious()) {
+            model.addAttribute("previousPageUrl", (digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library")
+                    + "?search=" + encodedSearch + "&page=" + (titlePage.getNumber() - 1));
+        }
+        if (titlePage.hasNext()) {
+            model.addAttribute("nextPageUrl", (digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library")
+                    + "?search=" + encodedSearch + "&page=" + (titlePage.getNumber() + 1));
+        }
         return "member/digital-library";
     }
 
-    @GetMapping("/{id}/reader")
+    @GetMapping({"/member/digital-library/{id}/reader", "/reader/digital-library/{id}/reader"})
     public String reader(@PathVariable Long id, Authentication authentication, Model model) {
-        Member member = users.requireActiveMemberForUsername(authentication.getName());
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(authentication.getName());
+        Member member = account.getMember();
         DigitalTitle title = titles.getActive(id);
         boolean rightsAllowReading = title.getRightsReviewStatus() == DigitalTitle.RightsReviewStatus.APPROVED
                 && title.getRightsEvidenceUrl() != null
@@ -84,7 +101,10 @@ public class DigitalLibraryWebController {
         boolean epubAvailable = (rightsAllowReading || loanAccess) && storedContentAvailable
                 && title.getFormat() == DigitalTitle.Format.EPUB
                 && "application/epub+zip".equals(title.getStoredContentType());
+        boolean digitalReaderOnly = member == null;
         model.addAttribute("member", member);
+        model.addAttribute("digitalReaderOnly", digitalReaderOnly);
+        model.addAttribute("catalogueUrl", digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library");
         model.addAttribute("title", title);
         model.addAttribute("canRead", pdfAvailable);
         model.addAttribute("canBorrow", canBorrow);

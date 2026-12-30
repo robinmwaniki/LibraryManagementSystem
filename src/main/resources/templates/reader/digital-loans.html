@@ -11,7 +11,7 @@
     <div class="container">
         <a class="navbar-brand" th:href="@{/reader/dashboard}">LibrarySpace</a>
         <div class="d-flex gap-2">
-            <a class="btn btn-outline-light btn-sm" th:href="@{/explore}">Explore catalogue</a>
+            <a class="btn btn-outline-light btn-sm" th:href="@{/reader/digital-library}">Explore catalogue</a>
             <form th:action="@{/logout}" method="post"><button class="btn btn-outline-light btn-sm" type="submit">Sign out</button></form>
         </div>
     </div>
@@ -22,7 +22,7 @@
             <h1 class="h2 mb-1">My digital loans</h1>
             <p class="text-secondary mb-0">Your licensed reading access and due dates.</p>
         </div>
-        <a class="btn btn-primary" th:href="@{/explore}">Explore digital library</a>
+        <a class="btn btn-primary" th:href="@{/reader/digital-library}">Explore digital library</a>
     </div>
     <div class="alert alert-info" th:if="${loans.empty}">
         You have no active digital loans yet. Browse the catalogue to discover available titles.

@@ -7,17 +7,18 @@
 <link rel="stylesheet" th:href="@{/css/style.css(v=20261230)}">
 </head>
 <body class="member-page">
-<div th:replace="~{fragments/shell :: member-navbar}"></div>
+<nav th:if="${digitalReaderOnly}" class="navbar navbar-dark" style="background:#101d2c"><div class="container"><a class="navbar-brand" th:href="@{/reader/dashboard}">LibrarySpace</a><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-light btn-sm" th:href="@{/reader/digital-loans}">My digital loans</a><form th:action="@{/logout}" method="post"><button class="btn btn-outline-light btn-sm" type="submit">Sign out</button></form></div></div></nav>
+<th:block th:unless="${digitalReaderOnly}"><div th:replace="~{fragments/shell :: member-navbar}"></div></th:block>
 <main class="container py-4 py-lg-5 member-self-service">
 <header class="member-page-heading mb-4">
 <p class="member-eyebrow mb-2">READ ANYWHERE</p>
 <h1>Digital library</h1>
 <p class="mb-0">Discover digital titles made available by the library. Public-domain and open-access works can be read after rights approval; licensed works require an active digital loan.</p>
 </header>
-<form class="card mb-4" method="get" th:action="@{/member/digital-library}">
+<form class="card mb-4" method="get" th:action="${catalogueUrl}">
 <div class="card-body row g-2 align-items-end">
 <div class="col-md-9"><label for="search" class="form-label">Search digital titles</label><input id="search" class="form-control" name="search" type="search" maxlength="120" placeholder="Search title or author" th:value="${search}"></div>
-<div class="col-md-3 d-flex gap-2"><button class="btn btn-primary flex-grow-1" type="submit">Search</button><a class="btn btn-outline-secondary" th:href="@{/member/digital-library}">Reset</a></div>
+<div class="col-md-3 d-flex gap-2"><button class="btn btn-primary flex-grow-1" type="submit">Search</button><a class="btn btn-outline-secondary" th:href="${catalogueUrl}">Reset</a></div>
 </div></form>
 <section class="card mb-4" aria-labelledby="external-discovery-heading">
 <div class="card-body">
@@ -43,13 +44,13 @@
 <h2 class="h5" th:text="${item.title}">Title</h2><p class="text-secondary small mb-2" th:text="${item.author}">Author</p>
 <p class="small flex-grow-1" th:text="${item.description} ?: 'No description has been added yet.'">Description</p>
 <p class="small text-secondary mb-3" th:text="${item.language} ?: 'Language not specified'">Language</p>
-<a class="btn btn-primary" th:if="${item.rightsEvidenceUrl != null and !item.rightsEvidenceUrl.isBlank() and (item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS') and item.rightsReviewStatus.name() == 'APPROVED' and item.format.name() == 'PDF'}" th:href="@{/member/digital-library/{id}/reader(id=${item.id})}">Read PDF</a>
-<a class="btn btn-primary" th:if="${item.rightsEvidenceUrl != null and !item.rightsEvidenceUrl.isBlank() and (item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS') and item.rightsReviewStatus.name() == 'APPROVED' and item.format.name() == 'EPUB'}" th:href="@{/member/digital-library/{id}/reader(id=${item.id})}">Read EPUB</a>
-<a class="btn btn-outline-secondary" th:unless="${item.rightsEvidenceUrl != null and !item.rightsEvidenceUrl.isBlank() and (item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS') and item.rightsReviewStatus.name() == 'APPROVED' and (item.format.name() == 'PDF' or item.format.name() == 'EPUB')}" th:href="@{/member/digital-library/{id}/reader(id=${item.id})}">View availability</a>
+<a class="btn btn-primary" th:if="${item.rightsEvidenceUrl != null and !item.rightsEvidenceUrl.isBlank() and (item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS') and item.rightsReviewStatus.name() == 'APPROVED' and item.format.name() == 'PDF'}" th:href="${readerBasePath + '/' + item.id + '/reader'}">Read PDF</a>
+<a class="btn btn-primary" th:if="${item.rightsEvidenceUrl != null and !item.rightsEvidenceUrl.isBlank() and (item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS') and item.rightsReviewStatus.name() == 'APPROVED' and item.format.name() == 'EPUB'}" th:href="${readerBasePath + '/' + item.id + '/reader'}">Read EPUB</a>
+<a class="btn btn-outline-secondary" th:unless="${item.rightsEvidenceUrl != null and !item.rightsEvidenceUrl.isBlank() and (item.rightsStatus.name() == 'PUBLIC_DOMAIN' or item.rightsStatus.name() == 'OPEN_ACCESS') and item.rightsReviewStatus.name() == 'APPROVED' and (item.format.name() == 'PDF' or item.format.name() == 'EPUB')}" th:href="${readerBasePath + '/' + item.id + '/reader'}">View availability</a>
 </div></article></div></div>
 <div class="card" th:unless="${titles.hasContent()}"><div class="card-body text-center py-5"><h2 class="h5">No digital titles found</h2><p class="text-secondary mb-0">Try another title or author search. New titles appear here after the library verifies their digital rights.</p></div></div>
 <nav th:if="${titles.totalPages > 1}" class="d-flex justify-content-between align-items-center mt-4" aria-label="Digital title pages">
-<a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasPrevious()}" th:href="@{/member/digital-library(search=${search},page=${titles.number - 1})}">Previous</a><span class="small text-secondary" th:text="'Page '+${titles.number + 1}+' of '+${titles.totalPages}">Page</span><a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasNext()}" th:href="@{/member/digital-library(search=${search},page=${titles.number + 1})}">Next</a>
+<a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasPrevious()}" th:href="${previousPageUrl}">Previous</a><span class="small text-secondary" th:text="'Page '+${titles.number + 1}+' of '+${titles.totalPages}">Page</span><a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasNext()}" th:href="${nextPageUrl}">Next</a>
 </nav>
 </main>
 <div th:replace="~{fragments/shell :: footer}"></div>
