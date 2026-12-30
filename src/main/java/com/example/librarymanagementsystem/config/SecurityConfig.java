@@ -47,7 +47,7 @@ public class SecurityConfig {
                 .map(account -> {
                     User.UserBuilder builder = User.withUsername(account.getUsername()).password(account.getPassword());
                     return account.getRole() == LibraryUser.Role.MEMBER && account.getMember() == null
-                            ? builder.roles("MEMBER", "DIGITAL_READER").build()
+                            ? builder.roles("DIGITAL_READER").build()
                             : builder.roles(account.getRole().name()).build();
                 })
                 .orElseThrow(() -> new UsernameNotFoundException("Account is unavailable."));
