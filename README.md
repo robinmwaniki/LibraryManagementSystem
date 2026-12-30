@@ -285,6 +285,7 @@ Google sign-in is disabled by default and does not affect password-based login. 
 
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
+- `LIBRARY_PUBLIC_BASE_URL` (set this to the public application origin, for example `https://library.example.com`)
 
 Register this exact authorized redirect URI in the Google OAuth client:
 
@@ -292,6 +293,6 @@ Register this exact authorized redirect URI in the Google OAuth client:
 
 Replace `YOUR_PUBLIC_HOST` with the deployed application hostname. For local development, register `http://localhost:8080/login/oauth2/code/google` as an additional redirect URI.
 
-The integration requests only the OpenID Connect `openid`, `email`, and `profile` scopes. Google email verification is mandatory. New accounts receive digital-reader permissions only. Existing accounts are linked only when they are already enabled, email-verified, unlinked digital-reader accounts with the same verified email; staff and physical-member accounts are never auto-linked. Google subject identifiers are stored uniquely, while provider access tokens are not persisted.
+The callback URL is derived from `LIBRARY_PUBLIC_BASE_URL`, so the configured public origin must match the deployed hostname and scheme. The integration requests only the OpenID Connect `openid`, `email`, and `profile` scopes. Google email verification is mandatory. New accounts receive digital-reader permissions only. Existing accounts are linked only when they are already enabled, email-verified, unlinked digital-reader accounts with the same verified email; staff and physical-member accounts are never auto-linked. Google subject identifiers are stored uniquely, while provider access tokens are not persisted.
 
 Keep the client secret in Render environment variables or another secret manager. Never commit OAuth credentials. If either credential is absent, the Google button and OAuth client are not enabled and normal username/password login remains available.
