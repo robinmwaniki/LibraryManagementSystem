@@ -785,3 +785,16 @@ databaseChangeLog:
             indexName: idx_digital_reader_email_tokens_expiry
             columns:
               - column: { name: expires_at }
+
+  - changeSet:
+      id: 028-google-digital-reader-identity
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: library_users
+            columns:
+              - column: { name: google_subject, type: VARCHAR(255) }
+        - addUniqueConstraint:
+            tableName: library_users
+            columnNames: google_subject
+            constraintName: uk_library_users_google_subject
