@@ -88,6 +88,23 @@ class ReservationServiceTest {
     }
 
     @Test
+    void memberCannotCancelAnotherMembersReservationByGuessingItsId() {
+        Book book = book(1L, 0);
+        BookReservation reservation = reservation(10L, book, member(2L), ReservationStatus.WAITING);
+        when(reservationRepository.findById(10L)).thenReturn(Optional.of(reservation));
+        when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
+        when(reservationRepository.findExpiredReadyReservationsForBook(eq(1L), eq(ReservationStatus.READY),
+                any(LocalDateTime.class))).thenReturn(List.of());
+        when(reservationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(reservation));
+
+        assertThrows(IllegalArgumentException.class, () -> reservationService.cancelReservation(10L, 99L));
+
+        assertEquals(ReservationStatus.WAITING, reservation.getStatus());
+        verify(reservationRepository, never()).save(any(BookReservation.class));
+        verify(bookRepository, never()).save(any(Book.class));
+    }
+
+    @Test
     void cancellationReleasesReadyCopyAndServesNextWaitingMember() {
         Book book = book(1L, 0);
         BookReservation ready = reservation(11L, book, member(2L), ReservationStatus.READY);
