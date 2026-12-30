@@ -128,6 +128,10 @@
                             </form>
                             <p class="small text-muted mt-2 mb-0">Only approved rights records can receive a file. Files are validated and written to private object storage.</p>
                         </div>
+                        <form th:if="${item.storageKey != null}" th:action="@{/digital-library/manage/{id}/remove-content(id=${item.id})}" method="post" class="mb-3"
+                              onsubmit="return confirm('Remove the private digital file? Readers will lose access until a replacement is uploaded.');">
+                            <button class="btn btn-outline-danger btn-sm" type="submit">Remove stored file</button>
+                        </form>
                         <div th:if="${item.rightsReviewStatus.name() != 'APPROVED'}" class="alert alert-warning py-2 small">File upload is disabled until an administrator approves the rights evidence.</div>
                         <div th:if="${item.rightsReviewStatus.name() == 'APPROVED' and (item.rightsStatus.name() == 'LIBRARY_LICENSED' or item.rightsStatus.name() == 'LIBRARY_OWNED') and (item.loanPeriodDays == null or item.maxConcurrentReaders == null)}" class="alert alert-warning py-2 small">Configure the licensed loan period and simultaneous-reader limit before uploading this title.</div>
 
