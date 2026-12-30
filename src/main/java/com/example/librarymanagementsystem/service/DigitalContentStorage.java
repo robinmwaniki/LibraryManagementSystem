@@ -6,5 +6,6 @@ import java.io.InputStream;
 public interface DigitalContentStorage {
     void put(String key, byte[] content, String contentType);
     InputStream open(String key);
+    InputStream openRange(String key, long start, long end);
     void delete(String key);
 }
