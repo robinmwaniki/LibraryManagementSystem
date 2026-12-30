@@ -390,6 +390,28 @@ class DigitalLibraryWebControllerTest {
 
     @Test
     @WithMockUser(roles = "DIGITAL_READER")
+    void digitalReaderCatalogueLinksTitlesToReaderNamespace() throws Exception {
+        when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(digitalOnlyAccount());
+        DigitalTitle title = new DigitalTitle();
+        title.setId(56L);
+        title.setTitle("Licensed catalogue item");
+        title.setAuthor("Test Author");
+        title.setFormat(DigitalTitle.Format.PDF);
+        title.setRightsStatus(DigitalTitle.RightsStatus.LIBRARY_LICENSED);
+        title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.APPROVED);
+        title.setRightsEvidenceUrl("https://example.org/licence/56");
+        when(titles.search(anyString(), any(Pageable.class))).thenReturn(
+                new org.springframework.data.domain.PageImpl<>(
+                        java.util.List.of(title), org.springframework.data.domain.PageRequest.of(0, 12), 1));
+
+        mockMvc.perform(get("/reader/digital-library"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "/reader/digital-library/56/reader")));
+    }
+
+    @Test
+    @WithMockUser(roles = "DIGITAL_READER")
     void digitalOnlyReaderCanOpenPublicPdfAndRestoreAccountOwnedProgress() throws Exception {
         when(users.requireDigitalReaderAccountForUsername(anyString())).thenReturn(digitalOnlyAccount());
         DigitalTitle title = new DigitalTitle();
