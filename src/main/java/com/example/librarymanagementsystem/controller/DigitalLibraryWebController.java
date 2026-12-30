@@ -18,6 +18,8 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 @Controller
 @PreAuthorize("hasAnyRole('MEMBER', 'DIGITAL_READER')")
@@ -50,8 +52,18 @@ public class DigitalLibraryWebController {
         model.addAttribute("catalogueUrl", digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library");
         model.addAttribute("readerBasePath", digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library");
         model.addAttribute("search", normalizedSearch);
-        model.addAttribute("titles", titles.search(normalizedSearch,
-                PageRequest.of(boundedPage, PAGE_SIZE, Sort.by(Sort.Direction.ASC, "title"))));
+        var titlePage = titles.search(normalizedSearch,
+                PageRequest.of(boundedPage, PAGE_SIZE, Sort.by(Sort.Direction.ASC, "title")));
+        model.addAttribute("titles", titlePage);
+        String encodedSearch = URLEncoder.encode(normalizedSearch, StandardCharsets.UTF_8);
+        if (titlePage.hasPrevious()) {
+            model.addAttribute("previousPageUrl", (digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library")
+                    + "?search=" + encodedSearch + "&page=" + (titlePage.getNumber() - 1));
+        }
+        if (titlePage.hasNext()) {
+            model.addAttribute("nextPageUrl", (digitalReaderOnly ? "/reader/digital-library" : "/member/digital-library")
+                    + "?search=" + encodedSearch + "&page=" + (titlePage.getNumber() + 1));
+        }
         return "member/digital-library";
     }
 
