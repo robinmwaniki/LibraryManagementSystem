@@ -158,6 +158,9 @@ class DigitalReadingProgressServiceTest {
         verify(progress).save(captor.capture());
         assertNull(captor.getValue().getMember());
         assertSame(digitalOnly, captor.getValue().getLibraryUser());
+        when(progress.findByLibraryUserIdAndDigitalTitleId(92L, 12L))
+                .thenReturn(Optional.of(captor.getValue()));
+        assertEquals(5, service.getPage("digital-reader", 12L));
     }
 
     private com.example.librarymanagementsystem.model.LibraryUser accountFor(Member member) {
