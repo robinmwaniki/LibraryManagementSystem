@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.service;
 import com.example.librarymanagementsystem.model.DigitalLoan;
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.repository.DigitalLoanRepository;
 import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +24,8 @@ public class DigitalLoanService {
     private final AuditService audit;
 
     public DigitalLoan borrow(String username, Long titleId) {
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
+        Member member = account.getMember();
         DigitalTitle title = titles.findByIdForUpdate(titleId).filter(DigitalTitle::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
         requireLoanEligible(title);
@@ -40,21 +42,27 @@ public class DigitalLoanService {
         DigitalLoan loan = new DigitalLoan();
         loan.setDigitalTitle(title);
         loan.setMember(member);
+        loan.setLibraryUser(account);
         loan.setStatus(DigitalLoan.Status.ACTIVE);
         loan.setBorrowedAt(now);
         loan.setDueAt(now.plusDays(title.getLoanPeriodDays()));
         DigitalLoan saved = loans.save(loan);
         audit.record("DIGITAL_LOAN_CREATED", "DIGITAL_LOAN", saved.getId(), null,
-                "titleId=" + titleId + ", memberId=" + member.getId()
+                "titleId=" + titleId + ", userId=" + account.getId()
+                        + (member == null ? "" : ", memberId=" + member.getId())
                         + ", dueAt=" + saved.getDueAt());
         return saved;
     }
 
     public DigitalLoan returnLoan(String username, Long loanId) {
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         DigitalLoan loan = loans.findByIdForUpdate(loanId)
                 .orElseThrow(() -> new IllegalArgumentException("Digital loan was not found."));
-        if (!loan.getMember().getId().equals(member.getId())) {
+        boolean ownedByAccount = loan.getLibraryUser() != null
+                ? loan.getLibraryUser().getId().equals(account.getId())
+                : account.getMember() != null && loan.getMember() != null
+                    && loan.getMember().getId().equals(account.getMember().getId());
+        if (!ownedByAccount) {
             throw new IllegalArgumentException("Digital loan was not found.");
         }
         if (loan.getStatus() != DigitalLoan.Status.ACTIVE) {
@@ -64,7 +72,7 @@ public class DigitalLoanService {
         loan.setReturnedAt(LocalDateTime.now());
         DigitalLoan saved = loans.save(loan);
         audit.record("DIGITAL_LOAN_RETURNED", "DIGITAL_LOAN", saved.getId(), null,
-                "titleId=" + loan.getDigitalTitle().getId() + ", memberId=" + member.getId());
+                "titleId=" + loan.getDigitalTitle().getId() + ", userId=" + account.getId());
         return saved;
     }
 
@@ -75,14 +83,14 @@ public class DigitalLoanService {
 
     @Transactional(readOnly = true)
     public Optional<DigitalLoan> activeLoan(String username, Long titleId) {
-        Member member = users.requireActiveMemberForUsername(username);
-        return loans.findActiveForMemberAndTitle(titleId, member.getId(), LocalDateTime.now());
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
+        return loans.findActiveForUserAndTitle(titleId, account.getId(), LocalDateTime.now());
     }
 
     @Transactional(readOnly = true)
     public List<DigitalLoan> listActive(String username) {
-        Member member = users.requireActiveMemberForUsername(username);
-        return loans.findActiveForMember(member.getId(), LocalDateTime.now());
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
+        return loans.findActiveForUser(account.getId(), LocalDateTime.now());
     }
 
     @Transactional(readOnly = true)
