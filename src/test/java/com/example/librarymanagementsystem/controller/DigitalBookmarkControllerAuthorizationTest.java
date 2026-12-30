@@ -59,6 +59,16 @@ class DigitalBookmarkControllerAuthorizationTest {
     }
 
     @Test
+    void verifiedDigitalReaderCanListOwnBookmarks() throws Exception {
+        when(service.list("digital-reader", 12L)).thenReturn(List.of());
+        mockMvc.perform(get("/api/digital-titles/12/bookmarks")
+                        .with(user("digital-reader").roles("DIGITAL_READER")))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+        verify(service).list("digital-reader", 12L);
+    }
+
+    @Test
     void authenticatedMemberCanListOwnBookmarks() throws Exception {
         when(service.list("member", 12L)).thenReturn(List.of());
 
