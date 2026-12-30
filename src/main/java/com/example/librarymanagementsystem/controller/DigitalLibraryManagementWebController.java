@@ -77,6 +77,17 @@ public class DigitalLibraryManagementWebController {
         return "redirect:/digital-library/manage";
     }
 
+    @PostMapping("/digital-library/manage/{id}/remove-content")
+    public String removeContent(@PathVariable Long id, Authentication authentication, RedirectAttributes redirect) {
+        try {
+            content.remove(id, authentication.getName());
+            redirect.addFlashAttribute("success", "Private digital file removed. The title remains in the catalogue but cannot be read until a new file is uploaded.");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            redirect.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/digital-library/manage";
+    }
+
     @PostMapping("/digital-library/manage/{id}/archive")
     public String archive(@PathVariable Long id, RedirectAttributes redirect) {
         try {
