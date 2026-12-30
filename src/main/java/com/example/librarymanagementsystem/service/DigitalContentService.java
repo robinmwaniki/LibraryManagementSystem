@@ -116,7 +116,8 @@ public class DigitalContentService {
         title.setStoredContentLength(null);
         titles.save(title);
         audit.record("DIGITAL_CONTENT_REMOVED", "DIGITAL_TITLE", titleId,
-                "object=private,format=" + format, "object=removed,format=" + format);
+                "object=private,format=" + format,
+                "object=removed,format=" + format + ",requestedBy=" + (actor == null ? "unknown" : actor));
         deleteReplacedContentAfterCommit(previousKey, null, storage);
     }
 
