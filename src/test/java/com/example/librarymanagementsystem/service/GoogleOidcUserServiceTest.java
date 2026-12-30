@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
@@ -52,7 +53,7 @@ class GoogleOidcUserServiceTest {
         when(googleUser.getClaimAsBoolean("email_verified")).thenReturn(false);
 
         GoogleOidcUserService service = new GoogleOidcUserService(accounts, delegate);
-        assertThrows(IllegalArgumentException.class, () -> service.loadUser(request));
+        assertThrows(OAuth2AuthenticationException.class, () -> service.loadUser(request));
         verifyNoInteractions(accounts);
     }
 
