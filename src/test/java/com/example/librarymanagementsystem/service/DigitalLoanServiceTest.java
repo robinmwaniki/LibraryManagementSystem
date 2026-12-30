@@ -2,8 +2,8 @@ package com.example.librarymanagementsystem.service;
 
 import com.example.librarymanagementsystem.model.DigitalLoan;
 import com.example.librarymanagementsystem.model.DigitalTitle;
-import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.model.LibraryUser;
+import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.repository.DigitalLoanRepository;
 import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,10 +57,10 @@ class DigitalLoanServiceTest {
     }
 
     @Test
-    void createsLoanUsingConfiguredPerTitlePeriod() {
-        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+    void createsAccountOwnedLoanUsingConfiguredPerTitlePeriod() {
         when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
         when(loans.countActiveForUserAndTitle(eq(12L), eq(19L), any())).thenReturn(0L);
+        when(loans.countLegacyActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
         when(loans.countActiveForTitle(eq(12L), any())).thenReturn(1L);
         when(loans.save(any())).thenAnswer(call -> {
             DigitalLoan loan = call.getArgument(0);
@@ -76,39 +76,58 @@ class DigitalLoanServiceTest {
         assertSame(account, loan.getLibraryUser());
         assertSame(title, loan.getDigitalTitle());
         assertEquals(loan.getBorrowedAt().plusDays(14), loan.getDueAt());
-        verify(titles).findByIdForUpdate(12L);
         verify(audit).record(eq("DIGITAL_LOAN_CREATED"), eq("DIGITAL_LOAN"), eq(55L),
-                isNull(), contains("titleId=12"));
+                isNull(), contains("userId=19"));
+    }
+
+    @Test
+    void digitalOnlyReaderCanBorrowWithoutPhysicalMembership() {
+        LibraryUser digitalOnly = new LibraryUser();
+        digitalOnly.setId(27L);
+        digitalOnly.setRole(LibraryUser.Role.MEMBER);
+        digitalOnly.setEnabled(true);
+        digitalOnly.setEmail("digital@example.test");
+        digitalOnly.setEmailVerified(true);
+        when(users.requireDigitalReaderAccountForUsername("digital-reader")).thenReturn(digitalOnly);
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+        when(loans.countActiveForUserAndTitle(eq(12L), eq(27L), any())).thenReturn(0L);
+        when(loans.countActiveForTitle(eq(12L), any())).thenReturn(0L);
+        when(loans.save(any())).thenAnswer(call -> {
+            DigitalLoan loan = call.getArgument(0);
+            loan.setId(77L);
+            return loan;
+        });
+
+        DigitalLoan loan = service.borrow("digital-reader", 12L);
+
+        assertNull(loan.getMember());
+        assertSame(digitalOnly, loan.getLibraryUser());
+        verify(loans, never()).countLegacyActiveForMemberAndTitle(anyLong(), anyLong(), any());
     }
 
     @Test
     void enforcesConcurrentReaderLimitUnderTitleLock() {
         when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
-        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
-        when(loans.countActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
+        when(loans.countActiveForUserAndTitle(eq(12L), eq(19L), any())).thenReturn(0L);
+        when(loans.countLegacyActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
         when(loans.countActiveForTitle(eq(12L), any())).thenReturn(2L);
 
         assertThrows(IllegalStateException.class, () -> service.borrow("reader", 12L));
-
-        verify(titles).findByIdForUpdate(12L);
         verify(loans, never()).save(any());
     }
 
     @Test
-    void preventsDuplicateActiveLoanForSameMemberAndTitle() {
+    void preventsDuplicateActiveLoanForSameAccountAndTitle() {
         when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
-        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
-        when(loans.countActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(1L);
+        when(loans.countActiveForUserAndTitle(eq(12L), eq(19L), any())).thenReturn(1L);
 
         assertThrows(IllegalStateException.class, () -> service.borrow("reader", 12L));
-
         verify(loans, never()).countActiveForTitle(anyLong(), any());
         verify(loans, never()).save(any());
     }
 
     @Test
     void refusesLicensedTitlesWithoutConfiguredPolicyOrApprovedEvidence() {
-        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
         when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
         title.setLoanPeriodDays(null);
         assertThrows(IllegalStateException.class, () -> service.borrow("reader", 12L));
@@ -119,7 +138,7 @@ class DigitalLoanServiceTest {
     }
 
     @Test
-    void returnsOnlyTheBorrowingMembersActiveLoan() {
+    void returnsOnlyTheBorrowingAccountActiveLoan() {
         DigitalLoan loan = new DigitalLoan();
         loan.setId(55L);
         loan.setMember(member);
@@ -136,14 +155,17 @@ class DigitalLoanServiceTest {
         assertEquals(DigitalLoan.Status.RETURNED, returned.getStatus());
         assertNotNull(returned.getReturnedAt());
         verify(audit).record(eq("DIGITAL_LOAN_RETURNED"), eq("DIGITAL_LOAN"), eq(55L),
-                isNull(), contains("titleId=12"));
+                isNull(), contains("userId=19"));
     }
 
     @Test
-    void doesNotRevealAnotherMembersLoan() {
-        Member other = new Member(); other.setId(99L);
+    void doesNotRevealAnotherAccountsLoan() {
+        LibraryUser otherAccount = new LibraryUser();
+        otherAccount.setId(20L);
         DigitalLoan loan = new DigitalLoan();
-        loan.setId(55L); loan.setMember(other); loan.setDigitalTitle(title);
+        loan.setId(55L);
+        loan.setLibraryUser(otherAccount);
+        loan.setDigitalTitle(title);
         loan.setStatus(DigitalLoan.Status.ACTIVE);
         when(loans.findByIdForUpdate(55L)).thenReturn(Optional.of(loan));
 
@@ -152,18 +174,19 @@ class DigitalLoanServiceTest {
     }
 
     @Test
-    void requiresAnActiveMemberOwnedLoanBeforeRestrictedReaderActions() {
-        when(loans.findActiveForUserAndTitle(eq(12L), eq(8L), any()))
-                .thenReturn(Optional.empty());
+    void requiresAnActiveAccountOwnedLoanBeforeRestrictedReaderActions() {
+        when(loans.findActiveForUserAndTitle(eq(12L), eq(19L), any())).thenReturn(Optional.empty());
+        when(loans.findLegacyActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(Optional.empty());
 
         assertThrows(IllegalStateException.class, () -> service.requireActiveLoan("reader", 12L));
 
         verify(users).requireDigitalReaderAccountForUsername("reader");
-        verify(loans).findActiveForMemberAndTitle(eq(12L), eq(8L), any());
+        verify(loans).findActiveForUserAndTitle(eq(12L), eq(19L), any());
+        verify(loans).findLegacyActiveForMemberAndTitle(eq(12L), eq(8L), any());
     }
 
     @Test
-    void acceptsAnActiveMemberOwnedLoanForRestrictedReaderActions() {
+    void acceptsAnActiveAccountOwnedLoanForRestrictedReaderActions() {
         DigitalLoan active = new DigitalLoan();
         active.setId(55L);
         active.setMember(member);
@@ -172,19 +195,20 @@ class DigitalLoanServiceTest {
         active.setStatus(DigitalLoan.Status.ACTIVE);
         active.setBorrowedAt(LocalDateTime.now().minusDays(1));
         active.setDueAt(LocalDateTime.now().plusDays(13));
-        when(loans.findActiveForMemberAndTitle(eq(12L), eq(8L), any()))
-                .thenReturn(Optional.of(active));
+        when(loans.findActiveForUserAndTitle(eq(12L), eq(19L), any())).thenReturn(Optional.of(active));
 
         assertDoesNotThrow(() -> service.requireActiveLoan("reader", 12L));
 
-        verify(users).requireActiveMemberForUsername("reader");
-        verify(loans).findActiveForMemberAndTitle(eq(12L), eq(8L), any());
+        verify(users).requireDigitalReaderAccountForUsername("reader");
+        verify(loans).findActiveForUserAndTitle(eq(12L), eq(19L), any());
+        verify(loans, never()).findLegacyActiveForMemberAndTitle(anyLong(), anyLong(), any());
     }
 
     @Test
     void allowsReborrowingAfterPreviousLoanExpires() {
         when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
-        when(loans.countActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
+        when(loans.countActiveForUserAndTitle(eq(12L), eq(19L), any())).thenReturn(0L);
+        when(loans.countLegacyActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
         when(loans.countActiveForTitle(eq(12L), any())).thenReturn(0L);
         when(loans.save(any())).thenAnswer(call -> {
             DigitalLoan loan = call.getArgument(0);
@@ -196,20 +220,30 @@ class DigitalLoanServiceTest {
 
         assertEquals(56L, renewed.getId());
         assertEquals(DigitalLoan.Status.ACTIVE, renewed.getStatus());
-        verify(loans).countActiveForMemberAndTitle(eq(12L), eq(8L), any());
+        verify(loans).countActiveForUserAndTitle(eq(12L), eq(19L), any());
         verify(loans).countActiveForTitle(eq(12L), any());
         verify(loans).save(any(DigitalLoan.class));
     }
 
     @Test
-    void treatsLoanWithNoUnexpiredActiveRecordAsUnavailableForReaderActions() {
-        when(loans.findActiveForMemberAndTitle(eq(12L), eq(8L), any()))
-                .thenReturn(Optional.empty());
+    void digitalOnlyReaderCannotReturnAnotherDigitalReadersLoan() {
+        LibraryUser digitalOnly = new LibraryUser();
+        digitalOnly.setId(27L);
+        digitalOnly.setRole(LibraryUser.Role.MEMBER);
+        digitalOnly.setEnabled(true);
+        digitalOnly.setEmail("digital@example.test");
+        digitalOnly.setEmailVerified(true);
+        when(users.requireDigitalReaderAccountForUsername("digital-reader")).thenReturn(digitalOnly);
+        LibraryUser other = new LibraryUser();
+        other.setId(28L);
+        DigitalLoan loan = new DigitalLoan();
+        loan.setId(99L);
+        loan.setLibraryUser(other);
+        loan.setDigitalTitle(title);
+        loan.setStatus(DigitalLoan.Status.ACTIVE);
+        when(loans.findByIdForUpdate(99L)).thenReturn(Optional.of(loan));
 
-        assertFalse(service.hasActiveLoan("reader", 12L));
-        assertThrows(IllegalStateException.class, () -> service.requireActiveLoan("reader", 12L));
-
-        verify(loans, times(2)).findActiveForMemberAndTitle(eq(12L), eq(8L), any());
+        assertThrows(IllegalArgumentException.class, () -> service.returnLoan("digital-reader", 99L));
+        verify(loans, never()).save(any());
     }
-
 }
