@@ -217,8 +217,6 @@ class PostgreSqlLiquibaseIntegrationTest {
                 assertThat(appliedBeforeUpgrade).isEqualTo(22);
                 assertThat(settingsBeforeUpgrade).isEqualTo(1);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
-                assertThat(tableExists(connection, "digital_reader_email_tokens")).isTrue();
-                assertThat(columnExists(connection, "library_users", "email_verified")).isTrue();
                 assertThat(columnExists(connection, "digital_titles", "storage_key")).isFalse();
 
                 // Apply the pending changeset to the existing database.
@@ -242,6 +240,8 @@ class PostgreSqlLiquibaseIntegrationTest {
                 assertThat(appliedAfterUpgrade).isEqualTo(27);
                 assertThat(settingsAfterUpgrade).isEqualTo(settingsBeforeUpgrade);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
+                assertThat(tableExists(connection, "digital_reader_email_tokens")).isTrue();
+                assertThat(columnExists(connection, "library_users", "email_verified")).isTrue();
                 assertThat(columnExists(connection, "digital_bookmarks", "page_number")).isTrue();
                 assertThat(columnExists(connection, "digital_titles", "storage_key")).isTrue();
             }
