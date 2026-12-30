@@ -1,6 +1,5 @@
 package com.example.librarymanagementsystem.service;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
@@ -12,7 +11,6 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import java.util.Set;
 
 /** Converts a verified Google OIDC identity into a reader-only application principal. */
-@RequiredArgsConstructor
 public class GoogleOidcUserService implements OAuth2UserService<OidcUserRequest, OidcUser> {
     private final GoogleAccountProvisioningService accounts;
     private final OAuth2UserService<OidcUserRequest, OidcUser> delegate;
