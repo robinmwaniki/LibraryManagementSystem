@@ -24,11 +24,11 @@
         <div class="auth-form-wrap">
             <div class="auth-kicker">MEMBER REGISTRATION</div>
             <h2>Request portal access</h2>
-            <p class="auth-subtitle">Use your library membership ID and the email address registered with the library. An administrator must approve your request before you can sign in.</p>
+            <p class="auth-subtitle">Use the Member ID shown in your library record and the email address registered with the library. If you do not know your Member ID, ask library staff. An administrator must approve your request before you can sign in.</p>
             <div th:if="${param.submitted}" class="alert alert-success" role="status">Your request has been submitted. You can sign in after the library administrator approves your account.</div>
             <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
             <form th:action="@{/register}" method="post">
-                <div class="mb-3"><label for="membershipId" class="form-label">Library membership ID</label><input id="membershipId" name="membershipId" class="form-control auth-input" type="number" min="1" step="1" required autocomplete="off" placeholder="Enter your membership ID"></div>
+                <div class="mb-3"><label for="membershipId" class="form-label">Member ID</label><input id="membershipId" name="membershipId" class="form-control auth-input" type="number" min="1" step="1" required autocomplete="off" placeholder="Enter your membership ID"></div>
                 <div class="mb-3"><label for="email" class="form-label">Registered email address</label><input id="email" name="email" class="form-control auth-input" type="email" maxlength="254" required autocomplete="email" placeholder="name@example.com"></div>
                 <div class="mb-3"><label for="username" class="form-label">Choose a username</label><input id="username" name="username" class="form-control auth-input" minlength="1" maxlength="80" pattern="[a-zA-Z0-9._-]+" required autocomplete="username" placeholder="Choose a username"><div class="form-text">Letters, numbers, dots, underscores and hyphens only.</div></div>
                 <div class="mb-3"><label for="password" class="form-label">Create password</label><div class="password-field"><input id="password" name="password" type="password" class="form-control auth-input" minlength="12" maxlength="100" autocomplete="new-password" required placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="password" aria-label="Show password" aria-pressed="false"><span class="password-toggle-label">Show</span></button></div></div>
