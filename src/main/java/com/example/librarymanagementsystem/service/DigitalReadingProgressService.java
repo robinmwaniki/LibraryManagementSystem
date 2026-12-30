@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.service;
 import com.example.librarymanagementsystem.model.DigitalReadingProgress;
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.repository.DigitalReadingProgressRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,8 @@ public class DigitalReadingProgressService {
 
     @Transactional(readOnly = true)
     public int getPage(String username, Long titleId) {
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
+        Member member = account.getMember();
         requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
         return progress.findByMemberIdAndDigitalTitleId(member.getId(), titleId)
                 .map(DigitalReadingProgress::getPageNumber).orElse(1);
@@ -33,6 +35,7 @@ public class DigitalReadingProgressService {
         DigitalReadingProgress entry = progress.findByMemberIdAndDigitalTitleId(member.getId(), titleId)
                 .orElseGet(DigitalReadingProgress::new);
         entry.setMember(member);
+        entry.setLibraryUser(account);
         entry.setDigitalTitle(title);
         entry.setPageNumber(page);
         return progress.save(entry).getPageNumber();
