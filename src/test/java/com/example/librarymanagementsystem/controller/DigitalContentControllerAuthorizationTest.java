@@ -99,6 +99,19 @@ class DigitalContentControllerAuthorizationTest {
     }
 
     @Test
+    void verifiedDigitalReadersCanStreamAuthorizedDigitalFiles() throws Exception {
+        when(content.openForMember(23L, "digital-reader")).thenReturn(new DigitalContentService.Content(
+                new ByteArrayInputStream("PDF data".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                "application/pdf", 8L, "application/pdf", 23L, DigitalTitle.Format.PDF));
+
+        mockMvc.perform(get("/api/digital-titles/23/content")
+                        .with(user("digital-reader").roles("DIGITAL_READER")))
+                .andExpect(request().asyncStarted());
+
+        verify(content).openForMember(23L, "digital-reader");
+    }
+
+    @Test
     void streamsPdfWithPrivateResponseHeadersAndTheExpectedBytes() throws Exception {
         byte[] pdf = "%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
         when(content.openForMember(21L, "member")).thenReturn(new DigitalContentService.Content(
