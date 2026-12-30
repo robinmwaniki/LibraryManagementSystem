@@ -189,6 +189,10 @@ public class LibraryUserService implements CommandLineRunner {
                 && user.getMember().getStatus() != Member.MembershipStatus.ACTIVE) {
             throw new IllegalStateException("Only active library members can have portal access enabled.");
         }
+        if (enabled && user.getRole() == LibraryUser.Role.MEMBER
+                && user.getMember() == null && !user.isEmailVerified()) {
+            throw new IllegalStateException("Digital readers must verify their email before account activation.");
+        }
         if (!enabled && user.isEnabled() && user.getRole() == LibraryUser.Role.ADMIN
                 && activeAdmins.size() <= 1) {
             throw new IllegalStateException("The last active administrator cannot be disabled.");
