@@ -243,6 +243,7 @@ class PostgreSqlLiquibaseIntegrationTest {
                 assertThat(tableExists(connection, "digital_reader_email_tokens")).isTrue();
                 assertThat(columnExists(connection, "library_users", "email_verified")).isTrue();
                 assertThat(columnExists(connection, "library_users", "google_subject")).isTrue();
+                assertThat(columnExists(connection, "digital_loans", "library_user_id")).isTrue();
                 assertThat(columnExists(connection, "digital_bookmarks", "page_number")).isTrue();
                 assertThat(columnExists(connection, "digital_titles", "storage_key")).isTrue();
             }
@@ -305,6 +306,12 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(indexExists("idx_digital_loans_member_active")).isTrue();
         assertThat(columnExists("digital_loans", "library_user_id")).isTrue();
         assertThat(indexExists("idx_digital_loans_library_user_active")).isTrue();
+        Integer digitalLoanOwnerConstraint = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.table_constraints "
+                        + "WHERE table_schema = current_schema() AND table_name = 'digital_loans' "
+                        + "AND constraint_name = 'ck_digital_loan_owner' AND constraint_type = 'CHECK'",
+                Integer.class);
+        assertThat(digitalLoanOwnerConstraint).isEqualTo(1);
         assertThat(columnExists("digital_titles", "rights_review_status")).isTrue();
         assertThat(columnExists("digital_titles", "rights_reviewed_by")).isTrue();
         assertThat(columnExists("digital_titles", "rights_reviewed_at")).isTrue();
