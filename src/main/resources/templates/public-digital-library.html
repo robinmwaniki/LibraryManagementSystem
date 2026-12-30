@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101d2c">
+<title>Explore the Digital Library | LibrarySpace</title>
+<link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
+<link rel="stylesheet" th:href="@{/css/style.css}">
+<link rel="stylesheet" th:href="@{/css/public-digital-library.css}">
+</head>
+<body class="public-library-page">
+<nav class="public-library-nav"><div class="public-library-container">
+<a class="auth-brand" th:href="@{/}"><span class="brand-mark">L</span><span>Library<span class="brand-light">Space</span></span></a>
+<div class="d-flex align-items-center gap-3"><a class="public-nav-link" th:href="@{/}">Home</a><a class="btn btn-outline-light btn-sm" th:href="@{/login}">Sign in</a></div>
+</div></nav>
+<main>
+<header class="public-library-hero"><div class="public-library-container">
+<p class="public-library-eyebrow">THE DIGITAL LIBRARY</p>
+<h1>Find your next <em>great read.</em></h1>
+<p>Explore digital titles made available by the library. Browse freely before signing in; reading access follows each title's verified rights and licence.</p>
+</div></header>
+<section class="public-library-container public-library-content">
+<form class="public-search" method="get" th:action="@{/explore}">
+<label for="search" class="form-label">Search the digital collection</label>
+<div class="d-flex flex-column flex-sm-row gap-2"><input id="search" class="form-control" name="search" type="search" maxlength="120" placeholder="Search by title, author or description" th:value="${search}"><button class="btn btn-primary" type="submit">Search titles</button><a class="btn btn-outline-secondary" th:href="@{/explore}">Clear</a></div>
+</form>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3"><div><p class="public-library-eyebrow mb-1">OPEN COLLECTION</p><h2 class="h3 mb-0">Available to discover</h2></div><span class="small text-secondary" th:if="${titles != null}" th:text="${titles.totalElements + ' titles'}">0 titles</span></div>
+<div class="row g-3" th:if="${titles != null and titles.hasContent()}">
+<div class="col-md-6 col-xl-4" th:each="item : ${titles.content}">
+<article class="card h-100 public-title-card"><div class="card-body d-flex flex-column">
+<span class="badge text-bg-success align-self-start mb-3" th:text="${item.rightsStatus == null ? 'Open access' : item.rightsStatus}">Open access</span>
+<h3 class="h5" th:text="${item.title}">Book title</h3><p class="small text-secondary mb-2" th:text="${item.author}">Author</p>
+<p class="small flex-grow-1" th:text="${item.description} ?: 'No description is available yet.'">Description</p>
+<div class="d-flex justify-content-between align-items-center gap-2 mt-3"><span class="small text-secondary" th:text="${item.language} ?: 'Language not specified'">Language</span><span class="small text-secondary" th:text="${item.format}">PDF</span></div>
+<p class="small text-secondary mt-3 mb-0">Sign in to check reading options. Full text is only served when the library has verified the required rights.</p>
+</div></article>
+</div></div>
+<div class="public-empty-state" th:if="${titles == null or !titles.hasContent()}"><h3 class="h5">No titles found</h3><p class="mb-0">Try another title or author. The public collection only shows active titles with approved public-domain or open-access rights.</p></div>
+<nav th:if="${titles != null and titles.totalPages > 1}" class="d-flex justify-content-between align-items-center mt-4" aria-label="Digital title pages">
+<a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasPrevious()}" th:href="@{/explore(search=${search},page=${titles.number - 1})}">Previous</a><span class="small text-secondary" th:text="'Page '+${titles.number + 1}+' of '+${titles.totalPages}">Page</span><a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasNext()}" th:href="@{/explore(search=${search},page=${titles.number + 1})}">Next</a>
+</nav>
+</section>
+<section class="public-library-cta"><div class="public-library-container d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"><div><h2 class="h3">Your library journey starts here.</h2><p class="mb-0">Sign in to access your member portal. New online reader registration is being prepared.</p></div><a class="btn btn-light" th:href="@{/login}">Sign in to LibrarySpace</a></div></section>
+</main>
+<footer class="public-library-footer"><div class="public-library-container d-flex flex-wrap justify-content-between gap-2"><span>© 2026 LibrarySpace · Digital Library & Library Management System</span><a th:href="@{/}">Back to home</a></div></footer>
+</body></html>

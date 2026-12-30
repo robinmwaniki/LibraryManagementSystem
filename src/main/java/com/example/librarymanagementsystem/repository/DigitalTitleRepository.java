@@ -25,4 +25,18 @@ public interface DigitalTitleRepository extends JpaRepository<DigitalTitle, Long
                OR LOWER(COALESCE(d.description, '')) LIKE LOWER(CONCAT('%', :term, '%')))
         """)
     Page<DigitalTitle> searchActive(@Param("term") String term, Pageable pageable);
+
+    @Query("""
+        SELECT d FROM DigitalTitle d
+        WHERE d.active = true
+          AND d.rightsReviewStatus = com.example.librarymanagementsystem.model.DigitalTitle$RightsReviewStatus.APPROVED
+          AND d.rightsStatus IN (
+              com.example.librarymanagementsystem.model.DigitalTitle$RightsStatus.PUBLIC_DOMAIN,
+              com.example.librarymanagementsystem.model.DigitalTitle$RightsStatus.OPEN_ACCESS)
+          AND (:term IS NULL OR :term = ''
+               OR LOWER(d.title) LIKE LOWER(CONCAT('%', :term, '%'))
+               OR LOWER(d.author) LIKE LOWER(CONCAT('%', :term, '%'))
+               OR LOWER(COALESCE(d.description, '')) LIKE LOWER(CONCAT('%', :term, '%')))
+        """)
+    Page<DigitalTitle> searchPubliclyDiscoverable(@Param("term") String term, Pageable pageable);
 }
