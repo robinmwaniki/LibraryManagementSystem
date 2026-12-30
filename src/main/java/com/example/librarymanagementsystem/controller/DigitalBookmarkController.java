@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController @RequestMapping("/api/digital-titles/{titleId}/bookmarks")
-@PreAuthorize("hasAnyRole('MEMBER', 'DIGITAL_READER')") @RequiredArgsConstructor
+@PreAuthorize("hasRole('MEMBER')") @RequiredArgsConstructor
 public class DigitalBookmarkController {
     private final DigitalBookmarkService service;
     public record BookmarkRequest(@Min(1) @Max(100000) int pageNumber, @Size(max=120) String label) {}
