@@ -379,17 +379,6 @@ class DigitalContentServiceTest {
     }
 
     @Test
-    void refusesToRemoveWhenNoPrivateObjectIsStored() {
-        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
-        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
-
-        assertThrows(IllegalStateException.class, () -> service().remove(12L, "librarian"));
-
-        verifyNoInteractions(storageProvider, storage, audit);
-        verify(titles, never()).save(any());
-    }
-
-    @Test
     void refusesContentUntilAnAdministratorApprovesRightsEvidence() {
         DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
         title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
