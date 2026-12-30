@@ -829,3 +829,56 @@ databaseChangeLog:
               - column: { name: library_user_id }
               - column: { name: status }
               - column: { name: due_at }
+
+  - changeSet:
+      id: 030-digital-reading-state-owned-by-library-user
+      author: robinmwaniki
+      changes:
+        - addColumn:
+            tableName: digital_reading_progress
+            columns:
+              - column: { name: library_user_id, type: BIGINT }
+        - addColumn:
+            tableName: digital_bookmarks
+            columns:
+              - column: { name: library_user_id, type: BIGINT }
+        - addForeignKeyConstraint:
+            baseTableName: digital_reading_progress
+            baseColumnNames: library_user_id
+            referencedTableName: library_users
+            referencedColumnNames: id
+            constraintName: fk_digital_progress_library_user
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: digital_bookmarks
+            baseColumnNames: library_user_id
+            referencedTableName: library_users
+            referencedColumnNames: id
+            constraintName: fk_digital_bookmark_library_user
+            onDelete: CASCADE
+        - sql:
+            sql: UPDATE digital_reading_progress p SET library_user_id = u.id FROM library_users u WHERE u.member_id = p.member_id AND u.role = 'MEMBER'
+        - sql:
+            sql: UPDATE digital_bookmarks b SET library_user_id = u.id FROM library_users u WHERE u.member_id = b.member_id AND u.role = 'MEMBER'
+        - dropNotNullConstraint:
+            tableName: digital_reading_progress
+            columnName: member_id
+            columnDataType: BIGINT
+        - dropNotNullConstraint:
+            tableName: digital_bookmarks
+            columnName: member_id
+            columnDataType: BIGINT
+        - sql:
+            sql: ALTER TABLE digital_reading_progress ADD CONSTRAINT ck_digital_progress_owner CHECK (member_id IS NOT NULL OR library_user_id IS NOT NULL)
+        - sql:
+            sql: ALTER TABLE digital_bookmarks ADD CONSTRAINT ck_digital_bookmark_owner CHECK (member_id IS NOT NULL OR library_user_id IS NOT NULL)
+        - addUniqueConstraint:
+            tableName: digital_reading_progress
+            columnNames: library_user_id, digital_title_id
+            constraintName: uk_digital_progress_user_title
+        - createIndex:
+            tableName: digital_bookmarks
+            indexName: idx_digital_bookmarks_user_title
+            columns:
+              - column: { name: library_user_id }
+              - column: { name: digital_title_id }
