@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.service;
 import com.example.librarymanagementsystem.model.DigitalLoan;
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.repository.DigitalLoanRepository;
 import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,12 +29,18 @@ class DigitalLoanServiceTest {
     @InjectMocks private DigitalLoanService service;
 
     private Member member;
+    private LibraryUser account;
     private DigitalTitle title;
 
     @BeforeEach
     void setUp() {
         member = new Member();
         member.setId(8L);
+        account = new LibraryUser();
+        account.setId(19L);
+        account.setRole(LibraryUser.Role.MEMBER);
+        account.setEnabled(true);
+        account.setMember(member);
         title = new DigitalTitle();
         title.setId(12L);
         title.setActive(true);
@@ -46,14 +53,14 @@ class DigitalLoanServiceTest {
         title.setStorageKey("digital-titles/12/licensed.pdf");
         title.setStoredContentType("application/pdf");
         title.setStoredContentLength(2048L);
-        when(users.requireActiveMemberForUsername("reader")).thenReturn(member);
+        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(account);
     }
 
     @Test
     void createsLoanUsingConfiguredPerTitlePeriod() {
         when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
         when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
-        when(loans.countActiveForMemberAndTitle(eq(12L), eq(8L), any())).thenReturn(0L);
+        when(loans.countActiveForUserAndTitle(eq(12L), eq(19L), any())).thenReturn(0L);
         when(loans.countActiveForTitle(eq(12L), any())).thenReturn(1L);
         when(loans.save(any())).thenAnswer(call -> {
             DigitalLoan loan = call.getArgument(0);
@@ -66,6 +73,7 @@ class DigitalLoanServiceTest {
         assertEquals(55L, loan.getId());
         assertEquals(DigitalLoan.Status.ACTIVE, loan.getStatus());
         assertSame(member, loan.getMember());
+        assertSame(account, loan.getLibraryUser());
         assertSame(title, loan.getDigitalTitle());
         assertEquals(loan.getBorrowedAt().plusDays(14), loan.getDueAt());
         verify(titles).findByIdForUpdate(12L);
@@ -115,6 +123,7 @@ class DigitalLoanServiceTest {
         DigitalLoan loan = new DigitalLoan();
         loan.setId(55L);
         loan.setMember(member);
+        loan.setLibraryUser(account);
         loan.setDigitalTitle(title);
         loan.setStatus(DigitalLoan.Status.ACTIVE);
         loan.setBorrowedAt(LocalDateTime.now().minusDays(1));
@@ -144,12 +153,12 @@ class DigitalLoanServiceTest {
 
     @Test
     void requiresAnActiveMemberOwnedLoanBeforeRestrictedReaderActions() {
-        when(loans.findActiveForMemberAndTitle(eq(12L), eq(8L), any()))
+        when(loans.findActiveForUserAndTitle(eq(12L), eq(8L), any()))
                 .thenReturn(Optional.empty());
 
         assertThrows(IllegalStateException.class, () -> service.requireActiveLoan("reader", 12L));
 
-        verify(users).requireActiveMemberForUsername("reader");
+        verify(users).requireDigitalReaderAccountForUsername("reader");
         verify(loans).findActiveForMemberAndTitle(eq(12L), eq(8L), any());
     }
 
@@ -158,6 +167,7 @@ class DigitalLoanServiceTest {
         DigitalLoan active = new DigitalLoan();
         active.setId(55L);
         active.setMember(member);
+        active.setLibraryUser(account);
         active.setDigitalTitle(title);
         active.setStatus(DigitalLoan.Status.ACTIVE);
         active.setBorrowedAt(LocalDateTime.now().minusDays(1));
