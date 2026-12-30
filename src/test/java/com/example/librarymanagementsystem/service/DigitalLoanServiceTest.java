@@ -53,7 +53,7 @@ class DigitalLoanServiceTest {
         title.setStorageKey("digital-titles/12/licensed.pdf");
         title.setStoredContentType("application/pdf");
         title.setStoredContentLength(2048L);
-        when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(account);
+        lenient().when(users.requireDigitalReaderAccountForUsername("reader")).thenReturn(account);
     }
 
     @Test
