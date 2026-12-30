@@ -34,6 +34,50 @@ class BorrowingControllerAuthorizationTest {
     private BorrowingService borrowingService;
 
     @Test
+    void administratorsAndLibrariansCanInvokeEveryBorrowingEndpoint() throws Exception {
+        BorrowingRecord record = new BorrowingRecord();
+        when(borrowingService.borrowBook(8L, 17L)).thenReturn(record);
+        when(borrowingService.renewBook(41L)).thenReturn(record);
+        when(borrowingService.returnBook(41L)).thenReturn(record);
+        when(borrowingService.getMemberBorrowingHistory(17L)).thenReturn(List.of());
+        when(borrowingService.getActiveBorrowingsByMember(17L)).thenReturn(List.of());
+        when(borrowingService.getOverdueBorrowings()).thenReturn(List.of());
+        when(borrowingService.getAllBorrowings()).thenReturn(List.of());
+        when(borrowingService.getBorrowingById(41L)).thenReturn(record);
+
+        for (String[] identity : List.of(new String[]{"admin", "ADMIN"}, new String[]{"librarian", "LIBRARIAN"})) {
+            var principal = user(identity[0]).roles(identity[1]);
+            mockMvc.perform(post("/api/borrowings/borrow").param("bookId", "8").param("memberId", "17")
+                            .with(principal).with(csrf()))
+                    .andExpect(status().isCreated());
+            mockMvc.perform(post("/api/borrowings/41/renew").with(principal).with(csrf()))
+                    .andExpect(status().isOk());
+            mockMvc.perform(post("/api/borrowings/return/41").with(principal).with(csrf()))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get("/api/borrowings/member/17").with(principal))
+                    .andExpect(status().isOk()).andExpect(content().json("[]"));
+            mockMvc.perform(get("/api/borrowings/member/17/active").with(principal))
+                    .andExpect(status().isOk()).andExpect(content().json("[]"));
+            mockMvc.perform(get("/api/borrowings/overdue").with(principal))
+                    .andExpect(status().isOk()).andExpect(content().json("[]"));
+            mockMvc.perform(get("/api/borrowings").with(principal))
+                    .andExpect(status().isOk()).andExpect(content().json("[]"));
+            mockMvc.perform(get("/api/borrowings/41").with(principal))
+                    .andExpect(status().isOk());
+        }
+
+        verify(borrowingService, times(2)).borrowBook(8L, 17L);
+        verify(borrowingService, times(2)).renewBook(41L);
+        verify(borrowingService, times(2)).returnBook(41L);
+        verify(borrowingService, times(2)).getMemberBorrowingHistory(17L);
+        verify(borrowingService, times(2)).getActiveBorrowingsByMember(17L);
+        verify(borrowingService, times(2)).getOverdueBorrowings();
+        verify(borrowingService, times(2)).getAllBorrowings();
+        verify(borrowingService, times(2)).getBorrowingById(41L);
+        verifyNoMoreInteractions(borrowingService);
+    }
+
+    @Test
     void anonymousMembersAndHrUsersCannotAccessBorrowingApi() throws Exception {
         List<String> readPaths = List.of(
                 "/api/borrowings",

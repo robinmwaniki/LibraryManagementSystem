@@ -1,6 +1,17 @@
 package com.example.librarymanagementsystem.controller;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import com.example.librarymanagementsystem.model.SerialIssue;
+import com.example.librarymanagementsystem.model.SerialSubscription;
+import com.example.librarymanagementsystem.repository.SerialIssueRepository;
+import com.example.librarymanagementsystem.service.SerialsService;
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +41,54 @@ class SerialsControllerAuthorizationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockBean
+    private SerialsService serialsService;
+
+    @MockBean
+    private SerialIssueRepository issueRepository;
+
+    @Test
+    void administratorsAndLibrariansCanInvokeEverySerialsWorkflowEndpoint() throws Exception {
+        when(serialsService.createSubscription(any())).thenReturn(new SerialSubscription());
+        when(serialsService.scheduleIssue(eq(1L), any())).thenReturn(new SerialIssue());
+        when(issueRepository.findBySubscriptionIdOrderByExpectedDateAscIdAsc(1L)).thenReturn(List.of());
+        when(serialsService.receiveIssue(1L, 1L, LocalDate.of(2026, 1, 16))).thenReturn(new SerialIssue());
+        when(serialsService.markMissing(1L, 1L, "Not delivered")).thenReturn(new SerialIssue());
+        when(serialsService.claimMissingIssue(1L, 1L, "CLAIM-2026-01", "Publisher contacted"))
+                .thenReturn(new SerialIssue());
+
+        for (String[] identity : List.of(new String[]{"admin", "ADMIN"}, new String[]{"librarian", "LIBRARIAN"})) {
+            RequestPostProcessor principal = user(identity[0]).roles(identity[1]);
+            mockMvc.perform(post("/api/serials/subscriptions").with(principal).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"title\":\"Science Weekly\",\"startDate\":\"2026-01-01\",\"frequency\":\"MONTHLY\"}"))
+                    .andExpect(status().isCreated());
+            mockMvc.perform(post("/api/serials/subscriptions/1/issues").with(principal).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"issueNumber\":\"2026-01\",\"expectedDate\":\"2026-01-15\"}"))
+                    .andExpect(status().isCreated());
+            mockMvc.perform(get(ISSUE_LIST).with(principal)).andExpect(status().isOk());
+            mockMvc.perform(post("/api/serials/subscriptions/1/issues/1/receive")
+                            .with(principal).with(csrf()).param("receivedDate", "2026-01-16"))
+                    .andExpect(status().isOk());
+            mockMvc.perform(post("/api/serials/subscriptions/1/issues/1/missing")
+                            .with(principal).with(csrf()).param("note", "Not delivered"))
+                    .andExpect(status().isOk());
+            mockMvc.perform(post("/api/serials/subscriptions/1/issues/1/claim")
+                            .with(principal).with(csrf()).param("reference", "CLAIM-2026-01")
+                            .param("note", "Publisher contacted"))
+                    .andExpect(status().isOk());
+        }
+
+        verify(serialsService, times(2)).createSubscription(any());
+        verify(serialsService, times(2)).scheduleIssue(eq(1L), any());
+        verify(issueRepository, times(2)).findBySubscriptionIdOrderByExpectedDateAscIdAsc(1L);
+        verify(serialsService, times(2)).receiveIssue(1L, 1L, LocalDate.of(2026, 1, 16));
+        verify(serialsService, times(2)).markMissing(1L, 1L, "Not delivered");
+        verify(serialsService, times(2)).claimMissingIssue(1L, 1L, "CLAIM-2026-01", "Publisher contacted");
+        verifyNoMoreInteractions(serialsService, issueRepository);
+    }
 
     @Test
     void administratorCanAccessSerialIssueEndpoint() throws Exception {
@@ -63,6 +122,7 @@ class SerialsControllerAuthorizationTest {
     void anonymousVisitorCannotAccessSerialIssueEndpoint() throws Exception {
         mockMvc.perform(get(ISSUE_LIST))
                 .andExpect(status().isUnauthorized());
+        verifyNoInteractions(serialsService, issueRepository);
     }
 
     @Test
