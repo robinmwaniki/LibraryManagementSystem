@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#101d2c">
 <title>Sign in | Library Management</title>
 <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
-<link rel="stylesheet" th:href="@{/css/style.css}">
+<link rel="stylesheet" th:href="@{/css/style.css(v=20261230)}">
 </head>
 <body class="auth-page">
 <main class="auth-layout">
@@ -33,7 +33,7 @@
                 </div>
                 <button type="submit" class="btn btn-primary auth-submit w-100">Sign in <span aria-hidden="true">→</span></button>
             </form>
-            <p class="auth-help">Need access? Contact your library administrator.</p>
+            <p class="auth-help">Already a library member? <a th:href="@{/register}">Request member portal access</a>.</p><p class="auth-help mt-2">Not yet a member? Contact your library to join.</p>
         </div>
         <div class="auth-panel-foot">Secure library access <span>·</span> © 2026 LibrarySpace</div>
     </section>
