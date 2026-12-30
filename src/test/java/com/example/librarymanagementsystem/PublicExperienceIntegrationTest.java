@@ -49,7 +49,7 @@ class PublicExperienceIntegrationTest {
         mockMvc.perform(get("/register"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("register"))
-                .andExpect(content().string(containsString("Library membership ID")))
+                .andExpect(content().string(containsString("Member ID")))
                 .andExpect(content().string(containsString("administrator must approve")));
     }
 
