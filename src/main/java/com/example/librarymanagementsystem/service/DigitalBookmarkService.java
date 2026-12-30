@@ -2,15 +2,17 @@ package com.example.librarymanagementsystem.service;
 
 import com.example.librarymanagementsystem.model.DigitalBookmark;
 import com.example.librarymanagementsystem.model.DigitalTitle;
-import com.example.librarymanagementsystem.model.Member;
 import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.repository.DigitalBookmarkRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
-@Service @RequiredArgsConstructor @Transactional
+@Service
+@RequiredArgsConstructor
+@Transactional
 public class DigitalBookmarkService {
     private static final int MAX_PAGE_NUMBER = 100000;
     private final LibraryUserService users;
@@ -21,19 +23,23 @@ public class DigitalBookmarkService {
     @Transactional(readOnly = true)
     public List<DigitalBookmark> list(String username, Long titleId) {
         LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
-        Member member = account.getMember();
         requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
-        return bookmarks.findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(member.getId(), titleId);
+        return bookmarks.findAllByLibraryUserIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(
+                account.getId(), titleId);
     }
 
     public DigitalBookmark create(String username, Long titleId, int page, String label) {
-        if (page < 1 || page > MAX_PAGE_NUMBER) throw new IllegalArgumentException("Page number must be between 1 and 100000.");
-        if (label != null && label.trim().length() > 120) throw new IllegalArgumentException("Bookmark label cannot exceed 120 characters.");
-        Member member = users.requireActiveMemberForUsername(username);
+        if (page < 1 || page > MAX_PAGE_NUMBER) {
+            throw new IllegalArgumentException("Page number must be between 1 and 100000.");
+        }
+        if (label != null && label.trim().length() > 120) {
+            throw new IllegalArgumentException("Bookmark label cannot exceed 120 characters.");
+        }
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         DigitalTitle title = requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
         DigitalBookmark bookmark = new DigitalBookmark();
-        bookmark.setMember(member);
         bookmark.setLibraryUser(account);
+        bookmark.setMember(account.getMember());
         bookmark.setDigitalTitle(title);
         bookmark.setPageNumber(page);
         bookmark.setLabel(label == null || label.isBlank() ? null : label.trim());
@@ -42,21 +48,22 @@ public class DigitalBookmarkService {
 
     @Transactional(readOnly = true)
     public List<DigitalBookmark> listEpub(String username, Long titleId) {
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         requireEligibleTitle(username, titleId, DigitalTitle.Format.EPUB);
-        return bookmarks.findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNotNullOrderByCreatedAtAsc(member.getId(), titleId);
+        return bookmarks.findAllByLibraryUserIdAndDigitalTitleIdAndLocationCfiIsNotNullOrderByCreatedAtAsc(
+                account.getId(), titleId);
     }
 
     public DigitalBookmark createEpub(String username, Long titleId, String cfi, String label) {
-        if (cfi == null || cfi.length() > 1000 || !cfi.matches("^epubcfi\\(.+\\)$")
-                || cfi.chars().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("A valid EPUB CFI location is required.");
+        validateEpubCfi(cfi);
+        if (label != null && label.trim().length() > 120) {
+            throw new IllegalArgumentException("Bookmark label cannot exceed 120 characters.");
         }
-        if (label != null && label.trim().length() > 120) throw new IllegalArgumentException("Bookmark label cannot exceed 120 characters.");
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         DigitalTitle title = requireEligibleTitle(username, titleId, DigitalTitle.Format.EPUB);
         DigitalBookmark bookmark = new DigitalBookmark();
-        bookmark.setMember(member);
+        bookmark.setLibraryUser(account);
+        bookmark.setMember(account.getMember());
         bookmark.setDigitalTitle(title);
         bookmark.setPageNumber(1);
         bookmark.setLocationCfi(cfi);
@@ -65,19 +72,20 @@ public class DigitalBookmarkService {
     }
 
     public void deleteEpub(String username, Long titleId, Long bookmarkId) {
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         requireEligibleTitle(username, titleId, DigitalTitle.Format.EPUB);
-        DigitalBookmark bookmark = bookmarks.findByIdAndMemberIdAndDigitalTitleId(bookmarkId, member.getId(), titleId)
+        DigitalBookmark bookmark = bookmarks.findByIdAndLibraryUserIdAndDigitalTitleId(
+                        bookmarkId, account.getId(), titleId)
                 .filter(item -> item.getLocationCfi() != null)
                 .orElseThrow(() -> new IllegalArgumentException("Bookmark was not found."));
         bookmarks.delete(bookmark);
     }
 
     public void delete(String username, Long titleId, Long bookmarkId) {
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
         requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
-        DigitalBookmark bookmark = bookmarks.findByIdAndMemberIdAndDigitalTitleId(
-                        bookmarkId, member.getId(), titleId)
+        DigitalBookmark bookmark = bookmarks.findByIdAndLibraryUserIdAndDigitalTitleId(
+                        bookmarkId, account.getId(), titleId)
                 .filter(item -> item.getLocationCfi() == null)
                 .orElseThrow(() -> new IllegalArgumentException("Bookmark was not found."));
         bookmarks.delete(bookmark);
@@ -109,5 +117,12 @@ public class DigitalBookmarkService {
             return title;
         }
         throw new IllegalStateException("Bookmarks are unavailable for this title's access policy.");
+    }
+
+    private void validateEpubCfi(String cfi) {
+        if (cfi == null || cfi.length() > 1000 || !cfi.matches("^epubcfi\\(.+\\)$")
+                || cfi.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("A valid EPUB CFI location is required.");
+        }
     }
 }
