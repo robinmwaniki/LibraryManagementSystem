@@ -8,7 +8,7 @@
 </head>
 <body class="member-page">
 <nav th:if="${digitalReaderOnly}" class="navbar navbar-dark" style="background:#101d2c"><div class="container"><a class="navbar-brand" th:href="@{/reader/dashboard}">LibrarySpace</a><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-light btn-sm" th:href="@{/reader/digital-loans}">My digital loans</a><form th:action="@{/logout}" method="post"><button class="btn btn-outline-light btn-sm" type="submit">Sign out</button></form></div></div></nav>
-<div th:unless="${digitalReaderOnly}" th:replace="~{fragments/shell :: member-navbar}"></div>
+<th:block th:unless="${digitalReaderOnly}"><div th:replace="~{fragments/shell :: member-navbar}"></div></th:block>
 <main class="container py-4 py-lg-5 member-self-service">
 <a class="small text-decoration-none" th:href="${catalogueUrl}">← Back to digital library</a>
 <header class="member-page-heading mt-3 mb-4"><p class="member-eyebrow mb-2">DIGITAL READER</p><h1 class="h2" th:text="${title.title}">Title</h1><p class="mb-0 text-secondary" th:text="${title.author}">Author</p></header>
