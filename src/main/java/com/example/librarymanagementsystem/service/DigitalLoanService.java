@@ -31,7 +31,10 @@ public class DigitalLoanService {
         requireLoanEligible(title);
 
         LocalDateTime now = LocalDateTime.now();
-        if (loans.countActiveForMemberAndTitle(titleId, member.getId(), now) > 0) {
+        long existingAccountLoans = loans.countActiveForUserAndTitle(titleId, account.getId(), now);
+        long legacyMemberLoans = member == null ? 0
+                : loans.countLegacyActiveForMemberAndTitle(titleId, member.getId(), now);
+        if (existingAccountLoans + legacyMemberLoans > 0) {
             throw new IllegalStateException("You already have an active loan for this digital title.");
         }
         long activeLoans = loans.countActiveForTitle(titleId, now);
@@ -84,13 +87,23 @@ public class DigitalLoanService {
     @Transactional(readOnly = true)
     public Optional<DigitalLoan> activeLoan(String username, Long titleId) {
         LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
-        return loans.findActiveForUserAndTitle(titleId, account.getId(), LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        Optional<DigitalLoan> accountLoan = loans.findActiveForUserAndTitle(titleId, account.getId(), now);
+        if (accountLoan.isPresent() || account.getMember() == null) return accountLoan;
+        return loans.findLegacyActiveForMemberAndTitle(titleId, account.getMember().getId(), now);
     }
 
     @Transactional(readOnly = true)
     public List<DigitalLoan> listActive(String username) {
         LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
-        return loans.findActiveForUser(account.getId(), LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        List<DigitalLoan> result = new java.util.ArrayList<>(loans.findActiveForUser(account.getId(), now));
+        if (account.getMember() != null) {
+            result.addAll(loans.findLegacyActiveForMember(account.getMember().getId(), now));
+        }
+        return result.stream().collect(java.util.stream.Collectors.toMap(
+                DigitalLoan::getId, loan -> loan, (first, ignored) -> first,
+                java.util.LinkedHashMap::new)).values().stream().toList();
     }
 
     @Transactional(readOnly = true)
