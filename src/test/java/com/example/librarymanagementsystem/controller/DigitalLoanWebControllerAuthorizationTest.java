@@ -61,6 +61,22 @@ class DigitalLoanWebControllerAuthorizationTest {
     }
 
     @Test
+    void digitalReadersCanUseTheirOwnDigitalLoanPage() throws Exception {
+        when(loans.listActive("digital-reader")).thenReturn(List.of());
+        mockMvc.perform(get("/reader/digital-loans").with(user("digital-reader").roles("DIGITAL_READER")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/digital-loans"))
+                .andExpect(model().attribute("loans", List.of()));
+        when(loans.returnLoan("digital-reader", 17L)).thenReturn(new DigitalLoan());
+        mockMvc.perform(post("/reader/digital-loans/17/return")
+                        .with(user("digital-reader").roles("DIGITAL_READER")).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/reader/digital-loans"));
+        verify(loans).listActive("digital-reader");
+        verify(loans).returnLoan("digital-reader", 17L);
+    }
+
+    @Test
     void authenticatedMembersCanViewAndReturnTheirDigitalLoans() throws Exception {
         when(loans.listActive("reader")).thenReturn(List.of());
 
