@@ -18,7 +18,9 @@ public class DigitalLoanWebController {
     @GetMapping({"/member/digital-loans", "/reader/digital-loans"})
     public String myLoans(Authentication authentication, Model model) {
         model.addAttribute("loans", loans.listActive(authentication.getName()));
-        return "member/digital-loans";
+        boolean digitalReader = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_DIGITAL_READER"));
+        return digitalReader ? "reader/digital-loans" : "member/digital-loans";
     }
 
     @PostMapping({"/member/digital-loans/{loanId}/return", "/reader/digital-loans/{loanId}/return"})
