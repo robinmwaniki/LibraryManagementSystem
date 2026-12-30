@@ -73,7 +73,7 @@ class GoogleAccountProvisioningServiceTest {
         assertEquals("reader", linked.getUsername());
         verify(users).save(existing);
         verify(audit).record(eq("GOOGLE_IDENTITY_LINKED"), eq("LIBRARY_USER"),
-                isNull(), isNull(), contains("provider=google"));
+                eq(7L), isNull(), contains("provider=google"));
     }
 
     @Test
