@@ -65,7 +65,7 @@ class DigitalLoanWebControllerAuthorizationTest {
         when(loans.listActive("digital-reader")).thenReturn(List.of());
         mockMvc.perform(get("/reader/digital-loans").with(user("digital-reader").roles("DIGITAL_READER")))
                 .andExpect(status().isOk())
-                .andExpect(view().name("member/digital-loans"))
+                .andExpect(view().name("reader/digital-loans"))
                 .andExpect(model().attribute("loans", List.of()));
         when(loans.returnLoan("digital-reader", 17L)).thenReturn(new DigitalLoan());
         mockMvc.perform(post("/reader/digital-loans/17/return")
