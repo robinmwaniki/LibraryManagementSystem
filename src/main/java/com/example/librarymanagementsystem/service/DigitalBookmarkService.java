@@ -3,6 +3,7 @@ package com.example.librarymanagementsystem.service;
 import com.example.librarymanagementsystem.model.DigitalBookmark;
 import com.example.librarymanagementsystem.model.DigitalTitle;
 import com.example.librarymanagementsystem.model.Member;
+import com.example.librarymanagementsystem.model.LibraryUser;
 import com.example.librarymanagementsystem.repository.DigitalBookmarkRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,8 @@ public class DigitalBookmarkService {
 
     @Transactional(readOnly = true)
     public List<DigitalBookmark> list(String username, Long titleId) {
-        Member member = users.requireActiveMemberForUsername(username);
+        LibraryUser account = users.requireDigitalReaderAccountForUsername(username);
+        Member member = account.getMember();
         requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
         return bookmarks.findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(member.getId(), titleId);
     }
@@ -31,6 +33,7 @@ public class DigitalBookmarkService {
         DigitalTitle title = requireEligibleTitle(username, titleId, DigitalTitle.Format.PDF);
         DigitalBookmark bookmark = new DigitalBookmark();
         bookmark.setMember(member);
+        bookmark.setLibraryUser(account);
         bookmark.setDigitalTitle(title);
         bookmark.setPageNumber(page);
         bookmark.setLabel(label == null || label.isBlank() ? null : label.trim());
