@@ -70,3 +70,11 @@ jobs:
       - name: Stop Docker Compose stack
         if: always()
         run: docker compose down --volumes --remove-orphans
+
+  java-ci:
+    name: Java CI
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - name: Confirm Java CI passed
+        run: echo "Unit, integration, application health, and backup/restore checks passed."
