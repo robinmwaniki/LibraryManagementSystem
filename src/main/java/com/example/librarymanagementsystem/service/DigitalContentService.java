@@ -105,6 +105,11 @@ public class DigitalContentService {
 
     @Transactional
     public Content openForMember(Long titleId, String username) {
+        return openForMember(titleId, username, null);
+    }
+
+    @Transactional
+    public Content openForMember(Long titleId, String username, String rangeHeader) {
         DigitalTitle title = activeTitle(titleId);
         requireDistributableRights(title);
         if (isLoanControlled(title)) {
@@ -122,12 +127,20 @@ public class DigitalContentService {
         if (!expectedContentType.equals(title.getStoredContentType())) {
             throw new IllegalStateException("Stored digital content format does not match the catalogue title.");
         }
+        long totalLength = title.getStoredContentLength();
+        ByteRange range = rangeHeader == null || rangeHeader.isBlank()
+                ? null : parseRange(rangeHeader, totalLength);
         audit.record("DIGITAL_CONTENT_ACCESSED", "DIGITAL_TITLE", titleId, username,
-                "format=" + title.getFormat() + ",rights=" + title.getRightsStatus());
-        InputStream stream = requireStorage().open(title.getStorageKey());
-        return new Content(stream, title.getStoredContentType(), title.getStoredContentLength(),
+                "format=" + title.getFormat() + ",rights=" + title.getRightsStatus()
+                        + (range == null ? ",delivery=full" : ",delivery=range"));
+        InputStream stream = range == null
+                ? requireStorage().open(title.getStorageKey())
+                : requireStorage().openRange(title.getStorageKey(), range.start(), range.end());
+        long responseLength = range == null ? totalLength : range.end() - range.start() + 1;
+        return new Content(stream, title.getStoredContentType(), responseLength,
                 title.getFormat() == DigitalTitle.Format.PDF ? "application/pdf" : "application/epub+zip",
-                title.getId(), title.getFormat());
+                title.getId(), title.getFormat(), totalLength,
+                range == null ? null : range.start(), range == null ? null : range.end());
     }
 
     private void scanBeforeStore(Long titleId, byte[] bytes) {
@@ -339,6 +352,56 @@ public class DigitalContentService {
         return storage;
     }
 
+    private ByteRange parseRange(String header, long totalLength) {
+        if (header == null || !header.startsWith("bytes=") || header.indexOf(',') >= 0) {
+            throw new InvalidByteRangeException(totalLength);
+        }
+        String value = header.substring("bytes=".length()).trim();
+        int separator = value.indexOf('-');
+        if (separator < 0 || separator != value.lastIndexOf('-')) throw new InvalidByteRangeException(totalLength);
+        String first = value.substring(0, separator).trim();
+        String last = value.substring(separator + 1).trim();
+        try {
+            long start;
+            long end;
+            if (first.isEmpty()) {
+                long suffixLength = Long.parseLong(last);
+                if (suffixLength <= 0) throw new InvalidByteRangeException(totalLength);
+                start = Math.max(0, totalLength - suffixLength);
+                end = totalLength - 1;
+            } else {
+                start = Long.parseLong(first);
+                end = last.isEmpty() ? totalLength - 1 : Long.parseLong(last);
+                if (start < 0 || start >= totalLength || end < start) {
+                    throw new InvalidByteRangeException(totalLength);
+                }
+                end = Math.min(end, totalLength - 1);
+            }
+            return new ByteRange(start, end);
+        } catch (NumberFormatException ex) {
+            throw new InvalidByteRangeException(totalLength);
+        }
+    }
+
+    private record ByteRange(long start, long end) {}
+
+    public static final class InvalidByteRangeException extends RuntimeException {
+        private final long totalLength;
+        public InvalidByteRangeException(long totalLength) {
+            super("The requested byte range is not satisfiable.");
+            this.totalLength = totalLength;
+        }
+        public long getTotalLength() { return totalLength; }
+    }
+
     public record Content(InputStream stream, String contentType, long contentLength,
-                          String responseType, Long titleId, DigitalTitle.Format format) {}
+                          String responseType, Long titleId, DigitalTitle.Format format,
+                          long totalLength, Long rangeStart, Long rangeEnd) {
+        public Content(InputStream stream, String contentType, long contentLength,
+                       String responseType, Long titleId, DigitalTitle.Format format) {
+            this(stream, contentType, contentLength, responseType, titleId, format,
+                    contentLength, null, null);
+        }
+        public boolean partial() { return rangeStart != null && rangeEnd != null; }
+    }
 }
