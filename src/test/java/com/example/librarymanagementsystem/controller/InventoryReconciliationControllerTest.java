@@ -122,6 +122,12 @@ class InventoryReconciliationControllerTest {
     void librarianCanViewReconciliationDetailsAndSubmitDraft() throws Exception {
         InventoryReconciliation item = new InventoryReconciliation();
         item.setId(42L);
+        Book book = new Book();
+        book.setId(11L);
+        book.setTitle("Reconciliation test title");
+        book.setIsbn("9780000000001");
+        item.setBook(book);
+        item.setCreatedBy("librarian");
         when(reconciliationService.findById(42L)).thenReturn(item);
         when(reconciliationService.submit(42L, "librarian")).thenReturn(item);
 
