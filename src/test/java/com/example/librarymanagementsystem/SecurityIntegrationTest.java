@@ -17,6 +17,7 @@ import com.example.librarymanagementsystem.model.LibraryNotification;
 import com.example.librarymanagementsystem.repository.LibraryNotificationRepository;
 import com.example.librarymanagementsystem.repository.DigitalTitleRepository;
 import com.example.librarymanagementsystem.repository.DigitalBookmarkRepository;
+import com.example.librarymanagementsystem.repository.LibraryUserRepository;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -48,6 +49,7 @@ class SecurityIntegrationTest {
     @Autowired private LibraryNotificationRepository libraryNotificationRepository;
     @Autowired private DigitalTitleRepository digitalTitleRepository;
     @Autowired private DigitalBookmarkRepository digitalBookmarkRepository;
+    @Autowired private LibraryUserRepository libraryUserRepository;
 
     @Test
     void protectedBookApiRejectsAnonymousRequestsWithUnauthorizedStatus() throws Exception {
@@ -402,8 +404,10 @@ class SecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pageNumber").value(6));
 
+        LibraryUser firstAccount = libraryUserRepository.findByUsernameIgnoreCase(firstUsername).orElseThrow();
         DigitalBookmark firstBookmark = new DigitalBookmark();
         firstBookmark.setMember(first);
+        firstBookmark.setLibraryUser(firstAccount);
         firstBookmark.setDigitalTitle(title);
         firstBookmark.setPageNumber(6);
         firstBookmark.setLabel("Private first-member bookmark");
