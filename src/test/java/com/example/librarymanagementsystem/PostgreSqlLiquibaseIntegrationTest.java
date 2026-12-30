@@ -1294,6 +1294,18 @@ class PostgreSqlLiquibaseIntegrationTest {
         return bookRepository.saveAndFlush(book);
     }
 
+    private LibraryUser createDigitalOnlyReader(String usernamePrefix) {
+        String unique = usernamePrefix + "-" + UUID.randomUUID();
+        LibraryUser reader = new LibraryUser();
+        reader.setUsername(unique);
+        reader.setPassword("integration-test-password-hash");
+        reader.setRole(LibraryUser.Role.MEMBER);
+        reader.setEmail(unique + "@example.test");
+        reader.setEmailVerified(true);
+        reader.setEnabled(true);
+        return libraryUserRepository.saveAndFlush(reader);
+    }
+
     private String createMemberPortalUser(Member member, String prefix) {
         LibraryUser user = new LibraryUser();
         user.setUsername(prefix + "." + UUID.randomUUID());
@@ -1370,7 +1382,7 @@ class PostgreSqlLiquibaseIntegrationTest {
     private boolean checkConstraintExists(String constraintName) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.table_constraints "
-                        + "WHERE table_schema = current_schema() AND table_name = 'books' AND constraint_name = ?",
+                        + "WHERE table_schema = current_schema() AND constraint_name = ?",
                 Integer.class, constraintName);
         return count != null && count == 1;
     }
