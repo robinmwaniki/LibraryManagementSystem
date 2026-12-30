@@ -50,7 +50,7 @@
 </div></article></div></div>
 <div class="card" th:unless="${titles.hasContent()}"><div class="card-body text-center py-5"><h2 class="h5">No digital titles found</h2><p class="text-secondary mb-0">Try another title or author search. New titles appear here after the library verifies their digital rights.</p></div></div>
 <nav th:if="${titles.totalPages > 1}" class="d-flex justify-content-between align-items-center mt-4" aria-label="Digital title pages">
-<a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasPrevious()}" th:href="${digitalReaderOnly} ? @{/reader/digital-library(search=${search},page=${titles.number - 1})} : @{/member/digital-library(search=${search},page=${titles.number - 1})}">Previous</a><span class="small text-secondary" th:text="'Page '+${titles.number + 1}+' of '+${titles.totalPages}">Page</span><a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasNext()}" th:href="${digitalReaderOnly} ? @{/reader/digital-library(search=${search},page=${titles.number + 1})} : @{/member/digital-library(search=${search},page=${titles.number + 1})}">Next</a>
+<a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasPrevious()}" th:href="${previousPageUrl}">Previous</a><span class="small text-secondary" th:text="'Page '+${titles.number + 1}+' of '+${titles.totalPages}">Page</span><a class="btn btn-outline-secondary btn-sm" th:if="${titles.hasNext()}" th:href="${nextPageUrl}">Next</a>
 </nav>
 </main>
 <div th:replace="~{fragments/shell :: footer}"></div>
