@@ -30,8 +30,12 @@ public class GoogleOidcUserService implements OAuth2UserService<OidcUserRequest,
     public OidcUser loadUser(OidcUserRequest request) throws OAuth2AuthenticationException {
         OidcUser googleUser = delegate.loadUser(request);
         Boolean verified = googleUser.getClaimAsBoolean("email_verified");
+        if (!Boolean.TRUE.equals(verified)) {
+            throw new OAuth2AuthenticationException(new OAuth2Error("invalid_user_info"),
+                    "Google must provide a verified email address.");
+        }
         try {
-            accounts.provision(googleUser.getSubject(), googleUser.getEmail(), Boolean.TRUE.equals(verified));
+            accounts.provision(googleUser.getSubject(), googleUser.getEmail(), true);
         } catch (IllegalArgumentException | IllegalStateException ex) {
             throw new OAuth2AuthenticationException(new OAuth2Error("invalid_user_info"),
                     "Google sign-in could not be completed for this account.");
