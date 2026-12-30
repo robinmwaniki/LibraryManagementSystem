@@ -33,7 +33,7 @@
                 <td class="ps-4 fw-semibold" th:text="${account.username}">librarian</td>
                 <td><span th:if="${account.member != null}" th:text="${account.member.firstName + ' ' + account.member.lastName}">Member name</span><span th:unless="${account.member != null}" class="text-muted">—</span></td>
                 <td><span class="badge text-bg-secondary" th:text="${account.role}">LIBRARIAN</span></td>
-                <td><span class="badge" th:classappend="${account.enabled} ? ' text-bg-success' : (account.role.name() == 'MEMBER' ? ' text-bg-warning' : ' text-bg-secondary')" th:text="${account.enabled} ? 'Active' : (account.role.name() == 'MEMBER' ? 'Pending approval' : 'Disabled')">Active</span></td>
+                <td><span class="badge" th:classappend="${account.enabled ? ' text-bg-success' : (account.role.name() == 'MEMBER' ? ' text-bg-warning' : ' text-bg-secondary')}" th:text="${account.enabled ? 'Active' : (account.role.name() == 'MEMBER' ? 'Pending approval' : 'Disabled')}">Active</span></td>
                 <td class="pe-4"><div class="d-flex justify-content-end flex-wrap gap-2">
                     <form th:if="${account.member == null}" method="post" th:action="@{/users/{id}/role(id=${account.id})}" class="d-flex gap-1">
                         <select class="form-select form-select-sm" name="role" aria-label="Account role">
@@ -43,7 +43,7 @@
                     </form>
                     <form method="post" th:action="@{/users/{id}/status(id=${account.id})}">
                         <input type="hidden" name="enabled" th:value="${!account.enabled}">
-                        <button class="btn btn-sm" th:classappend="${account.enabled} ? ' btn-outline-danger' : ' btn-outline-success'" type="submit" th:text="${account.enabled} ? 'Disable' : (account.role.name() == 'MEMBER' ? 'Approve member' : 'Enable')">Disable</button>
+                        <button class="btn btn-sm" th:classappend="${account.enabled} ? ' btn-outline-danger' : ' btn-outline-success'" type="submit" th:text="${account.enabled ? 'Disable' : (account.role.name() == 'MEMBER' ? 'Approve member' : 'Enable')}">Disable</button>
                     </form>
                 </div></td>
             </tr><tr th:if="${#lists.isEmpty(users)}"><td colspan="5" class="text-center text-muted py-4">No accounts found.</td></tr></tbody>
