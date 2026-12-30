@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101d2c">
+    <title>Request member access | LibrarySpace</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body class="auth-page">
+<main class="auth-layout">
+    <section class="auth-showcase" aria-label="Library introduction">
+        <a class="auth-brand" th:href="@{/}"><span class="brand-mark">L</span><span>Library<span class="brand-light">Space</span></span></a>
+        <div class="auth-showcase-copy">
+            <span class="eyebrow">YOUR KNOWLEDGE, CONNECTED</span>
+            <h1>Your next chapter starts <em>here.</em></h1>
+            <p>Request secure online access using the membership details already held by your library.</p>
+        </div>
+        <div class="auth-showcase-foot"><span>Discover more. Learn every day.</span><span>02 / 03</span></div>
+    </section>
+    <section class="auth-panel">
+        <div class="auth-panel-top"><a class="back-link" th:href="@{/login}">← Back to sign in</a><span class="auth-top-note">Existing members</span></div>
+        <div class="auth-form-wrap">
+            <div class="auth-kicker">MEMBER REGISTRATION</div>
+            <h2>Request portal access</h2>
+            <p class="auth-subtitle">Use your library membership ID and the email address registered with the library. An administrator must approve your request before you can sign in.</p>
+            <div th:if="${param.submitted}" class="alert alert-success" role="status">Your request has been submitted. You can sign in after the library administrator approves your account.</div>
+            <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+            <form th:action="@{/register}" method="post">
+                <div class="mb-3"><label for="membershipId" class="form-label">Library membership ID</label><input id="membershipId" name="membershipId" class="form-control auth-input" type="number" min="1" step="1" required autocomplete="off" placeholder="Enter your membership ID"></div>
+                <div class="mb-3"><label for="email" class="form-label">Registered email address</label><input id="email" name="email" class="form-control auth-input" type="email" maxlength="254" required autocomplete="email" placeholder="name@example.com"></div>
+                <div class="mb-3"><label for="username" class="form-label">Choose a username</label><input id="username" name="username" class="form-control auth-input" minlength="1" maxlength="80" pattern="[a-zA-Z0-9._-]+" required autocomplete="username" placeholder="Choose a username"><div class="form-text">Letters, numbers, dots, underscores and hyphens only.</div></div>
+                <div class="mb-3"><label for="password" class="form-label">Create password</label><div class="password-field"><input id="password" name="password" type="password" class="form-control auth-input" minlength="12" maxlength="100" autocomplete="new-password" required placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="password" aria-label="Show password" aria-pressed="false"><span class="password-toggle-label">Show</span></button></div></div>
+                <div class="mb-4"><label for="confirmPassword" class="form-label">Confirm password</label><input id="confirmPassword" name="confirmPassword" type="password" class="form-control auth-input" minlength="12" maxlength="100" autocomplete="new-password" required placeholder="Enter the password again"></div>
+                <button type="submit" class="btn btn-primary auth-submit w-100">Submit registration request <span aria-hidden="true">→</span></button>
+            </form>
+            <p class="auth-help">Not yet a library member? Contact the library to register for membership first.</p>
+        </div>
+        <div class="auth-panel-foot">Secure member access <span>·</span> © 2026 LibrarySpace</div>
+    </section>
+</main>
+<script th:src="@{/js/password-toggle.js}"></script>
+</body></html>
