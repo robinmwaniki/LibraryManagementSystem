@@ -40,6 +40,13 @@ public class S3DigitalContentStorage implements DigitalContentStorage {
     }
 
     @Override
+    public InputStream openRange(String key, long start, long end) {
+        ResponseInputStream<?> stream = s3.getObject(GetObjectRequest.builder().bucket(bucket).key(key)
+                .range("bytes=" + start + "-" + end).build());
+        return stream;
+    }
+
+    @Override
     public void delete(String key) {
         s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
     }
