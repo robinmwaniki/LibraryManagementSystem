@@ -26,9 +26,14 @@ public class DigitalLoan {
     private DigitalTitle digitalTitle;
 
     @JsonIgnore
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "member_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "member_id")
     private Member member;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "library_user_id")
+    private LibraryUser libraryUser;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
