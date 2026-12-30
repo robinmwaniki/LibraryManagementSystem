@@ -27,7 +27,7 @@ For AWS S3, keep Block Public Access enabled and use a dedicated IAM user/role r
 The upload API accepts PDF or EPUB files up to 25 MB. It validates the file signature/container, generates opaque object keys, stores no original filename, and requires an approved rights review plus evidence URL. `PUBLIC_DOMAIN` and `OPEN_ACCESS` titles can be read without a loan. `LIBRARY_LICENSED` and `LIBRARY_OWNED` titles require a configured loan period and concurrent-reader limit, and every content, reading-progress, and bookmark request must be backed by that member's active loan. `LINK_ONLY` titles cannot accept uploaded content. Rights evidence still requires librarian verification; a URL alone is not legal clearance.
 
 - Staff upload: `POST /api/digital-titles/{id}/content` as multipart field `file`.
-- Member reading: `GET /api/digital-titles/{id}/content`; each request is authorized server-side and streamed from private storage with `Cache-Control: no-store`.
+- Member reading: `GET /api/digital-titles/{id}/content`; each request is authorized server-side and streamed from private storage with `Cache-Control: no-store`. Single HTTP byte ranges are supported for browser PDF viewers (`206 Partial Content`, `Content-Range`, `Accept-Ranges: bytes`); invalid or unsatisfiable ranges return `416`. Each range request repeats rights, loan and access-audit checks.
 - Storage keys and provider credentials are never included in digital-title API responses.
 
 ## Email delivery
