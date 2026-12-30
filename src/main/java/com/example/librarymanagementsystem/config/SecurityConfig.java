@@ -60,7 +60,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationSuccessHandler successHandler) throws Exception {
         http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/", "/login", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
+                    .requestMatchers("/", "/login", "/register", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
                     .requestMatchers("/member/**").hasRole("MEMBER")
                     .requestMatchers("/audit/**", "/api/audit/**", "/settings/**", "/users/**", "/api/fines/**").hasRole("ADMIN")
                     .requestMatchers("/api/acquisitions/**", "/members/**", "/borrowings/**", "/reservations/**", "/reports/**",
