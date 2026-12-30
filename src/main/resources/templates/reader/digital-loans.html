@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My digital loans | LibrarySpace</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<nav class="navbar navbar-dark" style="background:#101d2c">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/reader/dashboard}">LibrarySpace</a>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-light btn-sm" th:href="@{/explore}">Explore catalogue</a>
+            <form th:action="@{/logout}" method="post"><button class="btn btn-outline-light btn-sm" type="submit">Sign out</button></form>
+        </div>
+    </div>
+</nav>
+<main class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h2 mb-1">My digital loans</h1>
+            <p class="text-secondary mb-0">Your licensed reading access and due dates.</p>
+        </div>
+        <a class="btn btn-primary" th:href="@{/explore}">Explore digital library</a>
+    </div>
+    <div class="alert alert-info" th:if="${loans.empty}">
+        You have no active digital loans yet. Browse the catalogue to discover available titles.
+    </div>
+    <div class="row g-3" th:unless="${loans.empty}">
+        <div class="col-12" th:each="loan : ${loans}">
+            <article class="card border-0 shadow-sm">
+                <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <h2 class="h5 mb-1" th:text="${loan.digitalTitle.title}">Digital title</h2>
+                        <p class="text-secondary mb-2" th:text="${loan.digitalTitle.author}">Author</p>
+                        <p class="small mb-0">Due <time th:text="${loan.dueAt}">Due date</time></p>
+                    </div>
+                    <form th:action="@{/reader/digital-loans/{loanId}/return(loanId=${loan.id})}" method="post">
+                        <button class="btn btn-outline-secondary" type="submit">Return digital copy</button>
+                    </form>
+                </div>
+            </article>
+        </div>
+    </div>
+    <p class="small text-secondary mt-4 mb-0">Digital-only reader accounts do not include physical borrowing or reservations.</p>
+</main>
+</body>
+</html>
