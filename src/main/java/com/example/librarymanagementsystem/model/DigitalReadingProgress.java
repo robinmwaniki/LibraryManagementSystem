@@ -8,9 +8,10 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "digital_reading_progress", uniqueConstraints =
+@Table(name = "digital_reading_progress", uniqueConstraints = {
         @UniqueConstraint(name = "uk_digital_progress_member_title", columnNames = {"member_id", "digital_title_id"}),
-        @UniqueConstraint(name = "uk_digital_progress_user_title", columnNames = {"library_user_id", "digital_title_id"}))
+        @UniqueConstraint(name = "uk_digital_progress_user_title", columnNames = {"library_user_id", "digital_title_id"})
+})
 @Getter
 @Setter
 @NoArgsConstructor
