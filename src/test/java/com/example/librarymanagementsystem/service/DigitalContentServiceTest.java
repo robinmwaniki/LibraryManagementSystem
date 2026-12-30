@@ -297,6 +297,86 @@ class DigitalContentServiceTest {
     }
 
     @Test
+    void removesPrivateObjectAndClearsCatalogueReferenceWithAnAuditEvent() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setStorageKey("digital-titles/12/private.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(2048L);
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+
+        service().remove(12L, "librarian");
+
+        assertNull(title.getStorageKey());
+        assertNull(title.getStoredContentType());
+        assertNull(title.getStoredContentLength());
+        verify(titles).save(title);
+        verify(storage).delete("digital-titles/12/private.pdf");
+        verify(audit).record(eq("DIGITAL_CONTENT_REMOVED"), eq("DIGITAL_TITLE"), eq(12L),
+                eq("object=private,format=PDF"),
+                eq("object=removed,format=PDF,requestedBy=librarian"));
+    }
+
+    @Test
+    void canRemoveStoredContentFromAnArchivedTitle() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setActive(false);
+        title.setStorageKey("digital-titles/12/archived.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(2048L);
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+
+        service().remove(12L, "admin");
+
+        assertNull(title.getStorageKey());
+        verify(storage).delete("digital-titles/12/archived.pdf");
+    }
+
+    @Test
+    void refusesFileRemovalWhenPrivateStorageIsUnavailable() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setStorageKey("digital-titles/12/private.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(2048L);
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(null);
+
+        assertThrows(IllegalStateException.class, () -> service().remove(12L, "librarian"));
+
+        assertEquals("digital-titles/12/private.pdf", title.getStorageKey());
+        verify(titles, never()).save(any());
+        verifyNoInteractions(audit, storage);
+    }
+
+    @Test
+    void doesNotDeletePrivateObjectWhenDatabaseReferenceRemovalFails() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setStorageKey("digital-titles/12/private.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(2048L);
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        doThrow(new IllegalStateException("database write failed")).when(titles).save(title);
+
+        assertThrows(IllegalStateException.class, () -> service().remove(12L, "librarian"));
+
+        verify(storage, never()).delete(anyString());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void refusesToRemoveWhenNoPrivateObjectIsStored() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+
+        assertThrows(IllegalStateException.class, () -> service().remove(12L, "librarian"));
+
+        verifyNoInteractions(storageProvider, storage, audit);
+        verify(titles, never()).save(any());
+    }
+
+    @Test
     void refusesContentUntilAnAdministratorApprovesRightsEvidence() {
         DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
         title.setRightsReviewStatus(DigitalTitle.RightsReviewStatus.PENDING);
