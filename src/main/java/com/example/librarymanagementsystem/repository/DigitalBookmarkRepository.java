@@ -9,4 +9,7 @@ public interface DigitalBookmarkRepository extends JpaRepository<DigitalBookmark
     List<DigitalBookmark> findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(Long memberId, Long titleId);
     List<DigitalBookmark> findAllByMemberIdAndDigitalTitleIdAndLocationCfiIsNotNullOrderByCreatedAtAsc(Long memberId, Long titleId);
     Optional<DigitalBookmark> findByIdAndMemberIdAndDigitalTitleId(Long id, Long memberId, Long titleId);
+    List<DigitalBookmark> findAllByLibraryUserIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(Long userId, Long titleId);
+    List<DigitalBookmark> findAllByLibraryUserIdAndDigitalTitleIdAndLocationCfiIsNotNullOrderByCreatedAtAsc(Long userId, Long titleId);
+    Optional<DigitalBookmark> findByIdAndLibraryUserIdAndDigitalTitleId(Long id, Long userId, Long titleId);
 }
