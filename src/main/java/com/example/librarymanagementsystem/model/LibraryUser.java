@@ -21,6 +21,8 @@ public class LibraryUser {
     private String email;
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified = true;
+    @Column(name = "google_subject", unique = true, length = 255)
+    private String googleSubject;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Role role = Role.LIBRARIAN;

@@ -65,9 +65,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationSuccessHandler successHandler) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationSuccessHandler successHandler,
+            ObjectProvider<com.example.librarymanagementsystem.service.GoogleOidcUserService> googleServices) throws Exception {
         http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/", "/login", "/register", "/register/reader", "/verify-email", "/explore", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
+                    .requestMatchers("/", "/login", "/register", "/register/reader", "/verify-email", "/explore", "/oauth2/**", "/login/oauth2/**", "/css/**", "/js/**", "/images/**", "/webjars/**", "/actuator/health").permitAll()
                     .requestMatchers("/member/**").hasRole("MEMBER")
                     .requestMatchers("/reader/**").hasRole("DIGITAL_READER")
                     .requestMatchers("/audit/**", "/api/audit/**", "/settings/**", "/users/**", "/api/fines/**").hasRole("ADMIN")
@@ -85,6 +86,12 @@ public class SecurityConfig {
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout")
                         .invalidateHttpSession(true).clearAuthentication(true))
                 .httpBasic(Customizer.withDefaults());
+        com.example.librarymanagementsystem.service.GoogleOidcUserService google = googleServices.getIfAvailable();
+        if (google != null) {
+            http.oauth2Login(oauth -> oauth.loginPage("/login")
+                    .userInfoEndpoint(userInfo -> userInfo.oidcUserService(google))
+                    .successHandler(successHandler));
+        }
         return http.build();
     }
 }

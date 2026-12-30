@@ -237,11 +237,12 @@ class PostgreSqlLiquibaseIntegrationTest {
                     }
                 }
 
-                assertThat(appliedAfterUpgrade).isEqualTo(27);
+                assertThat(appliedAfterUpgrade).isEqualTo(28);
                 assertThat(settingsAfterUpgrade).isEqualTo(settingsBeforeUpgrade);
                 assertThat(tableExists(connection, "digital_bookmarks")).isTrue();
                 assertThat(tableExists(connection, "digital_reader_email_tokens")).isTrue();
                 assertThat(columnExists(connection, "library_users", "email_verified")).isTrue();
+                assertThat(columnExists(connection, "library_users", "google_subject")).isTrue();
                 assertThat(columnExists(connection, "digital_bookmarks", "page_number")).isTrue();
                 assertThat(columnExists(connection, "digital_titles", "storage_key")).isTrue();
             }
@@ -329,10 +330,17 @@ class PostgreSqlLiquibaseIntegrationTest {
         assertThat(tableExists("digital_reader_email_tokens")).isTrue();
         assertThat(columnExists("library_users", "email")).isTrue();
         assertThat(columnExists("library_users", "email_verified")).isTrue();
+        assertThat(columnExists("library_users", "google_subject")).isTrue();
+        Integer googleSubjectUniqueConstraint = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.table_constraints "
+                        + "WHERE table_schema = current_schema() AND table_name = 'library_users' "
+                        + "AND constraint_name = 'uk_library_users_google_subject' "
+                        + "AND constraint_type = 'UNIQUE'", Integer.class);
+        assertThat(googleSubjectUniqueConstraint).isEqualTo(1);
 
         Integer changesets = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        assertThat(changesets).isEqualTo(27);
+        assertThat(changesets).isEqualTo(28);
 
         Integer defaultCurrency = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM library_settings WHERE id = 1 AND currency_code = 'KES'",
