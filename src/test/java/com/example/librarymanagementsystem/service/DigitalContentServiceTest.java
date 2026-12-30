@@ -154,6 +154,8 @@ class DigitalContentServiceTest {
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(TransactionSynchronization::afterCommit);
             verify(storage).delete("digital-titles/12/previous.pdf");
+        verify(audit).record(eq("DIGITAL_CONTENT_REPLACED"), eq("DIGITAL_TITLE"), eq(12L),
+                eq("object=private,format=PDF"), eq("object=replaced,format=PDF"));
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -363,6 +365,17 @@ class DigitalContentServiceTest {
 
         verify(storage, never()).delete(anyString());
         verifyNoInteractions(audit);
+    }
+
+    @Test
+    void refusesToRemoveWhenNoPrivateObjectIsStored() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        when(titles.findByIdForUpdate(12L)).thenReturn(Optional.of(title));
+
+        assertThrows(IllegalStateException.class, () -> service().remove(12L, "librarian"));
+
+        verifyNoInteractions(storageProvider, storage, audit);
+        verify(titles, never()).save(any());
     }
 
     @Test
