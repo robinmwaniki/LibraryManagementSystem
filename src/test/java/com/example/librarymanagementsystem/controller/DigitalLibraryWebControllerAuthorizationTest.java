@@ -41,6 +41,7 @@ class DigitalLibraryWebControllerAuthorizationTest {
 
     @Test
     void digitalCatalogueRejectsAnonymousStaffAndCrossRoleRouteAccess() throws Exception {
+        clearInvocations(titles, progress, loans, users);
         mockMvc.perform(get("/reader/digital-library"))
                 .andExpect(status().isUnauthorized());
 
@@ -63,6 +64,7 @@ class DigitalLibraryWebControllerAuthorizationTest {
 
     @Test
     void digitalReaderCatalogueUsesTheAuthenticatedAccountAndReaderRoute() throws Exception {
+        clearInvocations(titles, progress, loans, users);
         LibraryUser account = new LibraryUser();
         account.setUsername("digital-reader");
         account.setMember(null);
@@ -89,6 +91,7 @@ class DigitalLibraryWebControllerAuthorizationTest {
 
     @Test
     void activeMemberCatalogueUsesTheMemberRouteAndLinkedMemberRecord() throws Exception {
+        clearInvocations(titles, progress, loans, users);
         LibraryUser account = new LibraryUser();
         account.setUsername("member-account");
         account.setMember(new Member());
