@@ -131,6 +131,29 @@ public class LibraryUserService implements CommandLineRunner {
         return saved;
     }
 
+
+    /**
+     * Resolve an enabled digital-reader account without manufacturing a physical Member.
+     * Existing physical-member portal accounts remain eligible only while their membership is active.
+     */
+    @Transactional(readOnly = true)
+    public LibraryUser requireDigitalReaderAccountForUsername(String username) {
+        LibraryUser account = users.findByUsernameIgnoreCase(username)
+                .filter(LibraryUser::isEnabled)
+                .filter(user -> user.getRole() == LibraryUser.Role.MEMBER)
+                .orElseThrow(() -> new IllegalStateException("Digital reader account is unavailable."));
+        if (account.getMember() != null) {
+            if (account.getMember().getStatus() != Member.MembershipStatus.ACTIVE) {
+                throw new IllegalStateException("Membership is not active.");
+            }
+            return account;
+        }
+        if (!StringUtils.hasText(account.getEmail()) || !account.isEmailVerified()) {
+            throw new IllegalStateException("Digital reader email verification is required.");
+        }
+        return account;
+    }
+
     @Transactional(readOnly = true)
     public Member requireActiveMemberForUsername(String username) {
         LibraryUser account = users.findByUsernameIgnoreCase(username)
