@@ -249,6 +249,9 @@ class DigitalBookmarkServiceTest {
         assertNull(saved.getMember());
         assertSame(digitalOnly, saved.getLibraryUser());
         assertEquals(11, saved.getPageNumber());
+        when(bookmarks.findAllByLibraryUserIdAndDigitalTitleIdAndLocationCfiIsNullOrderByPageNumberAsc(92L, 4L))
+                .thenReturn(List.of(saved));
+        assertEquals(1, service.list("digital-reader", 4L).size());
         verify(bookmarks).save(any(DigitalBookmark.class));
     }
 
