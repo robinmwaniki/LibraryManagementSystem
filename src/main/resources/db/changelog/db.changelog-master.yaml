@@ -769,10 +769,17 @@ databaseChangeLog:
             tableName: digital_reader_email_tokens
             columns:
               - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_digital_reader_email_tokens, nullable: false } }
-              - column: { name: user_id, type: BIGINT, constraints: { nullable: false, unique: true, uniqueConstraintName: uk_digital_reader_email_token_user, foreignKeyName: fk_digital_reader_email_token_user, references: library_users(id), deleteCascade: true } }
+              - column: { name: user_id, type: BIGINT, constraints: { nullable: false, unique: true, uniqueConstraintName: uk_digital_reader_email_token_user,  } }
               - column: { name: token_hash, type: VARCHAR(64), constraints: { nullable: false, unique: true, uniqueConstraintName: uk_digital_reader_email_token_hash } }
               - column: { name: expires_at, type: TIMESTAMP, constraints: { nullable: false } }
               - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            baseTableName: digital_reader_email_tokens
+            baseColumnNames: user_id
+            referencedTableName: library_users
+            referencedColumnNames: id
+            constraintName: fk_digital_reader_email_token_user
+            onDelete: CASCADE
         - createIndex:
             tableName: digital_reader_email_tokens
             indexName: idx_digital_reader_email_tokens_expiry
