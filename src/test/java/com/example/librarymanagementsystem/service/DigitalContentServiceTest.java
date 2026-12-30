@@ -575,6 +575,72 @@ class DigitalContentServiceTest {
         verifyNoInteractions(storageProvider, storage, audit);
     }
 
+    @Test
+    void streamsOnlyTheRequestedByteRangeAfterRightsAndLoanChecks() throws Exception {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.LIBRARY_LICENSED, DigitalTitle.Format.PDF);
+        title.setLoanPeriodDays(14);
+        title.setMaxConcurrentReaders(2);
+        title.setStorageKey("digital-titles/12/licensed.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(100L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        when(storage.openRange("digital-titles/12/licensed.pdf", 10L, 19L))
+                .thenReturn(new ByteArrayInputStream(new byte[10]));
+
+        DigitalContentService.Content result =
+                serviceWithLoans().openForMember(12L, "reader", "bytes=10-19");
+
+        assertTrue(result.partial());
+        assertEquals(10L, result.rangeStart());
+        assertEquals(19L, result.rangeEnd());
+        assertEquals(100L, result.totalLength());
+        assertEquals(10L, result.contentLength());
+        assertEquals(10, result.stream().readAllBytes().length);
+        verify(digitalLoans).requireActiveLoan("reader", 12L);
+        verify(storage).openRange("digital-titles/12/licensed.pdf", 10L, 19L);
+        verify(storage, never()).open(anyString());
+        verify(audit).record(eq("DIGITAL_CONTENT_ACCESSED"), eq("DIGITAL_TITLE"), eq(12L),
+                eq("reader"), contains("delivery=range"));
+    }
+
+    @Test
+    void supportsSuffixByteRangesForTheLastBytesOfAFile() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setStorageKey("digital-titles/12/content.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(100L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+        when(storageProvider.getIfAvailable()).thenReturn(storage);
+        when(storage.openRange("digital-titles/12/content.pdf", 90L, 99L))
+                .thenReturn(new ByteArrayInputStream(new byte[10]));
+
+        DigitalContentService.Content result = service().openForMember(12L, "reader", "bytes=-10");
+
+        assertEquals(90L, result.rangeStart());
+        assertEquals(99L, result.rangeEnd());
+        verify(storage).openRange("digital-titles/12/content.pdf", 90L, 99L);
+    }
+
+    @Test
+    void rejectsUnsatisfiableAndMultipleByteRangesBeforeOpeningStorage() {
+        DigitalTitle title = title(DigitalTitle.RightsStatus.PUBLIC_DOMAIN, DigitalTitle.Format.PDF);
+        title.setStorageKey("digital-titles/12/content.pdf");
+        title.setStoredContentType("application/pdf");
+        title.setStoredContentLength(100L);
+        when(titles.findById(12L)).thenReturn(Optional.of(title));
+
+        var beyondEnd = assertThrows(DigitalContentService.InvalidByteRangeException.class,
+                () -> service().openForMember(12L, "reader", "bytes=100-120"));
+        assertEquals(100L, beyondEnd.getTotalLength());
+        assertThrows(DigitalContentService.InvalidByteRangeException.class,
+                () -> service().openForMember(12L, "reader", "bytes=0-10,20-30"));
+        assertThrows(DigitalContentService.InvalidByteRangeException.class,
+                () -> service().openForMember(12L, "reader", "bytes=20-10"));
+
+        verifyNoInteractions(storageProvider, storage, audit);
+    }
+
     private byte[] validEpub() throws Exception {
         return zipWithEntries(new String[][] {
                 {"mimetype", "application/epub+zip"},

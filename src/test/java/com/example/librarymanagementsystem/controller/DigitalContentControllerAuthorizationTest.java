@@ -166,6 +166,42 @@ class DigitalContentControllerAuthorizationTest {
     }
 
     @Test
+    void servesAuthenticatedPartialContentWithCorrectRangeHeaders() throws Exception {
+        byte[] partial = "PDF ".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        when(content.openForMember(21L, "member", "bytes=0-3")).thenReturn(
+                new DigitalContentService.Content(new ByteArrayInputStream(partial), "application/pdf",
+                        4L, "application/pdf", 21L, DigitalTitle.Format.PDF, 100L, 0L, 3L));
+
+        var pending = mockMvc.perform(get("/api/digital-titles/21/content")
+                        .header("Range", "bytes=0-3").with(user("member").roles("MEMBER")))
+                .andExpect(request().asyncStarted())
+                .andExpect(status().isPartialContent())
+                .andExpect(header().string("Accept-Ranges", "bytes"))
+                .andExpect(header().string("Content-Range", "bytes 0-3/100"))
+                .andExpect(header().longValue("Content-Length", 4L))
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(pending))
+                .andExpect(status().isPartialContent())
+                .andExpect(content().bytes(partial));
+        verify(content).openForMember(21L, "member", "bytes=0-3");
+    }
+
+    @Test
+    void returns416ForAnUnsatisfiableRangeWithoutOpeningContentStream() throws Exception {
+        when(content.openForMember(21L, "member", "bytes=100-200"))
+                .thenThrow(new DigitalContentService.InvalidByteRangeException(100L));
+
+        mockMvc.perform(get("/api/digital-titles/21/content")
+                        .header("Range", "bytes=100-200").with(user("member").roles("MEMBER")))
+                .andExpect(status().isRequestedRangeNotSatisfiable())
+                .andExpect(header().string("Content-Range", "bytes */100"))
+                .andExpect(header().string("Accept-Ranges", "bytes"));
+
+        verify(content).openForMember(21L, "member", "bytes=100-200");
+    }
+
+    @Test
     void anonymousVisitorsCannotReadDigitalFiles() throws Exception {
         mockMvc.perform(get("/api/digital-titles/12/content"))
                 .andExpect(status().isUnauthorized());
