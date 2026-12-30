@@ -89,6 +89,11 @@ public class DigitalContentService {
             title.setStoredContentType(contentType);
             title.setStoredContentLength((long) bytes.length);
             titles.save(title);
+            if (previousKey != null && !previousKey.isBlank()) {
+                audit.record("DIGITAL_CONTENT_REPLACED", "DIGITAL_TITLE", titleId,
+                        "object=private,format=" + title.getFormat(),
+                        "object=replaced,format=" + title.getFormat());
+            }
             audit.record("DIGITAL_CONTENT_UPLOADED", "DIGITAL_TITLE", titleId, actor,
                     "format=" + title.getFormat() + ",bytes=" + bytes.length + ",rights=" + title.getRightsStatus());
             deleteReplacedContentAfterCommit(previousKey, key, storage);
@@ -96,6 +101,29 @@ public class DigitalContentService {
             try { storage.delete(key); } catch (RuntimeException ignored) { /* retain original failure */ }
             throw ex;
         }
+    }
+
+    /**
+     * Remove a private object without exposing its key. The database reference and audit
+     * event commit first; object deletion runs only after commit so a failed database
+     * transaction cannot leave a live catalogue record pointing at a deleted object.
+     */
+    public void remove(Long titleId, String actor) {
+        DigitalTitle title = titleForUpdate(titleId);
+        String previousKey = title.getStorageKey();
+        if (previousKey == null || previousKey.isBlank()) {
+            throw new IllegalStateException("This digital title has no stored file to remove.");
+        }
+        DigitalContentStorage storage = requireStorage();
+        String format = String.valueOf(title.getFormat());
+        title.setStorageKey(null);
+        title.setStoredContentType(null);
+        title.setStoredContentLength(null);
+        titles.save(title);
+        audit.record("DIGITAL_CONTENT_REMOVED", "DIGITAL_TITLE", titleId,
+                "object=private,format=" + format,
+                "object=removed,format=" + format + ",requestedBy=" + (actor == null ? "unknown" : actor));
+        deleteReplacedContentAfterCommit(previousKey, null, storage);
     }
 
     @Transactional
@@ -183,6 +211,11 @@ public class DigitalContentService {
      * The fallback preserves compatibility with repositories/test doubles that do not
      * provide a row for the locking query.
      */
+    private DigitalTitle titleForUpdate(Long id) {
+        return titles.findByIdForUpdate(id).or(() -> titles.findById(id))
+                .orElseThrow(() -> new IllegalArgumentException("Digital title was not found."));
+    }
+
     private DigitalTitle activeTitleForUpdate(Long id) {
         return titles.findByIdForUpdate(id).or(() -> titles.findById(id))
                 .filter(DigitalTitle::isActive)
